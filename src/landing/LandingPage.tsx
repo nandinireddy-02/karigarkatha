@@ -10,6 +10,7 @@ import { timing } from '../theme/tokens'
 import { HeroVisual } from './HeroVisual'
 import { useCountUp, useSeen } from './hooks'
 import { Reveal } from './motion'
+import { Pricing } from './Pricing'
 
 /*
  * Landing page. Every fact comes from LANDING.md — no invented numbers, customers or prices.
@@ -34,6 +35,7 @@ export function LandingPage() {
         <Steps />
         <WhyUs />
         <Stats />
+        <Pricing />
         <Cta />
       </main>
       <Footer />
@@ -58,6 +60,9 @@ function Nav() {
           </a>
           <a href="#why" className="no-underline hover:text-ink">
             Why us
+          </a>
+          <a href="#pricing" className="no-underline hover:text-ink">
+            Pricing
           </a>
         </nav>
         <div className="flex items-center gap-2 sm:gap-5">
@@ -379,6 +384,9 @@ function Footer() {
           <a href="#why" className="no-underline hover:text-ink">
             Why us
           </a>
+          <a href="#pricing" className="no-underline hover:text-ink">
+            Pricing
+          </a>
           <Link to={paths.signIn} className="text-muted no-underline hover:text-ink">
             Sign in
           </Link>
@@ -386,7 +394,7 @@ function Footer() {
             Sign up
           </Link>
         </nav>
-        <p>Pricing on request · free for karigars</p>
+        <p>First month free · always free for karigars</p>
       </div>
     </footer>
   )
