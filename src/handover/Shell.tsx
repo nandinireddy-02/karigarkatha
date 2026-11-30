@@ -96,7 +96,7 @@ function Stepper({ steps, current }: { steps: readonly string[]; current: number
             >
               {state === 'done' ? <CheckGlyph size={15} /> : i + 1}
             </motion.span>
-            <span className={cn('hidden truncate text-[14px] font-semibold md:block', state === 'todo' ? 'text-muted' : 'text-ink')}>
+            <span className={cn('hidden text-[13px] leading-tight font-semibold md:block', state === 'todo' ? 'text-muted' : 'text-ink')}>
               {s}
             </span>
             {i < steps.length - 1 && (

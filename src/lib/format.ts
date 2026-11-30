@@ -130,6 +130,11 @@ export function greeting(now: Date): string {
   return 'Good evening'
 }
 
+/** Ends a sentence with one full stop, even after a name like "Kalu B.". */
+export function endSentence(text: string): string {
+  return text.endsWith('.') ? text : `${text}.`
+}
+
 /** `"Suresh Das"` → `"SD"`, `"Ramesh M."` → `"RM"`, `"Anil"` → `"AN"`. */
 export function initials(name: string): string {
   const parts = name

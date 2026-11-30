@@ -8,25 +8,34 @@ import { PrimaryButton } from '../components/PrimaryButton'
 import { SecondaryButton } from '../components/SecondaryButton'
 import { ThumbPanel } from '../components/ThumbPanel'
 import type { Order, ReceiveResult } from '../data/models'
+import { endSentence, grams, percent, shortDate } from '../lib/format'
 import { firstName, givenFor, itemNoun, orderTitle, resultFromLedger } from '../data/selectors'
 import { demoReturnWeights, useSimulatedScale, type DemoReturn } from '../data/services/scale'
 import { useAppStore } from '../data/store'
 import { cn } from '../lib/cn'
-import { grams, percent, shortDate } from '../lib/format'
 import { timing } from '../theme/tokens'
 import { CheckResult } from './CheckResult'
+import { ScanThumbStep } from './ScanThumb'
 import { Actions, HandoverShell, Panel, Row } from './Shell'
 import { useAutoThumb } from './useAutoThumb'
 
-const STEPS = ['Pick open job', 'Weigh piece', 'Weigh scrap & thumb', 'Result'] as const
+const STEPS = ['Scan thumb', 'Open job', 'Weigh piece', 'Weigh scrap & thumb', 'Result'] as const
 /** A job that already came back over the limit, to show a flagged result. */
 const FLAGGED_EXAMPLE = '#A-109'
 
-/** Receive piece: pick open job → weigh piece → weigh scrap + thumb → automatic check. */
+/** Receive piece: scan thumb → his open jobs → weigh piece → weigh scrap + thumb → automatic check. */
 export function ReceivePiece() {
   const navigate = useNavigate()
   const startReceive = useAppStore((s) => s.startReceive)
+  const karigars = useAppStore((s) => s.karigars)
+  const orders = useAppStore((s) => s.orders)
   const [step, setStep] = useState(0)
+  const [karigarId, setKarigarId] = useState<string | null>(null)
+  // Simulated thumb match: karigars with an open job come first.
+  const candidates = useMemo(() => {
+    const busy = (id: string) => orders.some((o) => o.karigarId === id && o.status === 'inProgress')
+    return [...karigars.filter((k) => busy(k.id)), ...karigars.filter((k) => !busy(k.id))]
+  }, [karigars, orders])
   const [job, setJob] = useState<Order | null>(null)
   const [piece, setPiece] = useState(0)
   const [result, setResult] = useState<ReceiveResult | null>(null)
@@ -34,13 +43,14 @@ export function ReceivePiece() {
 
   const back = () => {
     if (example) setExample(false)
-    else if (step === 0 || step === 3) navigate(paths.handover)
+    else if (step === 0 || step === 4) navigate(paths.handover)
     else setStep((s) => s - 1)
   }
   const restart = () => {
     setResult(null)
     setJob(null)
     setExample(false)
+    setKarigarId(null)
     setStep(0)
   }
 
@@ -54,7 +64,7 @@ export function ReceivePiece() {
           : 'Piece and scrap are weighed separately, confirmed by thumb, then checked against the agreed wastage.'
       }
       onBack={back}
-      backLabel={example || step === 0 || step === 3 ? (example ? 'Back' : 'Gold handover') : 'Back'}
+      backLabel={example ? 'Back' : step === 0 || step === 4 ? 'Gold handover' : 'Back'}
       steps={example ? undefined : STEPS}
       current={step}
     >
@@ -71,35 +81,48 @@ export function ReceivePiece() {
           ) : (
             <>
               {step === 0 && (
-                <PickStep
-                  onShowExample={() => setExample(true)}
-                  onNext={(o) => {
-                    setJob(o)
-                    startReceive(o.karigarId, o.no)
+                <ScanThumbStep
+                  candidates={candidates}
+                  initialKarigarId={karigarId}
+                  continueLabel="Next: his open jobs"
+                  onIdentified={(id) => {
+                    setKarigarId(id)
                     setStep(1)
                   }}
                 />
               )}
-              {step === 1 && job && (
-                <PieceStep
-                  job={job}
-                  onNext={(g) => {
-                    setPiece(g)
+              {step === 1 && karigarId && (
+                <PickStep
+                  karigarId={karigarId}
+                  onRescan={() => setStep(0)}
+                  onShowExample={() => setExample(true)}
+                  onNext={(o) => {
+                    setJob(o)
+                    startReceive(o.karigarId, o.no)
                     setStep(2)
                   }}
                 />
               )}
               {step === 2 && job && (
+                <PieceStep
+                  job={job}
+                  onNext={(g) => {
+                    setPiece(g)
+                    setStep(3)
+                  }}
+                />
+              )}
+              {step === 3 && job && (
                 <ScrapStep
                   job={job}
                   piece={piece}
                   onDone={(r) => {
                     setResult(r)
-                    setStep(3)
+                    setStep(4)
                   }}
                 />
               )}
-              {step === 3 && result && (
+              {step === 4 && result && (
                 <div className="flex flex-col gap-6">
                   <CheckResult result={result} />
                   <ResultActions onAnother={restart} />
@@ -142,13 +165,24 @@ const outcomes: Array<{ value: DemoReturn; label: string }> = [
   { value: 'over', label: 'Over limit' },
 ]
 
-function PickStep({ onNext, onShowExample }: { onNext: (o: Order) => void; onShowExample: () => void }) {
+function PickStep({
+  karigarId,
+  onNext,
+  onRescan,
+  onShowExample,
+}: {
+  karigarId: string
+  onNext: (o: Order) => void
+  onRescan: () => void
+  onShowExample: () => void
+}) {
   const orders = useAppStore((s) => s.orders)
   const ledger = useAppStore((s) => s.ledger)
   const karigars = useAppStore((s) => s.karigars)
   const demoReturn = useAppStore((s) => s.demoReturn)
   const setDemoReturn = useAppStore((s) => s.setDemoReturn)
-  const jobs = useMemo(() => orders.filter((o) => o.status === 'inProgress'), [orders])
+  const jobs = useMemo(() => orders.filter((o) => o.karigarId === karigarId && o.status === 'inProgress'), [orders, karigarId])
+  const who = karigars.find((k) => k.id === karigarId)?.name ?? 'This karigar'
   const [picked, setPicked] = useState<string | null>(null)
   const chosen = jobs.find((o) => o.no === picked) ?? jobs[0]
   const name = (id: string) => karigars.find((k) => k.id === id)?.name ?? ''
@@ -156,8 +190,15 @@ function PickStep({ onNext, onShowExample }: { onNext: (o: Order) => void; onSho
   return (
     <div className="grid gap-5 lg:grid-cols-[1.6fr_1fr]">
       <Panel className="flex flex-col gap-4">
-        <h2 className="font-heading text-[20px] font-bold">Open jobs</h2>
-        {jobs.length === 0 && <p className="text-[15px] text-muted">No gold is out on an open job right now.</p>}
+        <h2 className="font-heading text-[20px] font-bold">Open jobs · {who}</h2>
+        {jobs.length === 0 && (
+          <div className="flex flex-col items-start gap-2">
+            <p className="text-[15px] text-muted">{endSentence(`${who} has no open job right now`)}</p>
+            <button type="button" onClick={onRescan} className="text-[15px] font-semibold text-primary hover:text-primary-dark">
+              Scan another thumb
+            </button>
+          </div>
+        )}
         <div role="radiogroup" aria-label="Open job" className="grid gap-3 sm:grid-cols-2">
           {jobs.map((o) => {
             const on = o.no === chosen?.no
@@ -174,10 +215,9 @@ function PickStep({ onNext, onShowExample }: { onNext: (o: Order) => void; onSho
                 )}
               >
                 <span className="flex items-center justify-between gap-2">
-                  <span className="truncate font-semibold">{orderTitle(o)}</span>
+                  <span className="font-semibold">{orderTitle(o)}</span>
                   {o.purity && <span className="shrink-0 text-[12px] text-muted">{o.purity}</span>}
                 </span>
-                <span className="text-[14px] font-medium">{name(o.karigarId)}</span>
                 <span className="text-[13px] text-muted tabular-nums">
                   {[
                     `Given ${grams(givenFor(ledger, o.no))}`,

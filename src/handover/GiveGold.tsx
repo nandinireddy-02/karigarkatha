@@ -5,26 +5,25 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 import { paths } from '../app/paths'
-import { AuthTextField, authInput, FieldShell } from '../auth/fields'
-import { KarigarAvatar } from '../components/KarigarCard'
+import { AuthTextField, FieldShell } from '../auth/fields'
 import { LiveScalePanel } from '../components/LiveScalePanel'
 import { PrimaryButton } from '../components/PrimaryButton'
 import { SecondaryButton } from '../components/SecondaryButton'
 import { SuccessBadge } from '../components/SuccessBadge'
 import { ThumbPanel } from '../components/ThumbPanel'
-import { channelLabels } from '../data/mock/demoData'
-import type { IssueResult, Karigar, Purity } from '../data/models'
+import type { IssueResult, Karigar, Order, Purity } from '../data/models'
 import { balanceOf, firstName, ordersAwaitingGold, REMINDER_LEAD_DAYS } from '../data/selectors'
 import { today } from '../data/services/clock'
 import { useSimulatedScale } from '../data/services/scale'
 import { useAppStore } from '../data/store'
 import { cn } from '../lib/cn'
-import { entryNoLabel, grams, longDate, percent, shortDate, time24 } from '../lib/format'
+import { endSentence, entryNoLabel, grams, longDate, percent, shortDate, time24 } from '../lib/format'
 import { timing } from '../theme/tokens'
+import { ScanThumbStep } from './ScanThumb'
 import { Actions, HandoverShell, Panel, Row } from './Shell'
 import { useAutoThumb } from './useAutoThumb'
 
-const STEPS = ['Karigar & order', 'Terms', 'Weigh & thumb', 'Done'] as const
+const STEPS = ['Scan thumb', 'Order & terms', 'Weigh & confirm', 'Done'] as const
 const PURITIES: Purity[] = ['24K', '22K', '18K', '14K']
 /** What the simulated scale settles on (SPEC: 50.000 g out for #A-121). */
 const SCALE_GRAMS = 50
@@ -42,8 +41,15 @@ function receiptLine(k: Karigar | undefined): string {
 }
 
 type Terms = { purity: Purity; wastage: string; due: string }
+type Plan = { orderNo: string; terms: Terms }
 
-/** Give gold: karigar & order → terms → weigh & thumb → done. */
+const termsFor = (o: Order | undefined): Terms => ({
+  purity: o?.purity ?? '22K',
+  wastage: String(o?.wastagePct ?? 2),
+  due: iso(o?.due ?? addDays(today(), 14)),
+})
+
+/** Give gold: scan thumb → order & terms → weigh & confirm (his thumb signs the weight) → done. */
 export function GiveGold() {
   const navigate = useNavigate()
   const orders = useAppStore((s) => s.orders)
@@ -52,13 +58,17 @@ export function GiveGold() {
   const updateIssue = useAppStore((s) => s.updateIssue)
 
   const [step, setStep] = useState(0)
-  const [karigarId, setKarigarId] = useState(karigars[0]?.id ?? '')
-  const [orderNo, setOrderNo] = useState<string | null>(null)
-  const [terms, setTerms] = useState<Terms>({ purity: '22K', wastage: '2', due: iso(addDays(today(), 14)) })
+  const [karigarId, setKarigarId] = useState<string | null>(null)
+  const [plan, setPlan] = useState<Plan | null>(null)
   const [result, setResult] = useState<IssueResult | null>(null)
 
+  // Simulated thumb match: karigars with an order waiting for gold are the likeliest.
+  const candidates = useMemo(
+    () => [...karigars].sort((a, b) => ordersAwaitingGold(orders, b.id).length - ordersAwaitingGold(orders, a.id).length),
+    [karigars, orders],
+  )
   const karigar = karigars.find((k) => k.id === karigarId)
-  const order = orders.find((o) => o.no === orderNo)
+  const order = orders.find((o) => o.no === plan?.orderNo)
 
   const back = () => {
     if (step === 0 || step === 3) navigate(paths.handover)
@@ -69,7 +79,7 @@ export function GiveGold() {
     <HandoverShell
       crumbs={[{ label: 'Gold handover', to: paths.handover }, { label: 'Give gold' }]}
       title="Give gold"
-      lead="Weighed by the scale, confirmed by the karigar's thumb, added to the shared ledger."
+      lead="The karigar is identified by thumb, the weight comes from the scale, and his thumb signs it into the shared ledger."
       onBack={back}
       backLabel={step === 0 || step === 3 ? 'Gold handover' : 'Back'}
       steps={STEPS}
@@ -84,44 +94,35 @@ export function GiveGold() {
           transition={{ duration: 0.25, ease: timing.easeStandard }}
         >
           {step === 0 && (
-            <WhoStep
-              karigarId={karigarId}
-              setKarigarId={(id) => {
+            <ScanThumbStep
+              candidates={candidates}
+              initialKarigarId={karigarId}
+              continueLabel="Next: order & terms"
+              onIdentified={(id) => {
+                if (id !== karigarId) setPlan(null)
                 setKarigarId(id)
-                setOrderNo(null)
-              }}
-              orderNo={orderNo}
-              setOrderNo={setOrderNo}
-              onNext={(no) => {
-                setOrderNo(no)
-                const o = orders.find((x) => x.no === no)
-                setTerms({
-                  purity: o?.purity ?? '22K',
-                  wastage: String(o?.wastagePct ?? 2),
-                  due: iso(o?.due ?? addDays(today(), 14)),
-                })
                 setStep(1)
               }}
             />
           )}
-          {step === 1 && order && (
-            <TermsStep
-              terms={terms}
-              setTerms={setTerms}
-              wedding={order.wedding}
-              onNext={() => {
-                startIssue(karigarId, order.no)
-                updateIssue({ purity: terms.purity, wastagePct: Number(terms.wastage), due: fromIso(terms.due) })
+          {step === 1 && karigar && (
+            <OrderTermsStep
+              karigar={karigar}
+              initial={plan}
+              onNext={(p) => {
+                setPlan(p)
+                startIssue(karigar.id, p.orderNo)
+                updateIssue({ purity: p.terms.purity, wastagePct: Number(p.terms.wastage), due: fromIso(p.terms.due) })
                 setStep(2)
               }}
             />
           )}
-          {step === 2 && karigar && order && (
+          {step === 2 && karigar && order && plan && (
             <WeighStep
               karigar={karigar}
               orderLabel={order.item ? `${order.no} · ${order.item}` : order.no}
-              purity={terms.purity}
-              wastagePct={Number(terms.wastage)}
+              purity={plan.terms.purity}
+              wastagePct={Number(plan.terms.wastage)}
               onDone={(r) => {
                 setResult(r)
                 setStep(3)
@@ -134,7 +135,7 @@ export function GiveGold() {
               karigar={karigars.find((k) => k.id === result.karigarId)}
               onMore={() => {
                 setResult(null)
-                setOrderNo(null)
+                setPlan(null)
                 setStep(0)
               }}
               onHandover={() => navigate(paths.handover)}
@@ -146,93 +147,54 @@ export function GiveGold() {
   )
 }
 
-function WhoStep({
-  karigarId,
-  setKarigarId,
-  orderNo,
-  setOrderNo,
+function OrderTermsStep({
+  karigar,
+  initial,
   onNext,
 }: {
-  karigarId: string
-  setKarigarId: (id: string) => void
-  orderNo: string | null
-  setOrderNo: (no: string | null) => void
-  onNext: (orderNo: string) => void
+  karigar: Karigar
+  initial: Plan | null
+  onNext: (p: Plan) => void
 }) {
-  const karigars = useAppStore((s) => s.karigars)
-  const ledger = useAppStore((s) => s.ledger)
   const orders = useAppStore((s) => s.orders)
   const createOrder = useAppStore((s) => s.createOrder)
-  const [query, setQuery] = useState('')
-  const [adding, setAdding] = useState(false)
+  const awaiting = useMemo(() => ordersAwaitingGold(orders, karigar.id), [orders, karigar.id])
+  const [orderNo, setOrderNo] = useState<string | null>(initial?.orderNo ?? awaiting[0]?.no ?? null)
+  const [terms, setTerms] = useState<Terms>(initial?.terms ?? termsFor(awaiting[0]))
+  const [adding, setAdding] = useState(awaiting.length === 0)
   const [item, setItem] = useState('')
   const [wedding, setWedding] = useState('')
+  const order = orders.find((o) => o.no === orderNo)
 
-  const shown = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    return q ? karigars.filter((k) => k.name.toLowerCase().includes(q)) : karigars
-  }, [karigars, query])
-  const awaiting = useMemo(() => ordersAwaitingGold(orders, karigarId), [orders, karigarId])
-  const picked = awaiting.some((o) => o.no === orderNo) ? orderNo : (awaiting[0]?.no ?? null)
-  const name = karigars.find((k) => k.id === karigarId)?.name
+  const pick = (o: Order) => {
+    setOrderNo(o.no)
+    setTerms(termsFor(o))
+  }
+
+  const wastage = Number(terms.wastage)
+  const wastageError =
+    !terms.wastage || Number.isNaN(wastage) || wastage < 0 || wastage > 10 ? 'Enter a wastage between 0 and 10 %' : null
+  const due = terms.due ? fromIso(terms.due) : null
+  const buffer = due && order?.wedding ? differenceInCalendarDays(order.wedding, due) : null
+  const remindFrom = due ? addDays(due, -REMINDER_LEAD_DAYS) : null
 
   return (
-    <div className="grid gap-5 lg:grid-cols-[1.1fr_1fr]">
-      <Panel className="flex flex-col gap-4">
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="font-heading text-[20px] font-bold">Karigar</h2>
-          <input
-            type="search"
-            aria-label="Search karigars"
-            placeholder="Search…"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            className={cn(authInput, 'max-w-[220px] border-input-border py-2.5 text-[15px]')}
-          />
-        </div>
-        <div role="radiogroup" aria-label="Karigar" className="grid gap-3 sm:grid-cols-2">
-          {shown.map((k) => {
-            const on = k.id === karigarId
-            return (
-              <button
-                key={k.id}
-                type="button"
-                role="radio"
-                aria-checked={on}
-                onClick={() => setKarigarId(k.id)}
-                className={cn(
-                  'flex items-center gap-3 rounded-[16px] border p-4 text-left transition-all duration-150',
-                  on ? 'border-primary bg-primary-tint ring-1 ring-primary ring-inset' : 'border-line hover:-translate-y-0.5 hover:shadow-soft',
-                )}
-              >
-                <KarigarAvatar name={k.name} selected={on} />
-                <span className="min-w-0">
-                  <span className="block truncate font-semibold">{k.name}</span>
-                  <span className="block truncate text-[13px] text-muted tabular-nums">
-                    {grams(balanceOf(ledger, k.id))} · {k.language ?? channelLabels[k.channel]}
-                  </span>
-                </span>
-              </button>
-            )
-          })}
-        </div>
-      </Panel>
-
+    <div className="grid gap-5 lg:grid-cols-[1fr_1.25fr]">
       <Panel className="flex flex-col gap-4">
         <h2 className="font-heading text-[20px] font-bold">Order</h2>
-        {awaiting.length === 0 && !adding && (
-          <p className="text-[15px] text-muted">No order is waiting for gold for {name ?? 'this karigar'}. Create one below.</p>
+        {awaiting.length === 0 && (
+          <p className="text-[15px] text-muted">{endSentence(`No order is waiting for gold for ${karigar.name}`)}</p>
         )}
         <div role="radiogroup" aria-label="Order" className="flex flex-col gap-3">
           {awaiting.map((o) => {
-            const on = o.no === picked
+            const on = o.no === orderNo
             return (
               <button
                 key={o.no}
                 type="button"
                 role="radio"
                 aria-checked={on}
-                onClick={() => setOrderNo(o.no)}
+                onClick={() => pick(o)}
                 className={cn(
                   'flex flex-col gap-1 rounded-[16px] border p-4 text-left transition-colors',
                   on ? 'border-primary bg-primary-tint ring-1 ring-primary ring-inset' : 'border-line hover:bg-canvas',
@@ -256,17 +218,18 @@ function WhoStep({
             onSubmit={(e) => {
               e.preventDefault()
               const o = createOrder({
-                karigarId,
+                karigarId: karigar.id,
                 item,
                 wedding: wedding ? fromIso(wedding) : null,
                 due: addDays(today(), 14),
               })
-              setOrderNo(o.no)
+              pick(o)
               setAdding(false)
               setItem('')
               setWedding('')
             }}
           >
+            <p className="text-[15px] font-semibold">{endSentence(`New order for ${karigar.name}`)}</p>
             <AuthTextField label="Item" placeholder="e.g. Necklace" value={item} onChange={(e) => setItem(e.target.value)} autoFocus />
             <AuthTextField
               label="Customer wedding date (optional)"
@@ -276,7 +239,7 @@ function WhoStep({
               onChange={(e) => setWedding(e.target.value)}
             />
             <div className="flex gap-3">
-              <SecondaryButton label="Cancel" onClick={() => setAdding(false)} />
+              {awaiting.length > 0 && <SecondaryButton label="Cancel" onClick={() => setAdding(false)} />}
               <PrimaryButton type="submit" label="Create order" disabled={item.trim().length < 2} />
             </div>
           </form>
@@ -291,40 +254,8 @@ function WhoStep({
         )}
       </Panel>
 
-      <div className="lg:col-span-2">
-        <Actions note={name && picked ? `${name} · ${picked}` : 'Pick a karigar and an order'}>
-          <PrimaryButton
-            size="lg"
-            label="Next: terms"
-            disabled={!picked}
-            onClick={() => picked && onNext(picked)}
-          />
-        </Actions>
-      </div>
-    </div>
-  )
-}
-
-function TermsStep({
-  terms,
-  setTerms,
-  wedding,
-  onNext,
-}: {
-  terms: Terms
-  setTerms: (t: Terms) => void
-  wedding: Date | null
-  onNext: () => void
-}) {
-  const wastage = Number(terms.wastage)
-  const wastageError = !terms.wastage || Number.isNaN(wastage) || wastage < 0 || wastage > 10 ? 'Enter a wastage between 0 and 10 %' : null
-  const due = terms.due ? fromIso(terms.due) : null
-  const buffer = due && wedding ? differenceInCalendarDays(wedding, due) : null
-  const remindFrom = due ? addDays(due, -REMINDER_LEAD_DAYS) : null
-
-  return (
-    <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]">
-      <Panel className="flex flex-col gap-7">
+      <Panel className={cn('flex flex-col gap-7', !order && 'pointer-events-none opacity-50')}>
+        <h2 className="font-heading text-[20px] font-bold">Terms{order ? ` · ${order.no}` : ''}</h2>
         <FieldShell label="Purity">
           <div role="radiogroup" aria-label="Purity" className="grid grid-cols-4 gap-2">
             {PURITIES.map((p) => (
@@ -361,33 +292,36 @@ function TermsStep({
             error={terms.due ? null : 'Choose a due date'}
           />
         </div>
-      </Panel>
-
-      <Panel
-        className={cn(
-          'flex flex-col gap-3',
-          buffer !== null && buffer <= 0 ? 'border-danger-border bg-danger-tint' : 'border-primary-border bg-primary-tint',
-        )}
-      >
-        <h2 className="font-heading text-[18px] font-bold">Before you weigh</h2>
-        {!wastageError && <p className="text-[15px] tabular-nums">Allowed loss: up to {percent(wastage)} of the gold given.</p>}
-        {due && buffer !== null && wedding && (
-          <p className={cn('text-[15px]', buffer <= 0 && 'font-semibold text-danger')}>
-            {buffer > 0
-              ? `Due ${buffer} ${buffer === 1 ? 'day' : 'days'} before the wedding (${shortDate(wedding)}).`
-              : `No buffer: the wedding is on ${shortDate(wedding)}.`}
-          </p>
-        )}
-        {remindFrom && (
-          <p className="text-[15px] text-muted">
-            Due {longDate(due!)}. The agent will remind him from {shortDate(remindFrom)}.
-          </p>
-        )}
+        <div
+          className={cn(
+            'flex flex-col gap-1.5 rounded-[16px] border p-4 text-[15px]',
+            buffer !== null && buffer <= 0 ? 'border-danger-border bg-danger-tint' : 'border-primary-border bg-primary-tint',
+          )}
+        >
+          {!wastageError && <p className="tabular-nums">Allowed loss: up to {percent(wastage)} of the gold given.</p>}
+          {buffer !== null && order?.wedding && (
+            <p className={cn(buffer <= 0 && 'font-semibold text-danger')}>
+              {buffer > 0
+                ? `Due ${buffer} ${buffer === 1 ? 'day' : 'days'} before the wedding (${shortDate(order.wedding)}).`
+                : `No buffer: the wedding is on ${shortDate(order.wedding)}.`}
+            </p>
+          )}
+          {due && remindFrom && (
+            <p className="text-muted">
+              Due {longDate(due)}. The agent will remind him from {shortDate(remindFrom)}.
+            </p>
+          )}
+        </div>
       </Panel>
 
       <div className="lg:col-span-2">
-        <Actions>
-          <PrimaryButton size="lg" label="Send to counter box" disabled={!!wastageError || !terms.due} onClick={onNext} />
+        <Actions note={order ? `${karigar.name} · ${order.no}` : 'Pick or create an order'}>
+          <PrimaryButton
+            size="lg"
+            label="Send to counter box"
+            disabled={!order || !!wastageError || !terms.due}
+            onClick={() => order && onNext({ orderNo: order.no, terms })}
+          />
         </Actions>
       </div>
     </div>
@@ -422,7 +356,7 @@ function WeighStep({
   return (
     <div className="grid gap-5 lg:grid-cols-2">
       <Panel className="flex flex-col gap-5">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-3">
           <h2 className="font-heading text-[20px] font-bold">Place gold on the scale</h2>
           <span className="text-[14px] text-muted">{orderLabel}</span>
         </div>
@@ -435,8 +369,13 @@ function WeighStep({
         </div>
       </Panel>
       <Panel className="flex flex-col gap-5">
-        <h2 className="font-heading text-[20px] font-bold">Confirm on the counter box</h2>
-        <ThumbPanel state={thumb} karigarName={first} />
+        <h2 className="font-heading text-[20px] font-bold">Sign the weight</h2>
+        <ThumbPanel
+          state={thumb}
+          karigarName={first}
+          titles={{ waiting: `${first}, sign the weight with your thumb`, matched: `Signed by ${first}'s thumb` }}
+          messages={{ waiting: 'Box screen shows the same weight' }}
+        />
         <p className="text-[14px] leading-[1.55] text-muted">
           The weight comes straight from the scale; nothing is typed. Once {first}'s thumb matches, the entry is added to the
           shared ledger and cannot be edited.
@@ -469,7 +408,7 @@ function SuccessStep({
       </div>
       <div className="w-full divide-y divide-line rounded-[16px] border border-line px-5 text-left">
         <Row label="New balance" value={grams(result.balanceAfter)} />
-        <Row label="Confirmed by" value={`Thumbprint · ${time24(result.at)}`} />
+        <Row label="Signed by" value={`Thumbprint · ${time24(result.at)}`} />
         <Row label="Slip" value="Printed" tone="success" />
         <Row label="Receipt" value={receiptLine(karigar)} tone="success" />
       </div>
