@@ -25,7 +25,7 @@ export function BottomNav({ items = appNavItems, activeIndex, onSelect }: Bottom
     <nav aria-label="Main" className="flex justify-around border-t border-line pt-[10px]">
       {items.map((item, i) =>
         activeIndex === undefined ? (
-          <NavLink key={item.to} to={item.to} className={({ isActive }) => label(isActive)}>
+          <NavLink key={item.to} to={item.to} end={item.to === '/app'} className={({ isActive }) => label(isActive)}>
             {item.label}
           </NavLink>
         ) : (

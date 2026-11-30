@@ -2,31 +2,9 @@ import { Link } from 'react-router-dom'
 
 import { paths } from '../app/paths'
 import { CheckGlyph } from '../components/icons'
+import { planFeatures as features, plans, SETUP_FEE } from '../data/plans'
 import { cn } from '../lib/cn'
 import { Reveal } from './motion'
-
-/** Plans and prices as given by the product owner. */
-type Plan = { name: string; price: string; karigars: string; staff: string; support: string; popular?: boolean }
-
-const plans: Plan[] = [
-  { name: 'Starter', price: '₹499', karigars: 'Up to 5 karigars', staff: '1 staff account', support: 'Email support' },
-  { name: 'Growth', price: '₹999', karigars: 'Up to 20 karigars', staff: '3 staff accounts', support: 'Priority support', popular: true },
-  { name: 'Premium', price: '₹1,999', karigars: 'Unlimited karigars', staff: 'Unlimited staff', support: 'Dedicated support' },
-]
-
-/** Feature rows; `from` is the first plan (0 = Starter) that includes it. */
-const features: Array<{ label: string; from: 0 | 1 | 2 }> = [
-  { label: 'Counter box connection', from: 0 },
-  { label: 'Shared gold ledger', from: 0 },
-  { label: 'Automatic wastage check', from: 0 },
-  { label: 'SMS receipts & reminders', from: 0 },
-  { label: 'WhatsApp receipts & reminders', from: 1 },
-  { label: 'AI settlement drafts', from: 1 },
-  { label: 'Multilingual messages', from: 1 },
-  { label: 'Customer order updates', from: 1 },
-  { label: "AI voice-call assistant in the karigar's language", from: 2 },
-  { label: 'Voice-note translation', from: 2 },
-]
 
 const btn = 'inline-flex w-full items-center justify-center rounded-button px-6 py-3.5 text-[15px] font-semibold no-underline transition-colors duration-150'
 
@@ -44,7 +22,7 @@ export function Pricing() {
         <Reveal>
           <p className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-[16px] border border-gold-border bg-gold-tint px-6 py-4 text-[15px] text-gold-deep">
             <span>
-              <b>One-time setup ₹5,000</b> (counter box + installation)
+              <b>One-time setup {SETUP_FEE}</b> (counter box + installation)
             </span>
             <span aria-hidden="true" className="text-gold">
               ·

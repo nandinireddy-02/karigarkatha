@@ -1,8 +1,6 @@
 import { createBrowserRouter, Navigate, type RouteObject } from 'react-router-dom'
 
-import { Screen13ConnectBox } from '../features/flow1-setup/Screen13ConnectBox'
 import { Screen14AddKarigar } from '../features/flow1-setup/Screen14AddKarigar'
-import { Screen21Home } from '../features/flow2-gold-out/Screen21Home'
 import { Screen22IssueWho } from '../features/flow2-gold-out/Screen22IssueWho'
 import { Screen23IssueTerms } from '../features/flow2-gold-out/Screen23IssueTerms'
 import { Screen24IssueWeigh } from '../features/flow2-gold-out/Screen24IssueWeigh'
@@ -24,7 +22,10 @@ import { KarigarView } from '../features/flow6-karigar-view/KarigarView'
 import { SettingsScreen } from '../features/settings/SettingsScreen'
 import { SignInPage } from '../auth/SignInPage'
 import { SignUpPage } from '../auth/SignUpPage'
+import { HomePage } from '../home/HomePage'
+import { SectionPage } from '../home/SectionPage'
 import { LandingPage } from '../landing/LandingPage'
+import { SetupWizard } from '../setup/SetupWizard'
 import { AppShell } from './AppShell'
 
 /** Dev-only design review. Not linked anywhere and not included in production builds. */
@@ -43,9 +44,13 @@ export const router = createBrowserRouter([
     path: '/app',
     element: <AppShell />,
     children: [
-      { index: true, element: <Navigate to="home" replace /> },
-      { path: 'home', element: <Screen21Home /> },
-      { path: 'setup', element: <Screen13ConnectBox /> },
+      { index: true, element: <HomePage /> },
+      { path: 'home', element: <Navigate to="/app" replace /> },
+      { path: 'setup', element: <SetupWizard /> },
+      { path: 'handover', element: <SectionPage id="handover" /> },
+      { path: 'people', element: <SectionPage id="people" /> },
+      { path: 'deadlines', element: <SectionPage id="deadlines" /> },
+      { path: 'accounts', element: <SectionPage id="accounts" /> },
       { path: 'orders', element: <Screen31OrdersList /> },
       { path: 'orders/:orderId', element: <Screen32OrderDetail /> },
       { path: 'orders/:orderId/risk', element: <Screen33OrderRisk /> },
@@ -66,7 +71,7 @@ export const router = createBrowserRouter([
       { path: 'receive/piece', element: <Screen42ReceivePiece /> },
       { path: 'receive/scrap', element: <Screen43ReceiveScrap /> },
       { path: 'receive/result', element: <Screen44ReceiveResult /> },
-      { path: '*', element: <Navigate to="home" replace /> },
+      { path: '*', element: <Navigate to="/app" replace /> },
     ],
   },
   ...devRoutes,

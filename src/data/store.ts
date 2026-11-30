@@ -41,6 +41,10 @@ type AppState = {
   /** Sign up, step 2: the shop profile. */
   saveShopProfile: (p: { name: string; city: string; state: string; appLanguage: string }) => void
   signIn: (mobile: string) => void
+  signOut: () => void
+  choosePlan: (plan: NonNullable<Shop['plan']>) => void
+  updateShop: (p: { name: string; city: string; state: string }) => void
+  setBoxTested: (ok: boolean) => void
   setAppLanguage: (code: string) => void
   finishSetup: () => void
   addKarigar: (k: Omit<Karigar, 'id'>) => Karigar
@@ -98,8 +102,13 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   registerOwner: (owner) => set((s) => ({ shop: { ...s.shop, owner, signedIn: true } })),
   saveShopProfile: (p) => set((s) => ({ shop: { ...s.shop, ...p, setupDone: false } })),
+  // An existing account is already set up, so signing in goes straight to the app.
   signIn: (mobile) =>
-    set((s) => ({ shop: { ...s.shop, signedIn: true, owner: s.shop.owner ?? { name: '', mobile } } })),
+    set((s) => ({ shop: { ...s.shop, signedIn: true, setupDone: true, owner: s.shop.owner ?? { name: '', mobile } } })),
+  signOut: () => set((s) => ({ shop: { ...s.shop, signedIn: false } })),
+  choosePlan: (plan) => set((s) => ({ shop: { ...s.shop, plan } })),
+  updateShop: (p) => set((s) => ({ shop: { ...s.shop, ...p } })),
+  setBoxTested: (boxTested) => set((s) => ({ shop: { ...s.shop, boxTested } })),
   setAppLanguage: (code) => set((s) => ({ shop: { ...s.shop, appLanguage: code } })),
   finishSetup: () => set((s) => ({ shop: { ...s.shop, setupDone: true } })),
 
@@ -288,9 +297,9 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   resetSampleData: () => {
     // Keep who is signed in and the shop profile; reset only the sample records.
-    const { appLanguage, setupDone, name, city, state, owner, signedIn } = get().shop
+    const { appLanguage, setupDone, name, city, state, owner, signedIn, plan, boxTested } = get().shop
     const data = sampleData()
-    set({ ...data, shop: { ...data.shop, appLanguage, setupDone, name, city, state, owner, signedIn } })
+    set({ ...data, shop: { ...data.shop, appLanguage, setupDone, name, city, state, owner, signedIn, plan, boxTested } })
     void sealSeedLedger()
   },
 }))

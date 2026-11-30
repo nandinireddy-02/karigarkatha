@@ -13,6 +13,10 @@ export type Shop = {
   /** Set at sign-up. */
   owner: Owner | null
   signedIn: boolean
+  /** Chosen during setup. */
+  plan: 'starter' | 'growth' | 'premium' | null
+  /** The scale test passed during setup. */
+  boxTested: boolean
   appLanguage: string
   setupDone: boolean
   box: { id: string; status: 'connected' | 'notFound'; foundOn: string }

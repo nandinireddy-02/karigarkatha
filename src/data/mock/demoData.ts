@@ -17,6 +17,8 @@ export const seedShop: Shop = {
   state: null,
   owner: null,
   signedIn: false,
+  plan: null,
+  boxTested: false,
   appLanguage: 'gu',
   setupDone: false,
   box: { id: 'KB-0042', status: 'connected', foundOn: 'shop Wi-Fi' },

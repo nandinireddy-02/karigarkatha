@@ -5,7 +5,7 @@ export const paths = {
   signUp: '/signup',
   /** After sign-up: connect the counter box and scale. */
   setup: '/app/setup',
-  home: '/app/home',
+  home: '/app',
   orders: '/app/orders',
   karigars: '/app/karigars',
   addKarigar: '/app/karigars/new',
@@ -19,6 +19,10 @@ export const paths = {
   receiveScrap: '/app/receive/scrap',
   receiveResult: '/app/receive/result',
   settings: '/app/settings',
+  handover: '/app/handover',
+  people: '/app/people',
+  deadlines: '/app/deadlines',
+  accounts: '/app/accounts',
 } as const
 
 export const karigarPaths = {

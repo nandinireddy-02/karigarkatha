@@ -77,6 +77,11 @@ export function isDueSoon(o: Order, today: Date): boolean {
   return isOpen(o) && differenceInCalendarDays(o.due, today) <= DUE_SOON_DAYS
 }
 
+/** Open orders due within the next 7 days (or already overdue). */
+export function ordersDueThisWeek(orders: Order[], today: Date): Order[] {
+  return orders.filter((o) => isOpen(o) && differenceInCalendarDays(o.due, today) <= 6)
+}
+
 /** Orders list: every job, riskiest first (at risk → overdue → due soon → flagged → on time → returned). */
 export function ordersByRisk(orders: Order[], today: Date): Array<{ order: Order; health: OrderHealth }> {
   const rank = (o: Order, h: OrderHealth) =>
