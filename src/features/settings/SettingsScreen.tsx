@@ -47,7 +47,7 @@ export function SettingsScreen() {
         <p className="mt-2 text-[13px] font-semibold">Sample data</p>
         <Card tone="neutral">
           <p className="text-[13px] text-muted">
-            Puts back the demo karigars, orders, ledger and statements. Everything you changed is cleared.
+            Puts back the sample karigars, orders, ledger and statements. Everything you changed is cleared.
           </p>
         </Card>
         {done && <p className="text-[13px] font-semibold text-success">Sample data restored.</p>}

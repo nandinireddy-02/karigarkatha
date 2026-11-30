@@ -13,6 +13,10 @@ const d = (month: number, day: number, h = 11, m = 0) => new Date(2026, month - 
 
 export const seedShop: Shop = {
   name: null,
+  city: null,
+  state: null,
+  owner: null,
+  signedIn: false,
   appLanguage: 'gu',
   setupDone: false,
   box: { id: 'KB-0042', status: 'connected', foundOn: 'shop Wi-Fi' },

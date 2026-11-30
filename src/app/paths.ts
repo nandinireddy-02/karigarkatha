@@ -1,9 +1,10 @@
 /** App URLs, so screens never hard-code paths. */
 export const paths = {
-  intro: '/',
-  login: '/setup/login',
-  language: '/setup/language',
-  connectBox: '/setup/counter-box',
+  landing: '/',
+  signIn: '/signin',
+  signUp: '/signup',
+  /** After sign-up: connect the counter box and scale. */
+  setup: '/app/setup',
   home: '/app/home',
   orders: '/app/orders',
   karigars: '/app/karigars',

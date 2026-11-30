@@ -3,9 +3,16 @@
 export type Channel = 'whatsapp' | 'sms' | 'voice' | 'none'
 export type Purity = '24K' | '22K' | '18K' | '14K'
 
+export type Owner = { name: string; /** 10 digits, no country code. */ mobile: string }
+
 export type Shop = {
   /** Unknown until the owner sets it. */
   name: string | null
+  city: string | null
+  state: string | null
+  /** Set at sign-up. */
+  owner: Owner | null
+  signedIn: boolean
   appLanguage: string
   setupDone: boolean
   box: { id: string; status: 'connected' | 'notFound'; foundOn: string }

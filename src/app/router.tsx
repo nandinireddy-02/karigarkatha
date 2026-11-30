@@ -1,7 +1,5 @@
 import { createBrowserRouter, Navigate, type RouteObject } from 'react-router-dom'
 
-import { Screen11Login } from '../features/flow1-setup/Screen11Login'
-import { Screen12Language } from '../features/flow1-setup/Screen12Language'
 import { Screen13ConnectBox } from '../features/flow1-setup/Screen13ConnectBox'
 import { Screen14AddKarigar } from '../features/flow1-setup/Screen14AddKarigar'
 import { Screen21Home } from '../features/flow2-gold-out/Screen21Home'
@@ -24,7 +22,9 @@ import { Screen54MonthEndDraft } from '../features/flow5-settle/Screen54MonthEnd
 import { SettleTab } from '../features/flow5-settle/SettleTab'
 import { KarigarView } from '../features/flow6-karigar-view/KarigarView'
 import { SettingsScreen } from '../features/settings/SettingsScreen'
-import { IntroPage } from '../landing/IntroPage'
+import { SignInPage } from '../auth/SignInPage'
+import { SignUpPage } from '../auth/SignUpPage'
+import { LandingPage } from '../landing/LandingPage'
 import { AppShell } from './AppShell'
 
 /** Dev-only design review. Not linked anywhere and not included in production builds. */
@@ -33,23 +33,19 @@ const devRoutes: RouteObject[] = import.meta.env.DEV
   : []
 
 export const router = createBrowserRouter([
-  { path: '/', element: <IntroPage /> },
-  {
-    path: '/setup',
-    element: <AppShell />,
-    children: [
-      { index: true, element: <Navigate to="login" replace /> },
-      { path: 'login', element: <Screen11Login /> },
-      { path: 'language', element: <Screen12Language /> },
-      { path: 'counter-box', element: <Screen13ConnectBox /> },
-    ],
-  },
+  { path: '/', element: <LandingPage /> },
+  { path: '/signup', element: <SignUpPage /> },
+  { path: '/signin', element: <SignInPage /> },
+  // Old setup addresses → the new sign-in / setup screens.
+  { path: '/setup/counter-box', element: <Navigate to="/app/setup" replace /> },
+  { path: '/setup/*', element: <Navigate to="/signin" replace /> },
   {
     path: '/app',
     element: <AppShell />,
     children: [
       { index: true, element: <Navigate to="home" replace /> },
       { path: 'home', element: <Screen21Home /> },
+      { path: 'setup', element: <Screen13ConnectBox /> },
       { path: 'orders', element: <Screen31OrdersList /> },
       { path: 'orders/:orderId', element: <Screen32OrderDetail /> },
       { path: 'orders/:orderId/risk', element: <Screen33OrderRisk /> },

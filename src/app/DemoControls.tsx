@@ -22,10 +22,10 @@ export function DemoControls() {
   return (
     <div
       role="group"
-      aria-label="Demo scale"
+      aria-label="Simulated scale"
       className="fixed right-6 bottom-6 z-20 hidden flex-col gap-2 rounded-card border border-line bg-surface p-3 shadow-soft xl:flex"
     >
-      <p className="text-[12px] font-semibold text-muted">Demo scale · returned weight</p>
+      <p className="text-[12px] font-semibold text-muted">Simulated scale · returned weight</p>
       <div className="flex gap-1.5">
         {options.map((o) => (
           <button

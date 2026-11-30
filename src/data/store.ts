@@ -2,6 +2,7 @@ import { create } from 'zustand'
 
 import { seedEvents, seedKarigars, seedLedger, seedOrders, seedSettlements, seedShop } from './mock/demoData'
 import type {
+  Owner,
   IssueDraft,
   IssueResult,
   Karigar,
@@ -35,6 +36,11 @@ type AppState = {
   /** Demo only: what the simulated scale returns for a piece (within or over the wastage limit). */
   demoReturn: DemoReturn
 
+  /** Sign up, step 1: owner verified by OTP. */
+  registerOwner: (owner: Owner) => void
+  /** Sign up, step 2: the shop profile. */
+  saveShopProfile: (p: { name: string; city: string; state: string; appLanguage: string }) => void
+  signIn: (mobile: string) => void
   setAppLanguage: (code: string) => void
   finishSetup: () => void
   addKarigar: (k: Omit<Karigar, 'id'>) => Karigar
@@ -90,6 +96,10 @@ const sampleData = () => ({
 export const useAppStore = create<AppState>((set, get) => ({
   ...sampleData(),
 
+  registerOwner: (owner) => set((s) => ({ shop: { ...s.shop, owner, signedIn: true } })),
+  saveShopProfile: (p) => set((s) => ({ shop: { ...s.shop, ...p, setupDone: false } })),
+  signIn: (mobile) =>
+    set((s) => ({ shop: { ...s.shop, signedIn: true, owner: s.shop.owner ?? { name: '', mobile } } })),
   setAppLanguage: (code) => set((s) => ({ shop: { ...s.shop, appLanguage: code } })),
   finishSetup: () => set((s) => ({ shop: { ...s.shop, setupDone: true } })),
 
@@ -277,9 +287,10 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   resetSampleData: () => {
-    const appLanguage = get().shop.appLanguage
+    // Keep who is signed in and the shop profile; reset only the sample records.
+    const { appLanguage, setupDone, name, city, state, owner, signedIn } = get().shop
     const data = sampleData()
-    set({ ...data, shop: { ...data.shop, appLanguage, setupDone: get().shop.setupDone } })
+    set({ ...data, shop: { ...data.shop, appLanguage, setupDone, name, city, state, owner, signedIn } })
     void sealSeedLedger()
   },
 }))
