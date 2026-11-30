@@ -97,6 +97,8 @@ export function homeTotals(karigars: Karigar[], ledger: LedgerEntry[], orders: O
   return {
     totalGrams: balances.reduce((a, b) => a + b, 0),
     karigarsWithGold: balances.filter((b) => Math.round(b * 1000) > 0).length,
+    /** Karigars working on an open job with gold out (a leftover flagged balance doesn't count). */
+    karigarsOnJobs: new Set(orders.filter((o) => o.status === 'inProgress').map((o) => o.karigarId)).size,
     openOrders: orders.filter(isOpen).length,
   }
 }
@@ -250,6 +252,30 @@ export function workRecord(ledger: LedgerEntry[], orders: Order[], karigarId: st
     onTimePct: n ? (jobs.filter((j) => j.onTime).length / n) * 100 : null,
     avgWastagePct: n ? jobs.reduce((s, j) => s + j.lossPct, 0) / n : null,
     flags: jobs.filter((j) => j.over).length,
+  }
+}
+
+/** Rebuilds the check result of a job that already came back, from its ledger entries (e.g. #A-109). */
+export function resultFromLedger(ledger: LedgerEntry[], orders: Order[], orderNo: string): ReceiveResult | null {
+  const order = orders.find((o) => o.no === orderNo)
+  const pieceEntry = ledger.find((e) => e.orderNo === orderNo && e.kind === 'pieceIn')
+  if (!order || !pieceEntry) return null
+  const sum = (kind: LedgerEntry['kind']) => -ledger.reduce((t, e) => (e.orderNo === orderNo && e.kind === kind ? t + e.grams : t), 0)
+  const given = givenFor(ledger, orderNo)
+  const piece = round3(sum('pieceIn'))
+  const scrap = round3(sum('scrapIn'))
+  const check = checkReturn(given, piece, scrap, order.wastagePct)
+  return {
+    orderNo,
+    karigarId: order.karigarId,
+    given,
+    piece,
+    scrap,
+    wastagePct: order.wastagePct,
+    ...check,
+    jobBalance: jobBalance(ledger, orderNo),
+    at: pieceEntry.at,
+    history: wastageHistory(ledger, orders, order.karigarId, order),
   }
 }
 

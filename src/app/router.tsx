@@ -22,6 +22,9 @@ import { KarigarView } from '../features/flow6-karigar-view/KarigarView'
 import { SettingsScreen } from '../features/settings/SettingsScreen'
 import { SignInPage } from '../auth/SignInPage'
 import { SignUpPage } from '../auth/SignUpPage'
+import { GiveGold } from '../handover/GiveGold'
+import { HandoverHome } from '../handover/HandoverHome'
+import { ReceivePiece } from '../handover/ReceivePiece'
 import { HomePage } from '../home/HomePage'
 import { SectionPage } from '../home/SectionPage'
 import { LandingPage } from '../landing/LandingPage'
@@ -47,7 +50,9 @@ export const router = createBrowserRouter([
       { index: true, element: <HomePage /> },
       { path: 'home', element: <Navigate to="/app" replace /> },
       { path: 'setup', element: <SetupWizard /> },
-      { path: 'handover', element: <SectionPage id="handover" /> },
+      { path: 'handover', element: <HandoverHome /> },
+      { path: 'handover/give', element: <GiveGold /> },
+      { path: 'handover/receive', element: <ReceivePiece /> },
       { path: 'people', element: <SectionPage id="people" /> },
       { path: 'deadlines', element: <SectionPage id="deadlines" /> },
       { path: 'accounts', element: <SectionPage id="accounts" /> },

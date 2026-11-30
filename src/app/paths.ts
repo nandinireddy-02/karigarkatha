@@ -20,6 +20,8 @@ export const paths = {
   receiveResult: '/app/receive/result',
   settings: '/app/settings',
   handover: '/app/handover',
+  handoverGive: '/app/handover/give',
+  handoverReceive: '/app/handover/receive',
   people: '/app/people',
   deadlines: '/app/deadlines',
   accounts: '/app/accounts',

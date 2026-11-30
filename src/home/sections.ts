@@ -83,9 +83,13 @@ export function useHomeStats() {
         value: totals.totalGrams,
         decimals: 3,
         unit: 'g',
-        caption: `out with ${plural(totals.karigarsWithGold, 'karigar', 'karigars')}`,
+        caption: `out on ${plural(totals.openOrders, 'open order', 'open orders')}`,
       },
-      people: { value: karigars.length, decimals: 0, caption: `${totals.karigarsWithGold} holding gold right now` },
+      people: {
+        value: karigars.length,
+        decimals: 0,
+        caption: `${karigars.length === 1 ? 'karigar' : 'karigars'} · ${totals.karigarsOnJobs} holding gold`,
+      },
       deadlines: {
         value: due.length,
         decimals: 0,

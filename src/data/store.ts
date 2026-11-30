@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { createJSONStorage, persist } from 'zustand/middleware'
 
 import { seedEvents, seedKarigars, seedLedger, seedOrders, seedSettlements, seedShop } from './mock/demoData'
 import type {
@@ -48,6 +49,8 @@ type AppState = {
   setAppLanguage: (code: string) => void
   finishSetup: () => void
   addKarigar: (k: Omit<Karigar, 'id'>) => Karigar
+  /** New order waiting for gold; numbered after the highest existing "#A-…". */
+  createOrder: (o: { karigarId: string; item: string; wedding: Date | null; due: Date }) => Order
   startIssue: (karigarId: string, orderNo: string) => void
   updateIssue: (patch: Partial<IssueDraft>) => void
   /** Appends the "Gold out" ledger entry (append-only, hash-linked) and returns the result. */
@@ -97,7 +100,9 @@ const sampleData = () => ({
   demoReturn: 'clean' as DemoReturn,
 })
 
-export const useAppStore = create<AppState>((set, get) => ({
+export const useAppStore = create<AppState>()(
+  persist(
+    (set, get) => ({
   ...sampleData(),
 
   registerOwner: (owner) => set((s) => ({ shop: { ...s.shop, owner, signedIn: true } })),
@@ -120,6 +125,22 @@ export const useAppStore = create<AppState>((set, get) => ({
     const karigar: Karigar = { ...k, id }
     set((s) => ({ karigars: [...s.karigars, karigar] }))
     return karigar
+  },
+
+  createOrder: ({ karigarId, item, wedding, due }) => {
+    const top = get().orders.reduce((m, o) => Math.max(m, Number(o.no.match(/\d+/)?.[0] ?? 0)), 0)
+    const order: Order = {
+      no: `#A-${top + 1}`,
+      item: item.trim() || null,
+      karigarId,
+      status: 'new',
+      purity: '22K',
+      wastagePct: 2,
+      due,
+      wedding,
+    }
+    set((s) => ({ orders: [...s.orders, order] }))
+    return order
   },
 
   startIssue: (karigarId, orderNo) => {
@@ -302,7 +323,19 @@ export const useAppStore = create<AppState>((set, get) => ({
     set({ ...data, shop: { ...data.shop, appLanguage, setupDone, name, city, state, owner, signedIn, plan, boxTested } })
     void sealSeedLedger()
   },
-}))
+}),
+    {
+      // Only the shop profile is kept across reloads (who signed up, shop name, city, plan).
+      name: 'karigarkhata-shop',
+      storage: createJSONStorage(() => localStorage),
+      partialize: (s) => ({ shop: s.shop }),
+      merge: (persisted, current) => ({
+        ...current,
+        shop: { ...current.shop, ...((persisted as Partial<AppState> | undefined)?.shop ?? {}) },
+      }),
+    },
+  ),
+)
 
 /** Stores hash(previous hash + entry data) on an entry once Web Crypto returns it. */
 async function sealEntry(no: number) {
