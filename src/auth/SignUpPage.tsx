@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { useId, useState } from 'react'
+import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 import { paths } from '../app/paths'
@@ -9,9 +9,10 @@ import { useAppStore } from '../data/store'
 import { cn } from '../lib/cn'
 import { timing } from '../theme/tokens'
 import { AuthLayout, OtpBlock, StepTag } from './AuthLayout'
-import { AuthTextField, authInput, FieldShell, MobileField } from './fields'
-import { indianStates } from './indianStates'
+import { AuthTextField, FieldShell, MobileField } from './fields'
+import { validateShopLocation } from './indianStates'
 import { mobileError, useOtp } from './otp'
+import { StateCityFields } from './StateCityFields'
 
 /** Sign up — step 1: owner name + mobile, verified by OTP; step 2: shop profile → counter box setup. */
 export function SignUpPage() {
@@ -99,7 +100,6 @@ function ShopStep() {
   const owner = useAppStore((s) => s.shop.owner)
   const currentLanguage = useAppStore((s) => s.shop.appLanguage)
   const saveShopProfile = useAppStore((s) => s.saveShopProfile)
-  const stateId = useId()
   const [shopName, setShopName] = useState('')
   const [city, setCity] = useState('')
   const [state, setState] = useState('')
@@ -107,10 +107,11 @@ function ShopStep() {
   const [touched, setTouched] = useState(false)
   const [saving, setSaving] = useState(false)
 
+  const locationErrors = validateShopLocation(state, city)
   const errors = {
     shopName: shopName.trim().length < 2 ? 'Enter your shop name' : null,
-    city: city.trim().length < 2 ? 'Enter your city' : null,
-    state: state ? null : 'Choose your state',
+    state: locationErrors.stateError,
+    city: locationErrors.cityError,
   }
   const valid = !errors.shopName && !errors.city && !errors.state
 
@@ -146,39 +147,14 @@ function ShopStep() {
         onChange={(e) => setShopName(e.target.value)}
         error={touched ? errors.shopName : null}
       />
-      <div className="grid gap-6 sm:grid-cols-2">
-        <AuthTextField
-          label="City"
-          autoComplete="address-level2"
-          placeholder="City"
-          value={city}
-          onChange={(e) => setCity(e.target.value)}
-          error={touched ? errors.city : null}
-        />
-        <FieldShell label="State" htmlFor={stateId} error={touched ? errors.state : null}>
-          <select
-            id={stateId}
-            value={state}
-            onChange={(e) => setState(e.target.value)}
-            aria-invalid={(touched && !!errors.state) || undefined}
-            className={cn(
-              authInput,
-              'cursor-pointer appearance-none',
-              touched && errors.state ? 'border-danger' : 'border-input-border',
-              !state && 'text-muted/70',
-            )}
-          >
-            <option value="" disabled>
-              Choose…
-            </option>
-            {indianStates.map((s) => (
-              <option key={s} value={s} className="text-ink">
-                {s}
-              </option>
-            ))}
-          </select>
-        </FieldShell>
-      </div>
+      <StateCityFields
+        state={state}
+        city={city}
+        onStateChange={setState}
+        onCityChange={setCity}
+        stateError={touched ? errors.state : null}
+        cityError={touched ? errors.city : null}
+      />
 
       <FieldShell label="App language" hint="Each karigar gets messages in his own language, set when you add him.">
         <div role="radiogroup" aria-label="App language" className="grid grid-cols-2 gap-2 sm:grid-cols-3">

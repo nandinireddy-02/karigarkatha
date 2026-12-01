@@ -4,7 +4,8 @@ import { Navigate, useNavigate } from 'react-router-dom'
 
 import { paths } from '../app/paths'
 import { AuthTextField, authInput, FieldShell, MobileField } from '../auth/fields'
-import { indianStates } from '../auth/indianStates'
+import { validateShopLocation } from '../auth/indianStates'
+import { StateCityFields } from '../auth/StateCityFields'
 import { CheckGlyph } from '../components/icons'
 import { LiveScalePanel } from '../components/LiveScalePanel'
 import { Logo } from '../components/Logo'
@@ -214,15 +215,15 @@ function PlanStep({ onNext }: { onNext: () => void }) {
 function ShopStep({ onNext, onBack }: { onNext: () => void; onBack: () => void }) {
   const shop = useAppStore((s) => s.shop)
   const updateShop = useAppStore((s) => s.updateShop)
-  const stateId = useId()
   const [name, setName] = useState(shop.name ?? '')
   const [city, setCity] = useState(shop.city ?? '')
   const [state, setState] = useState(shop.state ?? '')
   const [touched, setTouched] = useState(false)
+  const locationErrors = validateShopLocation(state, city)
   const errors = {
     name: name.trim().length < 2 ? 'Enter your shop name' : null,
-    city: city.trim().length < 2 ? 'Enter your city' : null,
-    state: state ? null : 'Choose your state',
+    state: locationErrors.stateError,
+    city: locationErrors.cityError,
   }
 
   return (
@@ -239,26 +240,14 @@ function ShopStep({ onNext, onBack }: { onNext: () => void; onBack: () => void }
       <StepHead title="Shop details" lead="Printed on every slip and shown in your karigars' receipts." />
       <div className="flex flex-col gap-6">
         <AuthTextField label="Shop name" value={name} onChange={(e) => setName(e.target.value)} error={touched ? errors.name : null} />
-        <div className="grid gap-6 sm:grid-cols-2">
-          <AuthTextField label="City" value={city} onChange={(e) => setCity(e.target.value)} error={touched ? errors.city : null} />
-          <FieldShell label="State" htmlFor={stateId} error={touched ? errors.state : null}>
-            <select
-              id={stateId}
-              value={state}
-              onChange={(e) => setState(e.target.value)}
-              className={cn(authInput, 'cursor-pointer appearance-none', touched && errors.state ? 'border-danger' : 'border-input-border')}
-            >
-              <option value="" disabled>
-                Choose…
-              </option>
-              {indianStates.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </select>
-          </FieldShell>
-        </div>
+        <StateCityFields
+          state={state}
+          city={city}
+          onStateChange={setState}
+          onCityChange={setCity}
+          stateError={touched ? errors.state : null}
+          cityError={touched ? errors.city : null}
+        />
         {shop.owner?.mobile && (
           <p className="text-[14px] text-muted tabular-nums">
             Owner: {shop.owner.name || '—'} · +91 {shop.owner.mobile}
