@@ -4,7 +4,8 @@
   <h1>KarigarKhata</h1>
 
   <p>
-    <strong>Every Gram. One Shared Record.</strong>
+    <strong>Every Gram. One Shared Record.</strong><br />
+    <sub>AI-Assisted Shared Gold Ledger · Deterministic Rule Engine (Live) · Tool-Using LLM &amp; Multilingual RAG Architecture (Planned)</sub>
   </p>
 
   <p>
@@ -12,6 +13,7 @@
   </p>
 
   <p>
+    <img src="https://img.shields.io/badge/AI_Workflow-Rule_Engine_Live_%7C_LLM_&_RAG_Planned-D4AF37?style=for-the-badge&labelColor=111827" alt="AI Workflow: Rule Engine Live | LLM and RAG Planned" />
     <img src="https://img.shields.io/badge/React-19.3.1-14532D?style=for-the-badge&logo=react&logoColor=F5C451" alt="React 19.3.1" />
     <img src="https://img.shields.io/badge/TypeScript-7.0.2-111827?style=for-the-badge&logo=typescript&logoColor=D4AF37" alt="TypeScript 7.0.2" />
     <img src="https://img.shields.io/badge/Vite-8.4.0-14532D?style=for-the-badge&logo=vite&logoColor=F5C451" alt="Vite 8.4.0" />
@@ -21,19 +23,26 @@
   </p>
 
   <p>
-    <a href="#project-overview">Overview</a> •
-    <a href="#core-features">Core Features</a> •
-    <a href="#system-architecture">Architecture</a> •
-    <a href="#application-workflow">Workflows</a> •
-    <a href="#database-architecture">Data Model</a> •
-    <a href="#installation--setup">Quick Start</a> •
-    <a href="#roadmap">Roadmap</a>
+    <a href="#1-project-overview">Overview</a> •
+    <a href="#3-core-features">Core Features</a> •
+    <a href="#4-system-architecture">Architecture</a> •
+    <a href="#9-ai--llm--rag-architecture">AI / LLM / RAG</a> •
+    <a href="#7-database-architecture--domain-models">Data Model</a> •
+    <a href="#11-installation--setup">Quick Start</a> •
+    <a href="#16-roadmap">Roadmap</a>
   </p>
 </div>
 
 ---
 
-> **Implementation Scope Notice:** The current repository is a **complete, interactive client-side web application** (React + TypeScript + Zustand + Web Crypto) with simulated counter-box scale readings, simulated thumbprint verification, simulated OTP auth, and seeded demo data. Hardware (ESP32 counter box, RS232 scale, R307 fingerprint sensor, thermal printer), backend APIs, persistent databases, and live LLM/WhatsApp/IVR/Bhashini integrations are **planned** as documented in [`SPEC.md`](SPEC.md) and [`LANDING.md`](LANDING.md), and are explicitly separated from implemented code throughout this document.
+### At a Glance: Implemented vs. Planned AI / LLM / RAG Stack
+
+| Layer | Implemented in This Repository (`src/`) | Planned Backend & AI Architecture ([`LANDING.md`](LANDING.md) / [`SPEC.md`](SPEC.md)) |
+| :--- | :--- | :--- |
+| **AI / Agent Logic** | Deterministic TypeScript rules for wastage baselines (`wastageHistory`), wedding deadline risk (`isAtRisk`), and month-end settlement drafts (`monthStatement`) | **Tool-using LLM Agent** for multilingual reminders, delay negotiation, wastage anomaly context, and settlement drafting |
+| **LLM & RAG Pipeline** | *Not implemented yet* (UI previews use deterministic selectors & seeded transcripts) | **Planned RAG over Ledger & Order History** — retrieve historical job wastage, karigar voice-note transcripts, and shop terms before drafting responses *(no vector DB or embeddings in repo today)* |
+| **Voice & Translation** | UI previews for Bengali, Hindi, Gujarati, Tamil, and English across WhatsApp, SMS, IVR, and Slip | **Bhashini** Indian-language STT/TTS & cross-language translation + **WhatsApp Cloud API**, SMS & IVR |
+| **Ledger & Hardware** | Web Crypto **SHA-256 hash-chained** ledger (`hash.ts`), Zustand + `localStorage`, simulated scale & thumbprint | **ESP32 + RS232 Scale + R307 Fingerprint + 58 mm Thermal Printer** counter box + PostgreSQL/Firebase API |
 
 ---
 
@@ -515,4 +524,5 @@ Contributions are welcome! To keep code quality consistent with the repository s
 ## 19. License & Credits
 
 - **License:** No `LICENSE` file is currently present in the repository, and [`package.json`](package.json) marks the project as `"private": true`. All rights remain with the repository author unless a license is explicitly added.
-- **Author & Repository:** Created by **Nandini Reddy** ([`nandinireddy-02/karigarkatha`](https://github.com/nandinireddy-02/karigarkatha)).
+- **Developed By / Authors:** **Nandini Reddy** & **ArunSudhaveni**
+- **Repository:** [`nandinireddy-02/karigarkatha`](https://github.com/nandinireddy-02/karigarkatha)
