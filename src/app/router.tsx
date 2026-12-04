@@ -13,10 +13,6 @@ import { Screen41ReceivePick } from '../features/flow4-receive/Screen41ReceivePi
 import { Screen42ReceivePiece } from '../features/flow4-receive/Screen42ReceivePiece'
 import { Screen43ReceiveScrap } from '../features/flow4-receive/Screen43ReceiveScrap'
 import { Screen44ReceiveResult } from '../features/flow4-receive/Screen44ReceiveResult'
-import { Screen51KarigarsList } from '../features/flow5-settle/Screen51KarigarsList'
-import { Screen52GoldAccount } from '../features/flow5-settle/Screen52GoldAccount'
-import { Screen53WorkRecord } from '../features/flow5-settle/Screen53WorkRecord'
-import { Screen54MonthEndDraft } from '../features/flow5-settle/Screen54MonthEndDraft'
 import { SettleTab } from '../features/flow5-settle/SettleTab'
 import { KarigarView } from '../features/flow6-karigar-view/KarigarView'
 import { SettingsScreen } from '../features/settings/SettingsScreen'
@@ -28,6 +24,7 @@ import { ReceivePiece } from '../handover/ReceivePiece'
 import { HomePage } from '../home/HomePage'
 import { SectionPage } from '../home/SectionPage'
 import { LandingPage } from '../landing/LandingPage'
+import { KarigarProfile, ToProfile } from '../people/KarigarProfile'
 import { PeoplePage } from '../people/PeoplePage'
 import { SetupWizard } from '../setup/SetupWizard'
 import { AppShell } from './AppShell'
@@ -61,13 +58,13 @@ export const router = createBrowserRouter([
       { path: 'orders/:orderId', element: <Screen32OrderDetail /> },
       { path: 'orders/:orderId/risk', element: <Screen33OrderRisk /> },
       { path: 'orders/:orderId/customer', element: <Screen34CustomerUpdate /> },
-      { path: 'karigars', element: <Screen51KarigarsList /> },
+      { path: 'karigars', element: <Navigate to="/app/people" replace /> },
       { path: 'karigars/new', element: <Screen14AddKarigar /> },
-      { path: 'karigars/:karigarId', element: <Screen52GoldAccount /> },
-      { path: 'karigars/:karigarId/record', element: <Screen53WorkRecord /> },
+      { path: 'karigars/:karigarId', element: <KarigarProfile /> },
+      { path: 'karigars/:karigarId/record', element: <ToProfile /> },
       { path: 'karigars/:karigarId/view', element: <KarigarView /> },
       { path: 'settle', element: <SettleTab /> },
-      { path: 'settle/:karigarId', element: <Screen54MonthEndDraft /> },
+      { path: 'settle/:karigarId', element: <ToProfile /> },
       { path: 'settings', element: <SettingsScreen /> },
       { path: 'issue', element: <Screen22IssueWho /> },
       { path: 'issue/terms', element: <Screen23IssueTerms /> },

@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 
-import { seedEvents, seedKarigars, seedLedger, seedOrders, seedSettlements, seedShop } from './mock/demoData'
+import { LABOUR_PER_GRAM, seedEvents, seedKarigars, seedLedger, seedOrders, seedSettlements, seedShop } from './mock/demoData'
 import type {
   Owner,
   IssueDraft,
@@ -70,6 +70,8 @@ type AppState = {
 
   /** Owner approves the agent's draft; the karigar's approval arrives on his own channel. */
   approveStatement: (karigarId: string, period: string) => void
+  /** Owner approves the month's bill and pays it as soon as the karigar approves on his own channel. */
+  approveAndPay: (karigarId: string, period: string) => void
   raiseQuestion: (karigarId: string, period: string, text: string) => void
   /** Owner records the payment: a 0 g note entry is appended to the shared ledger. */
   markPaid: (karigarId: string, period: string) => void
@@ -122,7 +124,7 @@ export const useAppStore = create<AppState>()(
     const taken = new Set(get().karigars.map((x) => x.id))
     let id = base
     for (let i = 2; taken.has(id); i++) id = `${base}-${i}`
-    const karigar: Karigar = { ...k, id }
+    const karigar: Karigar = { labourPerGram: LABOUR_PER_GRAM, ...k, id }
     set((s) => ({ karigars: [...s.karigars, karigar] }))
     return karigar
   },
@@ -288,6 +290,20 @@ export const useAppStore = create<AppState>()(
       set((s) => ({
         settlements: upsertSettlement(s.settlements, karigarId, period, { status: 'approved', karigarApprovedAt: now() }),
       }))
+    }, KARIGAR_APPROVAL_MS)
+  },
+
+  approveAndPay: (karigarId, period) => {
+    set((s) => ({
+      settlements: upsertSettlement(s.settlements, karigarId, period, { status: 'ownerApproved', ownerApprovedAt: now() }),
+    }))
+    setTimeout(() => {
+      const st = get().settlements.find((x) => x.karigarId === karigarId && x.period === period)
+      if (st?.status !== 'ownerApproved') return
+      set((s) => ({
+        settlements: upsertSettlement(s.settlements, karigarId, period, { status: 'approved', karigarApprovedAt: now() }),
+      }))
+      get().markPaid(karigarId, period)
     }, KARIGAR_APPROVAL_MS)
   },
 

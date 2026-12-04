@@ -193,6 +193,11 @@ export type Statement = {
   jobsClosed: number
   /** Extra loss flagged on jobs returned this month. */
   flaggedGrams: number
+  /** Jobs returned this month with extra loss, e.g. ["#A-109"]. */
+  flaggedOrderNos: string[]
+  /** Finished pieces returned this month (labour is paid on their weight). */
+  piecesBack: number
+  pieceGrams: number
 }
 
 /** Month-end statement for one karigar, built from the ledger (month of `today`). */
@@ -202,6 +207,7 @@ export function monthStatement(ledger: LedgerEntry[], orders: Order[], karigarId
   let opening = 0
   let given = 0
   let returned = 0
+  let pieceGrams = 0
   const closedThisMonth = new Set<string>()
   for (const e of ledger) {
     if (e.karigarId !== karigarId || e.at >= end) continue
@@ -211,7 +217,10 @@ export function monthStatement(ledger: LedgerEntry[], orders: Order[], karigarId
     }
     if (e.grams > 0) given += e.grams
     else returned -= e.grams
-    if (e.kind === 'pieceIn') closedThisMonth.add(e.orderNo)
+    if (e.kind === 'pieceIn') {
+      closedThisMonth.add(e.orderNo)
+      pieceGrams -= e.grams
+    }
   }
   const mine = orders.filter((o) => o.karigarId === karigarId)
   return {
@@ -223,7 +232,74 @@ export function monthStatement(ledger: LedgerEntry[], orders: Order[], karigarId
     openOrderNos: mine.filter((o) => isOpen(o) && jobBalance(ledger, o.no) > 0).map((o) => o.no),
     jobsClosed: closedThisMonth.size,
     flaggedGrams: round3(mine.filter((o) => closedThisMonth.has(o.no)).reduce((s, o) => s + (o.flaggedExtraGrams ?? 0), 0)),
+    flaggedOrderNos: mine.filter((o) => closedThisMonth.has(o.no) && o.flaggedExtraGrams).map((o) => o.no),
+    piecesBack: closedThisMonth.size,
+    pieceGrams: round3(pieceGrams),
   }
+}
+
+/**
+ * The month's bill: making charge × weight of the pieces he returned this month.
+ * Extra loss is not charged in money — it stays in the gold he still holds.
+ */
+export function monthBill(s: Statement, k: Karigar | undefined) {
+  const rate = k?.labourPerGram ?? null
+  const labour = rate === null ? null : Math.round(s.pieceGrams * rate)
+  return { rate, labour, toPay: labour }
+}
+
+/** One line in "Gold given & returned": gold going out, or a piece coming back (with its scrap and allowed loss). */
+export type GoldLine = {
+  key: string
+  at: Date
+  direction: 'out' | 'in'
+  grams: number
+  /** "necklace #A-118" / "job #A-130". */
+  what: string
+  kind: 'gave' | 'gaveMore' | 'gotBack'
+  scrap: number
+  lossAllowed: number
+  /** Loss over the agreed limit, still with him. */
+  over: number
+}
+
+/** His ledger as plain sentences, newest first. Payment notes are left out. */
+export function goldLines(ledger: LedgerEntry[], orders: Order[], karigarId: string): GoldLine[] {
+  const what = (no: string) => {
+    const o = orders.find((x) => x.no === no)
+    return o?.item ? `${itemNoun(o)} ${no}` : `job ${no}`
+  }
+  const lines: GoldLine[] = []
+  const back = new Map<string, GoldLine>()
+  for (const e of ledger) {
+    if (e.karigarId !== karigarId || e.kind === 'payment') continue
+    if (e.kind === 'goldOut' || e.kind === 'correction') {
+      lines.push({
+        key: String(e.no),
+        at: e.at,
+        direction: 'out',
+        grams: e.grams,
+        what: what(e.orderNo),
+        kind: e.kind === 'goldOut' ? 'gave' : 'gaveMore',
+        scrap: 0,
+        lossAllowed: 0,
+        over: 0,
+      })
+      continue
+    }
+    const id = `${e.orderNo}@${e.at.getTime()}`
+    let line = back.get(id)
+    if (!line) {
+      line = { key: `in-${e.no}`, at: e.at, direction: 'in', grams: 0, what: what(e.orderNo), kind: 'gotBack', scrap: 0, lossAllowed: 0, over: 0 }
+      line.over = orders.find((o) => o.no === e.orderNo)?.flaggedExtraGrams ?? 0
+      back.set(id, line)
+      lines.push(line)
+    }
+    if (e.kind === 'pieceIn') line.grams = -e.grams
+    if (e.kind === 'scrapIn') line.scrap = -e.grams
+    if (e.kind === 'wastageAllowed') line.lossAllowed = -e.grams
+  }
+  return lines.sort((a, b) => b.at.getTime() - a.at.getTime() || Number(b.direction === 'in') - Number(a.direction === 'in'))
 }
 
 export type WorkJob = { orderNo: string; lossPct: number; agreedPct: number | null; over: boolean; onTime: boolean }

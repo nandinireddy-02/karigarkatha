@@ -28,14 +28,10 @@ export const paths = {
 } as const
 
 export const karigarPaths = {
+  /** Profile: gold given & returned, his work, this month's bill. */
   account: (id: string) => `/app/karigars/${encodeURIComponent(id)}`,
-  record: (id: string) => `/app/karigars/${encodeURIComponent(id)}/record`,
   /** Flow 6: what the karigar sees on his own channel. */
   view: (id: string) => `/app/karigars/${encodeURIComponent(id)}/view`,
-}
-
-export const settlePaths = {
-  statement: (karigarId: string) => `/app/settle/${encodeURIComponent(karigarId)}`,
 }
 
 /** "#A-118" ↔ URL segment "A-118". */

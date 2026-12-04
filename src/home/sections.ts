@@ -37,7 +37,7 @@ export const sections: Section[] = [
     icon: Users,
     path: paths.people,
     actions: [
-      { label: 'All karigars', to: paths.karigars, primary: true },
+      { label: 'All karigars', to: paths.people, primary: true },
       { label: 'Add karigar', to: paths.addKarigar },
     ],
   },

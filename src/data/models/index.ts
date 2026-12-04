@@ -31,6 +31,8 @@ export type Karigar = {
   channel: Channel
   phone: string | null
   thumbEnrolled: boolean
+  /** Making charge in ₹ per gram of finished piece. */
+  labourPerGram?: number
 }
 
 export type OrderStatus = 'new' | 'inProgress' | 'returned'

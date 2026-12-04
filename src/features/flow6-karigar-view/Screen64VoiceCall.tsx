@@ -1,12 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 
 import type { Karigar } from '../../data/models'
-import { firstName, monthStatement } from '../../data/selectors'
+import { firstName, monthBill, monthStatement } from '../../data/selectors'
 import { today } from '../../data/services/clock'
 import { useAppStore } from '../../data/store'
 import { cn } from '../../lib/cn'
 import { duration } from '../../lib/format'
-import { statementMoney } from '../flow5-settle/settleText'
 import { latestReceipt } from './feed'
 import { spokenGrams } from './messages'
 
@@ -25,7 +24,7 @@ export function Screen64VoiceCall({ karigar, onHangUp }: { karigar: Karigar; onH
     const st = monthStatement(ledger, orders, karigar.id, today())
     const pending = settlements.find((x) => x.karigarId === karigar.id && x.period === st.period && x.status !== 'paid')
     if (pending) {
-      const total = statementMoney(st).total
+      const total = monthBill(st, karigar).toPay
       return [
         `“Your ${st.period} statement is ready. Gold with you: ${spokenGrams(st.closing)} grams. Money due to you: ${total === null ? '[amount]' : total} rupees.”`,
         '“Press 1 to approve. Press 2 to ask a question.”',
@@ -37,7 +36,7 @@ export function Screen64VoiceCall({ karigar, onHangUp }: { karigar: Karigar; onH
       `“You received ${spokenGrams(r.entry.grams)} grams of gold for order ${r.entry.orderNo}. Gold with you now: ${spokenGrams(r.balance)} grams.”`,
       '“Press 1 if this is correct. Press 2 if something is wrong.”',
     ]
-  }, [ledger, orders, settlements, karigar.id])
+  }, [ledger, orders, settlements, karigar])
 
   return (
     <section className="flex flex-1 flex-col bg-ink text-on-dark">

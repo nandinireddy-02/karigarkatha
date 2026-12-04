@@ -1,15 +1,15 @@
 import { useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 
-import { settlePaths } from '../../app/paths'
+import { karigarPaths } from '../../app/paths'
 import { BottomNav } from '../../components/BottomNav'
 import { OrderCard } from '../../components/OrderCard'
 import { Screen, ScreenBar, ScreenBody, Spacer } from '../../components/Screen'
-import { firstName, monthStatement } from '../../data/selectors'
+import { firstName, monthBill, monthStatement } from '../../data/selectors'
 import { today } from '../../data/services/clock'
 import { useAppStore } from '../../data/store'
 import { grams, inr } from '../../lib/format'
-import { statementMoney, statusLabel } from './settleText'
+import { statusLabel } from './settleText'
 
 /** Settle tab — this month's statements drafted by the agent. */
 export function SettleTab() {
@@ -43,8 +43,8 @@ export function SettleTab() {
               title={k.name}
               aside={s.label}
               asideTone={s.tone}
-              subtitle={`Still with him ${grams(statement.closing)} · due ${inr(statementMoney(statement).total)}`}
-              onClick={() => navigate(settlePaths.statement(k.id))}
+              subtitle={`Still with him ${grams(statement.closing)} · due ${inr(monthBill(statement, k).toPay)}`}
+              onClick={() => navigate(karigarPaths.account(k.id))}
             />
           )
         })}

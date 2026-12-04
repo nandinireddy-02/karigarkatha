@@ -22,7 +22,7 @@ export function KarigarView() {
   const hasPhone = !!karigar && karigar.channel !== 'none'
   const [tab, setTab] = useState<Tab>(hasPhone ? 'phone' : 'box')
 
-  if (!karigar) return <Navigate to={paths.karigars} replace />
+  if (!karigar) return <Navigate to={paths.people} replace />
 
   const tabs: Array<{ key: Tab; label: string }> = [
     ...(karigar.channel !== 'none' ? [{ key: 'phone' as const, label: phoneTab[karigar.channel] }] : []),
