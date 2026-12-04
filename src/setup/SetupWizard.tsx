@@ -1,20 +1,19 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { useCallback, useEffect, useId, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 
 import { paths } from '../app/paths'
-import { AuthTextField, authInput, FieldShell, MobileField } from '../auth/fields'
+import { AuthTextField } from '../auth/fields'
 import { validateShopLocation } from '../auth/indianStates'
 import { StateCityFields } from '../auth/StateCityFields'
 import { CheckGlyph } from '../components/icons'
 import { LiveScalePanel } from '../components/LiveScalePanel'
 import { Logo } from '../components/Logo'
 import { PrimaryButton } from '../components/PrimaryButton'
-import { channelLabels, karigarLanguages } from '../data/mock/demoData'
-import type { Channel } from '../data/models'
 import { plans, SETUP_FEE, type PlanId } from '../data/plans'
 import { useSimulatedScale } from '../data/services/scale'
 import { useAppStore } from '../data/store'
+import { KarigarForm } from '../people/KarigarForm'
 import { cn } from '../lib/cn'
 import { grams } from '../lib/format'
 import { timing } from '../theme/tokens'
@@ -342,76 +341,16 @@ function BoxStep({ onNext, onBack }: { onNext: (tested: boolean) => void; onBack
   )
 }
 
-const channels: Channel[] = ['whatsapp', 'sms', 'voice', 'none']
-
 function KarigarStep({ onNext, onBack }: { onNext: (name: string | null) => void; onBack: () => void }) {
-  const addKarigar = useAppStore((s) => s.addKarigar)
-  const langId = useId()
-  const [name, setName] = useState('')
-  const [phone, setPhone] = useState('')
-  const [language, setLanguage] = useState<string>(karigarLanguages[0])
-  const [channel, setChannel] = useState<Channel>('whatsapp')
-  const [touched, setTouched] = useState(false)
-  const nameError = name.trim().length < 2 ? "Enter the karigar's name" : null
-  const phoneError = channel !== 'none' && !/^[6-9]\d{9}$/.test(phone) ? 'Enter a 10-digit number (his own, or family / helper)' : null
-
   return (
-    <form
-      noValidate
-      onSubmit={(e) => {
-        e.preventDefault()
-        setTouched(true)
-        if (nameError || phoneError) return
-        addKarigar({ name: name.trim(), phone: channel === 'none' ? null : phone, language, channel, thumbEnrolled: false })
-        onNext(name.trim())
-      }}
-    >
-      <StepHead title="Add your first karigar" lead="His gold account opens at 0.000 g. He enrols his thumb at the counter box on his first visit." />
-      <div className="flex flex-col gap-6">
-        <AuthTextField label="Karigar's name" value={name} onChange={(e) => setName(e.target.value)} error={touched ? nameError : null} />
-        <div className="grid gap-6 sm:grid-cols-2">
-          <FieldShell label="His language" htmlFor={langId}>
-            <select
-              id={langId}
-              value={language}
-              onChange={(e) => setLanguage(e.target.value)}
-              className={cn(authInput, 'cursor-pointer appearance-none border-input-border')}
-            >
-              {karigarLanguages.map((l) => (
-                <option key={l}>{l}</option>
-              ))}
-            </select>
-          </FieldShell>
-          {channel !== 'none' ? (
-            <MobileField value={phone} onChange={setPhone} error={touched ? phoneError : null} />
-          ) : (
-            <div />
-          )}
-        </div>
-        <FieldShell label="Reach him by">
-          <div role="radiogroup" aria-label="Reach him by" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {channels.map((c) => (
-              <button
-                key={c}
-                type="button"
-                role="radio"
-                aria-checked={c === channel}
-                onClick={() => setChannel(c)}
-                className={cn(
-                  'rounded-button border px-3 py-3 text-[14px] font-semibold transition-colors',
-                  c === channel ? 'border-primary bg-primary-tint text-primary ring-1 ring-primary ring-inset' : 'border-input-border hover:bg-canvas',
-                )}
-              >
-                {channelLabels[c]}
-              </button>
-            ))}
-          </div>
-        </FieldShell>
-      </div>
-      <Footer onBack={onBack} onSkip={() => onNext(null)}>
-        <PrimaryButton type="submit" size="lg" label="Add karigar" />
-      </Footer>
-    </form>
+    <>
+      <StepHead title="Add your first karigar" lead="Each karigar has his own gold account, shared with him." />
+      <KarigarForm onSaved={(k) => onNext(k.name)}>
+        <Footer onBack={onBack} onSkip={() => onNext(null)}>
+          <PrimaryButton type="submit" size="lg" label="Add karigar" />
+        </Footer>
+      </KarigarForm>
+    </>
   )
 }
 

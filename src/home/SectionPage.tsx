@@ -1,5 +1,6 @@
 import { motion } from 'framer-motion'
 import { ArrowLeft } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 
 import { appWrap, AppTopBar } from '../app/AppTopBar'
@@ -9,8 +10,8 @@ import { grams } from '../lib/format'
 import { timing } from '../theme/tokens'
 import { sections, useHomeStats, type SectionId } from './sections'
 
-/** A section's own page (Gold handover, Karigars, Deadlines, Accounts) with a link back Home. */
-export function SectionPage({ id }: { id: SectionId }) {
+/** Section page frame: top bar, "← Home", the section's header card, then the page content. */
+export function SectionFrame({ id, children }: { id: SectionId; children: ReactNode }) {
   const section = sections.find((s) => s.id === id)
   const stats = useHomeStats()
   if (!section) return <Navigate to={paths.home} replace />
@@ -48,27 +49,37 @@ export function SectionPage({ id }: { id: SectionId }) {
           </div>
         </motion.section>
 
-        <section className="flex flex-col gap-4">
-          <h2 className="text-[14px] font-semibold text-muted">Go to</h2>
-          <div className="flex flex-wrap gap-3">
-            {section.actions.map((a) => (
-              <Link
-                key={a.to}
-                to={a.to}
-                className={cn(
-                  'inline-flex items-center justify-center rounded-button px-6 py-3.5 text-[15px] font-semibold no-underline transition-colors',
-                  a.primary
-                    ? 'bg-primary text-on-dark hover:bg-primary-dark hover:text-on-dark'
-                    : 'border-[1.5px] border-primary bg-surface py-[12.5px] text-primary hover:bg-primary-tint',
-                )}
-              >
-                {a.label}
-              </Link>
-            ))}
-          </div>
-          <p className="text-[14px] text-muted">A full desktop view of this section is on its way.</p>
-        </section>
+        {children}
       </main>
     </div>
+  )
+}
+
+/** Sections still without their own desktop page: header card plus shortcuts into the existing screens. */
+export function SectionPage({ id }: { id: SectionId }) {
+  const section = sections.find((s) => s.id === id)
+  return (
+    <SectionFrame id={id}>
+      <section className="flex flex-col gap-4">
+        <h2 className="text-[14px] font-semibold text-muted">Go to</h2>
+        <div className="flex flex-wrap gap-3">
+          {section?.actions.map((a) => (
+            <Link
+              key={a.to}
+              to={a.to}
+              className={cn(
+                'inline-flex items-center justify-center rounded-button px-6 py-3.5 text-[15px] font-semibold no-underline transition-colors',
+                a.primary
+                  ? 'bg-primary text-on-dark hover:bg-primary-dark hover:text-on-dark'
+                  : 'border-[1.5px] border-primary bg-surface py-[12.5px] text-primary hover:bg-primary-tint',
+              )}
+            >
+              {a.label}
+            </Link>
+          ))}
+        </div>
+        <p className="text-[14px] text-muted">A full desktop view of this section is on its way.</p>
+      </section>
+    </SectionFrame>
   )
 }

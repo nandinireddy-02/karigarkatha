@@ -28,6 +28,7 @@ import { ReceivePiece } from '../handover/ReceivePiece'
 import { HomePage } from '../home/HomePage'
 import { SectionPage } from '../home/SectionPage'
 import { LandingPage } from '../landing/LandingPage'
+import { PeoplePage } from '../people/PeoplePage'
 import { SetupWizard } from '../setup/SetupWizard'
 import { AppShell } from './AppShell'
 
@@ -53,7 +54,7 @@ export const router = createBrowserRouter([
       { path: 'handover', element: <HandoverHome /> },
       { path: 'handover/give', element: <GiveGold /> },
       { path: 'handover/receive', element: <ReceivePiece /> },
-      { path: 'people', element: <SectionPage id="people" /> },
+      { path: 'people', element: <PeoplePage /> },
       { path: 'deadlines', element: <SectionPage id="deadlines" /> },
       { path: 'accounts', element: <SectionPage id="accounts" /> },
       { path: 'orders', element: <Screen31OrdersList /> },
