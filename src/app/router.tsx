@@ -5,7 +5,6 @@ import { Screen22IssueWho } from '../features/flow2-gold-out/Screen22IssueWho'
 import { Screen23IssueTerms } from '../features/flow2-gold-out/Screen23IssueTerms'
 import { Screen24IssueWeigh } from '../features/flow2-gold-out/Screen24IssueWeigh'
 import { Screen25GoldIssued } from '../features/flow2-gold-out/Screen25GoldIssued'
-import { Screen31OrdersList } from '../features/flow3-orders/Screen31OrdersList'
 import { Screen32OrderDetail } from '../features/flow3-orders/Screen32OrderDetail'
 import { Screen33OrderRisk } from '../features/flow3-orders/Screen33OrderRisk'
 import { Screen34CustomerUpdate } from '../features/flow3-orders/Screen34CustomerUpdate'
@@ -13,16 +12,16 @@ import { Screen41ReceivePick } from '../features/flow4-receive/Screen41ReceivePi
 import { Screen42ReceivePiece } from '../features/flow4-receive/Screen42ReceivePiece'
 import { Screen43ReceiveScrap } from '../features/flow4-receive/Screen43ReceiveScrap'
 import { Screen44ReceiveResult } from '../features/flow4-receive/Screen44ReceiveResult'
-import { SettleTab } from '../features/flow5-settle/SettleTab'
 import { KarigarView } from '../features/flow6-karigar-view/KarigarView'
 import { SettingsScreen } from '../features/settings/SettingsScreen'
+import { AccountsPage } from '../accounts/AccountsPage'
 import { SignInPage } from '../auth/SignInPage'
 import { SignUpPage } from '../auth/SignUpPage'
+import { DeadlinesPage } from '../deadlines/DeadlinesPage'
 import { GiveGold } from '../handover/GiveGold'
 import { HandoverHome } from '../handover/HandoverHome'
 import { ReceivePiece } from '../handover/ReceivePiece'
 import { HomePage } from '../home/HomePage'
-import { SectionPage } from '../home/SectionPage'
 import { LandingPage } from '../landing/LandingPage'
 import { KarigarProfile, ToProfile } from '../people/KarigarProfile'
 import { PeoplePage } from '../people/PeoplePage'
@@ -52,9 +51,9 @@ export const router = createBrowserRouter([
       { path: 'handover/give', element: <GiveGold /> },
       { path: 'handover/receive', element: <ReceivePiece /> },
       { path: 'people', element: <PeoplePage /> },
-      { path: 'deadlines', element: <SectionPage id="deadlines" /> },
-      { path: 'accounts', element: <SectionPage id="accounts" /> },
-      { path: 'orders', element: <Screen31OrdersList /> },
+      { path: 'deadlines', element: <DeadlinesPage /> },
+      { path: 'accounts', element: <AccountsPage /> },
+      { path: 'orders', element: <Navigate to="/app/deadlines" replace /> },
       { path: 'orders/:orderId', element: <Screen32OrderDetail /> },
       { path: 'orders/:orderId/risk', element: <Screen33OrderRisk /> },
       { path: 'orders/:orderId/customer', element: <Screen34CustomerUpdate /> },
@@ -63,7 +62,7 @@ export const router = createBrowserRouter([
       { path: 'karigars/:karigarId', element: <KarigarProfile /> },
       { path: 'karigars/:karigarId/record', element: <ToProfile /> },
       { path: 'karigars/:karigarId/view', element: <KarigarView /> },
-      { path: 'settle', element: <SettleTab /> },
+      { path: 'settle', element: <Navigate to="/app/accounts" replace /> },
       { path: 'settle/:karigarId', element: <ToProfile /> },
       { path: 'settings', element: <SettingsScreen /> },
       { path: 'issue', element: <Screen22IssueWho /> },

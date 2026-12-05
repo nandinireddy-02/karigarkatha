@@ -1,7 +1,7 @@
 import { motion } from 'framer-motion'
 import { ArrowDownLeft, ArrowLeft, ArrowUpRight, Check, Eye } from 'lucide-react'
-import { useMemo, useState, type ReactNode } from 'react'
-import { Link, Navigate, useParams } from 'react-router-dom'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { Link, Navigate, useLocation, useParams } from 'react-router-dom'
 
 import { appWrap, AppTopBar } from '../app/AppTopBar'
 import { karigarPaths, paths } from '../app/paths'
@@ -22,6 +22,10 @@ const FIRST_LINES = 8
 export function KarigarProfile() {
   const { id, karigar } = useRouteKarigar()
   const ledger = useAppStore((s) => s.ledger)
+  const { hash } = useLocation()
+  useEffect(() => {
+    if (hash) document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }, [hash])
 
   if (!karigar) return <Navigate to={paths.people} replace />
 

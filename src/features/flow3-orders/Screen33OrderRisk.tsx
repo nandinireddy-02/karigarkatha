@@ -19,13 +19,13 @@ type Move = 'ask' | 'call' | 'accept'
 export function Screen33OrderRisk() {
   const navigate = useNavigate()
   const { order, karigar, firstName } = useRouteOrder()
-  const back = useBack(order ? orderPaths.detail(order.no) : paths.orders)
+  const back = useBack(order ? orderPaths.detail(order.no) : paths.deadlines)
   const logEvent = useAppStore((s) => s.logEvent)
   const acceptNewDate = useAppStore((s) => s.acceptNewDate)
   const reachable = karigar?.channel !== 'none'
   const [move, setMove] = useState<Move>(reachable ? 'ask' : 'accept')
 
-  if (!order) return <Navigate to={paths.orders} replace />
+  if (!order) return <Navigate to={paths.deadlines} replace />
   if (!isAtRisk(order) || !order.wedding) return <Navigate to={orderPaths.detail(order.no)} replace />
 
   const wedding = order.wedding

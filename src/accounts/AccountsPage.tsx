@@ -1,0 +1,103 @@
+import { ChevronRight } from 'lucide-react'
+import { useMemo } from 'react'
+import { Link } from 'react-router-dom'
+
+import { karigarPaths } from '../app/paths'
+import { KarigarAvatar } from '../components/KarigarCard'
+import type { Settlement } from '../data/models'
+import { firstName, monthBill, monthStatement } from '../data/selectors'
+import { today } from '../data/services/clock'
+import { useAppStore } from '../data/store'
+import { SectionFrame } from '../home/SectionPage'
+import { cn } from '../lib/cn'
+import { grams, inr } from '../lib/format'
+
+const cols = 'md:grid md:grid-cols-[minmax(0,1fr)_170px_140px_190px_20px] md:items-center md:gap-5'
+
+function status(s: Settlement['status'], first: string, nothing: boolean): { label: string; tone: string; dot: string } {
+  if (nothing) return { label: 'Nothing to pay yet', tone: 'text-muted', dot: 'bg-line' }
+  switch (s) {
+    case 'draft':
+      return { label: 'Needs your approval', tone: 'text-gold-text', dot: 'bg-gold' }
+    case 'ownerApproved':
+    case 'approved':
+      return { label: `Waiting for ${first}`, tone: 'text-gold-text', dot: 'bg-gold' }
+    case 'paid':
+      return { label: 'Paid', tone: 'text-success', dot: 'bg-success' }
+  }
+}
+
+/** Accounts — this month's bill for every karigar; each row opens his profile at the bill. */
+export function AccountsPage() {
+  const karigars = useAppStore((s) => s.karigars)
+  const ledger = useAppStore((s) => s.ledger)
+  const orders = useAppStore((s) => s.orders)
+  const settlements = useAppStore((s) => s.settlements)
+
+  const rows = useMemo(
+    () =>
+      karigars.map((k) => {
+        const statement = monthStatement(ledger, orders, k.id, today())
+        const bill = monthBill(statement, k)
+        const st = settlements.find((x) => x.karigarId === k.id && x.period === statement.period)
+        return { k, statement, bill, status: status(st?.status ?? 'draft', firstName(k), !bill.toPay) }
+      }),
+    [karigars, ledger, orders, settlements],
+  )
+  const period = monthStatement(ledger, orders, '', today()).period
+  const total = rows.reduce((s, r) => s + (r.bill.toPay ?? 0), 0)
+
+  return (
+    <SectionFrame id="accounts">
+      <section className="flex flex-col gap-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="font-heading text-[22px] font-bold">{period} bills</h2>
+          <p className="text-[15px] text-muted">
+            Labour this month <b className="text-ink tabular-nums">{inr(total)}</b>
+          </p>
+        </div>
+
+        <div className="overflow-hidden rounded-[20px] border border-line bg-surface">
+          <div className={cn(cols, 'hidden border-b border-line px-6 py-3 text-[13px] font-semibold text-muted')}>
+            <span>Karigar</span>
+            <span>Pieces returned</span>
+            <span className="text-right">Amount to pay</span>
+            <span>Status</span>
+            <span />
+          </div>
+          <ul>
+            {rows.map(({ k, statement, bill, status: s }) => (
+              <li key={k.id} className="border-b border-line last:border-b-0">
+                <Link
+                  to={`${karigarPaths.account(k.id)}#bill`}
+                  className={cn(cols, 'group flex items-center gap-4 px-5 py-4 text-ink no-underline transition-colors hover:bg-canvas hover:text-ink sm:px-6')}
+                >
+                  <span className="flex min-w-0 flex-1 items-center gap-3.5">
+                    <KarigarAvatar name={k.name} />
+                    <span className="min-w-0">
+                      <span className="block font-semibold">{k.name}</span>
+                      <span className={cn('mt-0.5 flex items-center gap-2 text-[13px] font-semibold md:hidden', s.tone)}>
+                        <span aria-hidden="true" className={cn('size-2 rounded-full', s.dot)} />
+                        {s.label}
+                      </span>
+                    </span>
+                  </span>
+                  <span className="hidden text-[14px] tabular-nums md:block">
+                    {statement.piecesBack === 0 ? <span className="text-muted">—</span> : `${statement.piecesBack} · ${grams(statement.pieceGrams)}`}
+                  </span>
+                  <b className="shrink-0 text-right text-[16px] tabular-nums">{inr(bill.toPay ?? null)}</b>
+                  <span className={cn('hidden items-center gap-2 text-[14px] font-semibold md:flex', s.tone)}>
+                    <span aria-hidden="true" className={cn('size-2 rounded-full', s.dot)} />
+                    {s.label}
+                  </span>
+                  <ChevronRight className="hidden size-5 text-muted transition-transform group-hover:translate-x-0.5 md:block" aria-hidden="true" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <p className="text-[13px] text-muted">Making charge × weight of the pieces returned this month. Open a karigar to approve and pay.</p>
+      </section>
+    </SectionFrame>
+  )
+}

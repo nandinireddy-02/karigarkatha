@@ -154,7 +154,7 @@ function FlaggedResult({ r }: { r: ReceiveResult }) {
           disabled={inSettlement}
           onClick={() => {
             addToSettlement(r.orderNo)
-            navigate(paths.settle)
+            navigate(paths.accounts)
           }}
         />
         {!noteOpen && !noteSent && (

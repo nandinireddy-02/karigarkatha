@@ -74,7 +74,7 @@ export function AppTopBar() {
   const openAlert = (a: Alert) => {
     bell.setOpen(false)
     const t = a.target
-    navigate(t.kind === 'settle' ? paths.settle : t.kind === 'risk' ? orderPaths.risk(t.orderNo) : orderPaths.detail(t.orderNo))
+    navigate(t.kind === 'settle' ? paths.accounts : t.kind === 'risk' ? orderPaths.risk(t.orderNo) : orderPaths.detail(t.orderNo))
   }
 
   return (

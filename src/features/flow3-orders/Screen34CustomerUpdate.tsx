@@ -13,7 +13,7 @@ import { useRouteOrder } from './useRouteOrder'
 /** Customer update — preview of what the customer sees on WhatsApp for this order. */
 export function Screen34CustomerUpdate() {
   const { order } = useRouteOrder()
-  const back = useBack(order ? orderPaths.detail(order.no) : paths.orders)
+  const back = useBack(order ? orderPaths.detail(order.no) : paths.deadlines)
   const shopName = useAppStore((s) => s.shop.name)
   const allEvents = useAppStore((s) => s.events)
   const messages = useMemo(
@@ -21,7 +21,7 @@ export function Screen34CustomerUpdate() {
     [allEvents, order?.no],
   )
 
-  if (!order) return <Navigate to={paths.orders} replace />
+  if (!order) return <Navigate to={paths.deadlines} replace />
   const last = messages.at(-1)
   const noun = itemNoun(order)
 

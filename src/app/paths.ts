@@ -6,10 +6,8 @@ export const paths = {
   /** After sign-up: connect the counter box and scale. */
   setup: '/app/setup',
   home: '/app',
-  orders: '/app/orders',
   karigars: '/app/karigars',
   addKarigar: '/app/karigars/new',
-  settle: '/app/settle',
   issueWho: '/app/issue',
   issueTerms: '/app/issue/terms',
   issueWeigh: '/app/issue/weigh',

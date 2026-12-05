@@ -135,7 +135,7 @@ function eventRow(e: OrderEvent, k: Karigar | undefined, firstName: string, i: n
 /** Order detail — summary and the job's full history. */
 export function Screen32OrderDetail() {
   const navigate = useNavigate()
-  const back = useBack(paths.orders)
+  const back = useBack(paths.deadlines)
   const { order, karigar, firstName } = useRouteOrder()
   const ledger = useAppStore((s) => s.ledger)
   const allEvents = useAppStore((s) => s.events)
@@ -153,7 +153,7 @@ export function Screen32OrderDetail() {
     )
   }, [order, entries, events, karigar, firstName])
 
-  if (!order) return <Navigate to={paths.orders} replace />
+  if (!order) return <Navigate to={paths.deadlines} replace />
 
   const given = givenFor(ledger, order.no)
   const atRisk = isAtRisk(order)
@@ -182,7 +182,7 @@ export function Screen32OrderDetail() {
         label="Add to month-end settlement"
         onClick={() => {
           addToSettlement(order.no)
-          navigate(paths.settle)
+          navigate(paths.accounts)
         }}
       />
     )

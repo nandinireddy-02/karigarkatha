@@ -14,8 +14,6 @@ export type Section = {
   description: string
   icon: LucideIcon
   path: string
-  /** Shortcuts into the screens that already exist for this section. */
-  actions: Array<{ label: string; to: string; primary?: boolean }>
 }
 
 export const sections: Section[] = [
@@ -25,10 +23,6 @@ export const sections: Section[] = [
     description: 'Issue gold or receive a finished piece, weighed by the scale and confirmed by thumb.',
     icon: Scale,
     path: paths.handover,
-    actions: [
-      { label: 'Issue gold', to: paths.issueWho, primary: true },
-      { label: 'Receive piece', to: paths.receive },
-    ],
   },
   {
     id: 'people',
@@ -36,10 +30,6 @@ export const sections: Section[] = [
     description: "Every karigar's live gold balance, shared ledger and work record.",
     icon: Users,
     path: paths.people,
-    actions: [
-      { label: 'All karigars', to: paths.people, primary: true },
-      { label: 'Add karigar', to: paths.addKarigar },
-    ],
   },
   {
     id: 'deadlines',
@@ -47,7 +37,6 @@ export const sections: Section[] = [
     description: 'Orders due, reminders sent by the agent and wedding dates at risk.',
     icon: CalendarClock,
     path: paths.deadlines,
-    actions: [{ label: 'All orders', to: paths.orders, primary: true }],
   },
   {
     id: 'accounts',
@@ -55,7 +44,6 @@ export const sections: Section[] = [
     description: 'Month-end statements drafted by the AI agent and approved by both sides.',
     icon: Wallet,
     path: paths.accounts,
-    actions: [{ label: 'Statements', to: paths.settle, primary: true }],
   },
 ]
 
