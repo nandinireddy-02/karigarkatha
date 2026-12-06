@@ -23,6 +23,19 @@ dist-ssr
 *.sln
 *.sw?
 
-# Environment files
+# Environment files & secrets
 .env
 .env.*
+!.env.example
+.env copy*
+Voice-call-ai Agent copy/backend/env
+
+# Python / Backend artifacts
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.db
+*.sqlite*
+Voice-call-ai Agent copy/backend/models/
+tsconfig.tsbuildinfo

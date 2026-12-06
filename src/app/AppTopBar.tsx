@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { Bell, LogOut, Settings } from 'lucide-react'
+import { Bell, LogOut, Settings, ShieldCheck } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 
@@ -138,12 +138,25 @@ export function AppTopBar() {
             </button>
             <Popover open={profile.open} className="w-[260px] p-2">
               <div className="border-b border-line px-3 pt-2 pb-3">
-                <p className="font-semibold">{ownerName}</p>
+                <div className="flex items-center justify-between gap-2">
+                  <p className="font-semibold">{ownerName}</p>
+                  <span className="rounded-full bg-primary-tint px-2 py-0.5 text-[10px] font-bold text-primary">
+                    Super Admin
+                  </span>
+                </div>
                 {shop.owner?.mobile && <p className="text-[13px] text-muted tabular-nums">+91 {shop.owner.mobile}</p>}
               </div>
               <Link
-                to={paths.settings}
+                to={paths.ownerProfile}
+                onClick={() => profile.setOpen(false)}
                 className="mt-1 flex items-center gap-3 rounded-[12px] px-3 py-2.5 text-[14px] font-medium text-ink no-underline hover:bg-canvas"
+              >
+                <ShieldCheck className="size-[18px] text-primary" aria-hidden="true" /> Profile &amp; Call Logs
+              </Link>
+              <Link
+                to={paths.settings}
+                onClick={() => profile.setOpen(false)}
+                className="flex items-center gap-3 rounded-[12px] px-3 py-2.5 text-[14px] font-medium text-ink no-underline hover:bg-canvas"
               >
                 <Settings className="size-[18px] text-muted" aria-hidden="true" /> Settings
               </Link>

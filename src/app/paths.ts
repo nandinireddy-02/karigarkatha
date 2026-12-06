@@ -17,6 +17,8 @@ export const paths = {
   receiveScrap: '/app/receive/scrap',
   receiveResult: '/app/receive/result',
   settings: '/app/settings',
+  ownerProfile: '/app/owner-profile',
+  voiceAi: '/app/voice-ai',
   handover: '/app/handover',
   handoverGive: '/app/handover/give',
   handoverReceive: '/app/handover/receive',

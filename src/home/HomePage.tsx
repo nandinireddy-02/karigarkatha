@@ -1,10 +1,11 @@
 import { format } from 'date-fns'
 import { motion } from 'framer-motion'
-import { ArrowRight } from 'lucide-react'
+import { ArrowRight, PhoneCall, ShieldCheck } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import { appWrap, AppTopBar } from '../app/AppTopBar'
+import { paths } from '../app/paths'
 import { today } from '../data/services/clock'
 import { useAppStore } from '../data/store'
 import { useCountUp } from '../landing/hooks'
@@ -67,6 +68,39 @@ export function HomePage() {
             </div>
           ))}
         </motion.section>
+
+        <section aria-label="Voice AI Agent" className="flex flex-col justify-between gap-4 rounded-[20px] border border-primary/25 bg-surface p-6 sm:flex-row sm:items-center">
+          <div className="flex items-start gap-4">
+            <span className="flex size-12 shrink-0 items-center justify-center rounded-[14px] bg-primary text-gold-bright">
+              <PhoneCall className="size-6" />
+            </span>
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="font-heading text-[18px] font-bold">KarigarKhata Voice AI Agent</h2>
+                <span className="rounded-full bg-primary-tint px-2.5 py-0.5 text-[11px] font-bold text-primary">
+                  Live SIP 1002
+                </span>
+              </div>
+              <p className="mt-0.5 text-[13px] text-muted">
+                Call karigars directly with live gold ledger context, view real-time transcripts, and review call history.
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Link
+              to={paths.ownerProfile}
+              className="inline-flex items-center gap-1.5 rounded-chip border border-line bg-canvas px-4 py-2.5 text-[13px] font-semibold text-ink no-underline hover:bg-ground"
+            >
+              <ShieldCheck className="size-4 text-primary" /> Super Admin
+            </Link>
+            <Link
+              to={paths.voiceAi}
+              className="inline-flex items-center gap-1.5 rounded-chip bg-primary px-4 py-2.5 text-[13px] font-semibold text-on-dark no-underline hover:bg-primary-dark"
+            >
+              Open Voice AI Console <ArrowRight className="size-4" />
+            </Link>
+          </div>
+        </section>
 
         <section aria-label="Sections" className="grid gap-5 md:grid-cols-2">
           {sections.map((s, i) => (
