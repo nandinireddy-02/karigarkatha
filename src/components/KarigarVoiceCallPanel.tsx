@@ -225,10 +225,10 @@ export function KarigarAiCallButton({ calling, active, label = 'AI Call', onClic
         e.stopPropagation()
         onClick()
       }}
-      className="inline-flex shrink-0 items-center gap-1.5 rounded-chip bg-primary px-2.5 py-1.5 text-[12px] font-semibold text-on-dark transition hover:bg-primary-dark disabled:opacity-50"
+      className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#18181B] px-3.5 py-1.5 text-[12px] font-semibold !text-white transition hover:bg-[#27272A] disabled:opacity-50"
     >
-      {calling ? <Loader2 className="size-3.5 animate-spin" /> : <PhoneCall className="size-3.5" />}
-      {active ? 'Active' : label}
+      {calling ? <Loader2 className="size-3.5 animate-spin text-white" /> : <PhoneCall className="size-3.5 text-white" />}
+      <span>{active ? 'Active' : label}</span>
     </button>
   )
 }

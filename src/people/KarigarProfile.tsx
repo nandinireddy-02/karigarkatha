@@ -3,8 +3,15 @@ import { ArrowDownLeft, ArrowLeft, ArrowUpRight, Check, Eye } from 'lucide-react
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link, Navigate, useLocation, useParams } from 'react-router-dom'
 
-import { appWrap, AppTopBar } from '../app/AppTopBar'
 import { karigarPaths, paths } from '../app/paths'
+import {
+  KarigarAiCallButton,
+  KarigarCallHistoryList,
+  KarigarVoiceCallPanel,
+  resolveKarigarExtension,
+  triggerKarigarAiCall,
+} from '../components/KarigarVoiceCallPanel'
+import { useCallHistoryStore } from '../data/callHistory'
 import type { Karigar, Settlement } from '../data/models'
 import { balanceOf, channelShort, firstName, goldLines, monthBill, monthStatement, workRecord, type GoldLine } from '../data/selectors'
 import { today } from '../data/services/clock'
@@ -22,62 +29,187 @@ const FIRST_LINES = 8
 export function KarigarProfile() {
   const { id, karigar } = useRouteKarigar()
   const ledger = useAppStore((s) => s.ledger)
+  const orders = useAppStore((s) => s.orders)
+  const allCalls = useCallHistoryStore((s) => s.calls)
+  const addCall = useCallHistoryStore((s) => s.addCall)
   const { hash } = useLocation()
+
+  const [activeCallId, setActiveCallId] = useState<string | null>(null)
+  const [calling, setCalling] = useState(false)
+  const [callError, setCallError] = useState<string | null>(null)
+
   useEffect(() => {
     if (hash) document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }, [hash])
 
+  const karigarCalls = useMemo(() => allCalls.filter((c) => c.karigarId === id), [allCalls, id])
+
   if (!karigar) return <Navigate to={paths.people} replace />
 
-  return (
-    <div className="min-h-full bg-canvas font-body text-[16px] [line-height:normal] text-ink">
-      <AppTopBar />
-      <main className={cn(appWrap, 'flex flex-col gap-8 py-10 lg:py-14')}>
-        <Link to={paths.people} className="flex w-fit items-center gap-2 text-[15px] font-semibold text-primary no-underline hover:text-primary-dark">
-          <ArrowLeft className="size-[18px]" aria-hidden="true" /> Karigars
-        </Link>
+  const balance = balanceOf(ledger, id)
+  const openJobs = orders.filter((o) => o.karigarId === id && o.status !== 'returned').length
+  const extension = resolveKarigarExtension(karigar.phone, '1002')
+  const contextSummary = `Gold balance: ${grams(balance)} • ${openJobs} open job${openJobs === 1 ? '' : 's'}${
+    karigar.language ? ` • Language: ${karigar.language}` : ''
+  }`
 
-        <motion.header
-          className="flex flex-col gap-8 rounded-[24px] border border-line bg-surface p-8 sm:p-10 lg:flex-row lg:items-center lg:justify-between"
-          initial={{ opacity: 0, y: 14 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, ease: timing.easeEmphasized }}
-        >
-          <div className="flex items-center gap-5">
+  const handleStartAiCall = async () => {
+    if (calling) return
+    const recordId = `call-${Date.now()}`
+    setCalling(true)
+    setCallError(null)
+    setActiveCallId(recordId)
+    addCall({
+      id: recordId,
+      karigarId: karigar.id,
+      karigarName: karigar.name,
+      extension,
+      startedAt: new Date().toISOString(),
+      context: contextSummary,
+      callerTranscript: '',
+      aiReply: '',
+      turns: 0,
+      creditsUsed: 0,
+      status: 'Ringing',
+    })
+    try {
+      const res = await triggerKarigarAiCall({
+        extension,
+        contactName: karigar.name,
+        context: contextSummary,
+      })
+      if (!res.initiated) {
+        setCallError(res.detail || `Failed to ring SIP ${extension}`)
+      }
+    } catch (err) {
+      setCallError(err instanceof Error ? err.message : 'Unable to start AI call')
+    } finally {
+      setCalling(false)
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-6">
+      <Link
+        to={paths.people}
+        className="flex w-fit items-center gap-2 text-[14px] font-semibold text-[#18181B] no-underline hover:underline"
+      >
+        <ArrowLeft className="size-4" aria-hidden="true" /> Back to Karigar Directory
+      </Link>
+
+      {/* Step 1: Karigar Profile & Gold Summary Card */}
+      <motion.header
+        className="rounded-2xl border border-[#E4E4E7] bg-white p-6 sm:p-8"
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.4, ease: timing.easeEmphasized }}
+      >
+        <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
+          <div className="flex items-center gap-4">
             <span
               aria-hidden="true"
-              className="flex size-16 shrink-0 items-center justify-center rounded-full bg-primary font-heading text-[22px] font-bold text-gold-bright"
+              className="flex size-16 shrink-0 items-center justify-center rounded-full bg-[#18181B] font-heading text-[20px] font-bold text-white"
             >
               {initials(karigar.name)}
             </span>
-            <div className="flex flex-col gap-1.5">
-              <h1 className="font-heading text-[clamp(28px,3.2vw,40px)] leading-[1.1] font-bold tracking-[-0.02em]">{karigar.name}</h1>
-              <p className="text-[16px] text-muted">{[karigar.language, channelShort(karigar)].filter(Boolean).join(' · ')}</p>
-              <Link
-                to={karigarPaths.view(id)}
-                className="mt-1 flex w-fit items-center gap-1.5 text-[14px] font-semibold text-primary no-underline hover:text-primary-dark"
-              >
-                <Eye className="size-4" aria-hidden="true" /> See what he gets
-              </Link>
+            <div className="flex flex-col gap-1">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h2 className="font-heading text-[26px] leading-tight font-bold tracking-tight text-[#18181B]">
+                  {karigar.name}
+                </h2>
+                <span className="rounded-full border border-[#E4E4E7] bg-[#FAFAFA] px-2.5 py-0.5 text-[11px] font-semibold text-[#71717A] tabular-nums">
+                  SIP {extension}
+                </span>
+              </div>
+              <p className="text-[14px] text-[#71717A]">
+                {[karigar.language, channelShort(karigar)].filter(Boolean).join(' · ')}
+              </p>
+              <div className="mt-1 flex flex-wrap items-center gap-3">
+                <KarigarAiCallButton
+                  calling={calling}
+                  active={Boolean(activeCallId)}
+                  label="AI Voice Call"
+                  onClick={() => void handleStartAiCall()}
+                />
+                <Link
+                  to={karigarPaths.view(id)}
+                  className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#18181B] no-underline hover:underline"
+                >
+                  <Eye className="size-4" aria-hidden="true" /> See what he gets
+                </Link>
+              </div>
             </div>
           </div>
-          <div className="shrink-0 lg:text-right">
-            <p className="text-[15px] font-semibold text-muted">Gold with him</p>
-            <p className="mt-1 font-heading text-[clamp(40px,5vw,56px)] leading-none font-bold text-primary tabular-nums">
-              {gramsValue(balanceOf(ledger, id))}
-              <span className="ml-1.5 text-[0.5em] font-semibold">g</span>
-            </p>
-          </div>
-        </motion.header>
 
-        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_400px]">
-          <GoldGivenReturned karigarId={id} />
-          <div className="flex flex-col gap-6">
-            <HisWork karigarId={id} />
-            <MonthBill karigar={karigar} />
+          <div className="flex flex-wrap items-center gap-6 lg:text-right">
+            <div className="grid grid-cols-3 gap-3 text-left">
+              <div className="rounded-xl border border-[#E4E4E7] bg-[#FAFAFA] px-3.5 py-2.5">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#71717A]">Open Jobs</p>
+                <p className="mt-0.5 font-heading text-[18px] font-bold tabular-nums text-[#18181B]">{openJobs}</p>
+              </div>
+              <div className="rounded-xl border border-[#E4E4E7] bg-[#FAFAFA] px-3.5 py-2.5">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#71717A]">AI Calls</p>
+                <p className="mt-0.5 font-heading text-[18px] font-bold tabular-nums text-[#18181B]">{karigarCalls.length}</p>
+              </div>
+              <div className="rounded-xl border border-[#E4E4E7] bg-[#FAFAFA] px-3.5 py-2.5">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#71717A]">Thumb ID</p>
+                <p className="mt-0.5 font-heading text-[15px] font-bold text-[#18181B]">
+                  {karigar.thumbEnrolled ? 'Enrolled' : 'Pending'}
+                </p>
+              </div>
+            </div>
+            <div>
+              <p className="text-[12px] font-semibold uppercase tracking-wider text-[#71717A]">Gold with him</p>
+              <p className="mt-1 font-heading text-[38px] leading-none font-bold text-[#B45309] tabular-nums">
+                {gramsValue(balance)}
+                <span className="ml-1 text-[0.5em] font-semibold">g</span>
+              </p>
+            </div>
           </div>
         </div>
-      </main>
+      </motion.header>
+
+      {/* Step 2: Live AI Voice Call Studio (auto-expands when active) */}
+      {activeCallId && (
+        <KarigarVoiceCallPanel
+          karigar={karigar}
+          extension={extension}
+          contextSummary={contextSummary}
+          callError={callError}
+          callRecordId={activeCallId}
+          onClose={() => setActiveCallId(null)}
+        />
+      )}
+
+      {/* Step 3: Call History & Spoken Transcripts */}
+      <section className="rounded-2xl border border-[#E4E4E7] bg-white p-6">
+        <div className="mb-4 flex items-center justify-between">
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-[#18181B]">
+              Step 3 · Call History &amp; Spoken Transcripts
+            </p>
+            <h3 className="font-heading text-[16px] font-bold text-[#18181B]">
+              When called &amp; what was spoken with {firstName(karigar)}
+            </h3>
+          </div>
+          <span className="text-[12px] font-semibold text-[#71717A] tabular-nums">
+            {karigarCalls.length} call{karigarCalls.length === 1 ? '' : 's'}
+          </span>
+        </div>
+        <KarigarCallHistoryList
+          calls={karigarCalls}
+          emptyLabel={`No AI voice calls to ${firstName(karigar)} yet. Click "AI Voice Call" above to start.`}
+        />
+      </section>
+
+      {/* Step 4: Hash-Linked Gold Ledger & Settlement */}
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_400px]">
+        <GoldGivenReturned karigarId={id} />
+        <div className="flex flex-col gap-6">
+          <HisWork karigarId={id} />
+          <MonthBill karigar={karigar} />
+        </div>
+      </div>
     </div>
   )
 }

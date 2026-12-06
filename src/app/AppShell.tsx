@@ -1,16 +1,28 @@
+import { useLocation } from 'react-router-dom'
+
+import { SaaSLayout } from '../components/Layout'
 import { DemoControls } from './DemoControls'
 import { PageTransition } from './PageTransition'
 
 /**
- * The app (setup + owner app), full screen: the routed screen with fade-through.
- * Tab screens include the bottom navigation themselves, as in the approved designs.
+ * The app (setup + owner app): wraps owner workspace routes in the VoicePulse-style SaaSLayout,
+ * while keeping SetupWizard and KarigarView full-screen.
  */
 export function AppShell() {
+  const { pathname } = useLocation()
+  const isFullScreenFlow = pathname.startsWith('/app/setup')
+
   return (
-    <div className="relative flex h-dvh flex-col overflow-hidden bg-surface">
-      <main className="relative min-h-0 flex-1">
-        <PageTransition />
-      </main>
+    <div className="relative min-h-screen w-full bg-[#FAFAFA]">
+      {isFullScreenFlow ? (
+        <main className="relative min-h-screen w-full">
+          <PageTransition fullScreen />
+        </main>
+      ) : (
+        <SaaSLayout>
+          <PageTransition />
+        </SaaSLayout>
+      )}
       <DemoControls />
     </div>
   )

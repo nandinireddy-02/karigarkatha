@@ -2,15 +2,12 @@ import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { PhoneCall, ShieldCheck, Store, Users } from 'lucide-react'
 
-import { karigarPaths, paths } from '../../app/paths'
-import { useBack } from '../../app/useBack'
-import { Card } from '../../components/Card'
+import { karigarPaths } from '../../app/paths'
 import {
   KarigarCallHistoryList,
   KarigarVoiceCallPanel,
   triggerKarigarAiCall,
 } from '../../components/KarigarVoiceCallPanel'
-import { Screen, ScreenBar, ScreenBody, Spacer } from '../../components/Screen'
 import { useCallHistoryStore } from '../../data/callHistory'
 import { balanceOf } from '../../data/selectors'
 import { useAppStore } from '../../data/store'
@@ -19,7 +16,6 @@ import { grams, initials } from '../../lib/format'
 /** Super Admin (Shop Owner) Profile, Quick AI Call Console, and Global Call Logs. */
 export function OwnerProfilePage() {
   const navigate = useNavigate()
-  const back = useBack(paths.home)
   const shop = useAppStore((s) => s.shop)
   const karigars = useAppStore((s) => s.karigars)
   const ledger = useAppStore((s) => s.ledger)
@@ -89,120 +85,131 @@ export function OwnerProfilePage() {
   }
 
   return (
-    <Screen>
-      <ScreenBar onBack={back}>Shop Owner · Super Admin</ScreenBar>
-      <ScreenBody className="gap-3.5">
-        {/* Step 1: Super Admin Profile Card */}
-        <section className="rounded-panel bg-primary p-4 text-on-dark">
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-primary-dark font-heading text-[16px] font-bold text-gold-bright">
-                {initials(ownerName)}
-              </span>
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="font-heading text-[18px] font-bold">{ownerName}</h2>
-                  <span className="inline-flex items-center gap-1 rounded-full bg-gold-bright px-2 py-0.5 text-[11px] font-bold text-ink">
-                    <ShieldCheck className="size-3" /> Super Admin
-                  </span>
-                </div>
-                <p className="text-[13px] text-on-primary-soft tabular-nums">{ownerPhone}</p>
-                <p className="mt-0.5 flex items-center gap-1 text-[12px] text-on-primary-soft">
-                  <Store className="size-3.5" /> {shopTitle} · {shopLocation}
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-4 grid grid-cols-3 gap-2">
-            <div className="rounded-card bg-primary-dark/70 px-3 py-2">
-              <p className="text-[11px] text-on-primary-soft">Gold out</p>
-              <p className="text-[15px] font-bold tabular-nums">{grams(goldOut)}</p>
-            </div>
-            <div className="rounded-card bg-primary-dark/70 px-3 py-2">
-              <p className="text-[11px] text-on-primary-soft">Karigars</p>
-              <p className="text-[15px] font-bold tabular-nums">{karigars.length}</p>
-            </div>
-            <div className="rounded-card bg-primary-dark/70 px-3 py-2">
-              <p className="text-[11px] text-on-primary-soft">AI Calls</p>
-              <p className="text-[15px] font-bold tabular-nums">{calls.length}</p>
-            </div>
-          </div>
-        </section>
-
-        {/* Step 2: Voice AI Quick Call Workflow */}
-        <Card padding="md" gap={10}>
-          <div className="flex items-center justify-between gap-2">
+    <div className="flex flex-col gap-6">
+      {/* Super Admin Profile Card */}
+      <section className="rounded-2xl border border-[#E4E4E7] bg-[#18181B] p-6 text-white">
+        <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
+          <div className="flex items-center gap-4">
+            <span className="flex size-14 shrink-0 items-center justify-center rounded-full bg-[#18181B] font-heading text-[18px] font-bold text-white">
+              {initials(ownerName)}
+            </span>
             <div>
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-primary">
-                Step 1 · Voice AI Call Console
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="font-heading text-[22px] font-bold text-white">{ownerName}</h2>
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#18181B] px-2.5 py-0.5 text-[11px] font-bold text-white">
+                  <ShieldCheck className="size-3.5" /> Super Admin
+                </span>
+              </div>
+              <p className="text-[13px] text-[#A1A1AA] tabular-nums">{ownerPhone}</p>
+              <p className="mt-0.5 flex items-center gap-1.5 text-[12px] text-[#A1A1AA]">
+                <Store className="size-3.5" /> {shopTitle} · {shopLocation}
               </p>
-              <p className="text-[14px] font-semibold">Call any Karigar with live khata context</p>
             </div>
-            <Users className="size-4 text-muted" />
           </div>
 
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-            <select
-              aria-label="Select karigar"
-              value={selectedKarigar?.id ?? ''}
-              onChange={(e) => setSelectedKarigarId(e.target.value)}
-              className="rounded-card border border-line bg-surface px-3 py-2 text-[13px] font-medium text-ink sm:col-span-2"
-            >
-              {karigars.map((k) => (
-                <option key={k.id} value={k.id}>
-                  {k.name} ({grams(balanceOf(ledger, k.id))})
-                </option>
-              ))}
-            </select>
-
-            <select
-              aria-label="Select SIP extension"
-              value={extension}
-              onChange={(e) => setExtension(e.target.value as '1002' | '1001')}
-              className="rounded-card border border-line bg-surface px-3 py-2 text-[13px] font-medium text-ink"
-            >
-              <option value="1002">SIP 1002 (Softphone)</option>
-              <option value="1001">SIP 1001 (Local)</option>
-            </select>
-          </div>
-
-          {selectedKarigar && (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-card bg-canvas px-3 py-2">
-              <p className="text-[12px] text-muted">{activeContext}</p>
-              <button
-                type="button"
-                disabled={calling}
-                onClick={() => void handleLaunchCall()}
-                className="inline-flex items-center gap-1.5 rounded-chip bg-primary px-3 py-1.5 text-[12px] font-semibold text-on-dark transition hover:bg-primary-dark disabled:opacity-50"
-              >
-                <PhoneCall className="size-3.5" />
-                {calling ? 'Calling...' : `Call ${selectedKarigar.name}`}
-              </button>
+          <div className="grid grid-cols-3 gap-3 sm:min-w-[360px]">
+            <div className="rounded-xl border border-white/10 bg-[#27272A] px-4 py-3">
+              <p className="text-[11px] text-[#A1A1AA]">Total Gold Out</p>
+              <p className="mt-0.5 font-heading text-[17px] font-bold tabular-nums text-[#FBBF24]">
+                {grams(goldOut)}
+              </p>
             </div>
-          )}
-        </Card>
+            <div className="rounded-xl border border-white/10 bg-[#27272A] px-4 py-3">
+              <p className="text-[11px] text-[#A1A1AA]">Karigars</p>
+              <p className="mt-0.5 font-heading text-[17px] font-bold tabular-nums text-white">
+                {karigars.length}
+              </p>
+            </div>
+            <div className="rounded-xl border border-white/10 bg-[#27272A] px-4 py-3">
+              <p className="text-[11px] text-[#A1A1AA]">AI Calls</p>
+              <p className="mt-0.5 font-heading text-[17px] font-bold tabular-nums text-white">
+                {calls.length}
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
 
-        {activeCallId && selectedKarigar && (
-          <KarigarVoiceCallPanel
-            karigar={selectedKarigar}
-            extension={extension}
-            contextSummary={activeContext}
-            callError={callError}
-            callRecordId={activeCallId}
-            onClose={() => setActiveCallId(null)}
-          />
+      {/* Step 1: Quick AI Call Console */}
+      <section className="rounded-2xl border border-[#E6DFD1] bg-white p-6">
+        <div className="flex items-center justify-between gap-2 border-b border-[#E6DFD1] pb-3">
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-[#1B4332]">
+              Step 1 · Quick AI Call Console
+            </p>
+            <h3 className="font-heading text-[16px] font-bold">
+              Select a karigar &amp; SIP extension to launch a live AI voice call
+            </h3>
+          </div>
+          <Users className="size-5 text-muted" />
+        </div>
+
+        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <select
+            aria-label="Select karigar"
+            value={selectedKarigar?.id ?? ''}
+            onChange={(e) => setSelectedKarigarId(e.target.value)}
+            className="rounded-xl border border-[#E6DFD1] bg-[#FAF7F2] px-3.5 py-2.5 text-[14px] font-medium text-ink sm:col-span-2 focus:border-[#1B4332] focus:outline-none"
+          >
+            {karigars.map((k) => (
+              <option key={k.id} value={k.id}>
+                {k.name} ({grams(balanceOf(ledger, k.id))})
+              </option>
+            ))}
+          </select>
+
+          <select
+            aria-label="Select SIP extension"
+            value={extension}
+            onChange={(e) => setExtension(e.target.value as '1002' | '1001')}
+            className="rounded-xl border border-[#E6DFD1] bg-[#FAF7F2] px-3.5 py-2.5 text-[14px] font-medium text-ink focus:border-[#1B4332] focus:outline-none"
+          >
+            <option value="1002">SIP 1002 (Softphone)</option>
+            <option value="1001">SIP 1001 (Local)</option>
+          </select>
+        </div>
+
+        {selectedKarigar && (
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E6DFD1] bg-[#FAF7F2] px-4 py-3">
+            <p className="text-[13px] text-muted tabular-nums">{activeContext}</p>
+            <button
+              type="button"
+              disabled={calling}
+              onClick={() => void handleLaunchCall()}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#18181B] px-4 py-2 text-[13px] font-semibold !text-white transition hover:bg-[#27272A] disabled:opacity-50"
+            >
+              <PhoneCall className="size-4 text-white" />
+              <span>{calling ? 'Calling...' : `Call ${selectedKarigar.name}`}</span>
+            </button>
+          </div>
         )}
+      </section>
 
-        {/* Step 3: Global Call History */}
+      {activeCallId && selectedKarigar && (
+        <KarigarVoiceCallPanel
+          karigar={selectedKarigar}
+          extension={extension}
+          contextSummary={activeContext}
+          callError={callError}
+          callRecordId={activeCallId}
+          onClose={() => setActiveCallId(null)}
+        />
+      )}
+
+      {/* Step 2: Global Chronological Call History */}
+      <section className="flex flex-col gap-3">
         <div className="flex items-center justify-between">
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-primary">
-              Step 2 · Call History &amp; Transcripts
+            <p className="text-[11px] font-bold uppercase tracking-wider text-[#1B4332]">
+              Step 2 · Chronological Call History
             </p>
-            <p className="text-[14px] font-semibold">When called &amp; what was spoken</p>
+            <h3 className="font-heading text-[16px] font-bold">
+              When called &amp; what was spoken across all karigars
+            </h3>
           </div>
-          <span className="text-[12px] text-muted tabular-nums">{calls.length} total</span>
+          <span className="text-[12px] font-semibold text-muted tabular-nums">
+            {calls.length} total
+          </span>
         </div>
 
         <KarigarCallHistoryList
@@ -211,9 +218,7 @@ export function OwnerProfilePage() {
           emptyLabel="No AI voice calls yet. Select a Karigar above and click Call."
           onSelectKarigar={(id) => navigate(karigarPaths.account(id))}
         />
-
-        <Spacer />
-      </ScreenBody>
-    </Screen>
+      </section>
+    </div>
   )
 }

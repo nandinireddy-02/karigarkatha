@@ -12,6 +12,8 @@
 @theme {
   /* ---------------------------------------------------------- Colours */
   --color-*: initial;
+  --color-white: #ffffff;
+  --color-black: #000000;
 
   --color-primary: #14532d;
   --color-primary-dark: #0b3b20;

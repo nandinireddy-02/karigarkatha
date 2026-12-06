@@ -1,123 +1,271 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { ChevronRight, Search, UserPlus, X } from 'lucide-react'
+import { Coins, PhoneCall, Search, UserPlus, Users, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 
 import { karigarPaths } from '../app/paths'
 import { KarigarAvatar } from '../components/KarigarCard'
+import {
+  KarigarAiCallButton,
+  KarigarVoiceCallPanel,
+  resolveKarigarExtension,
+  triggerKarigarAiCall,
+} from '../components/KarigarVoiceCallPanel'
 import { PrimaryButton } from '../components/PrimaryButton'
 import { SecondaryButton } from '../components/SecondaryButton'
+import { useCallHistoryStore } from '../data/callHistory'
+import type { Karigar } from '../data/models'
 import { channelShort, karigarSummary } from '../data/selectors'
 import { useAppStore } from '../data/store'
-import { SectionFrame } from '../home/SectionPage'
 import { cn } from '../lib/cn'
 import { grams } from '../lib/format'
 import { timing } from '../theme/tokens'
 import { KarigarForm } from './KarigarForm'
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
-const cols = 'md:grid md:grid-cols-[minmax(0,1fr)_130px_140px_90px_20px] md:items-center md:gap-5'
 
-/** Karigars — every karigar with language, channel, open jobs, balance and flags; add one in a side panel. */
+/** Karigar Directory — KPI summary strip, searchable VoicePulse-style table with AI Call & Open Khata, and Add Karigar drawer. */
 export function PeoplePage() {
+  const [searchParams] = useSearchParams()
   const karigars = useAppStore((s) => s.karigars)
   const orders = useAppStore((s) => s.orders)
   const ledger = useAppStore((s) => s.ledger)
-  const [query, setQuery] = useState('')
+  const calls = useCallHistoryStore((s) => s.calls)
+  const addCall = useCallHistoryStore((s) => s.addCall)
+
+  const [query, setQuery] = useState(searchParams.get('q') ?? '')
   const [adding, setAdding] = useState(false)
   const [added, setAdded] = useState<{ id: string; name: string } | null>(null)
+  const [callingId, setCallingId] = useState<string | null>(null)
+  const [activeCall, setActiveCall] = useState<{
+    recordId: string
+    karigar: Karigar
+    extension: string
+    contextSummary: string
+    error: string | null
+  } | null>(null)
+
+  useEffect(() => {
+    const q = searchParams.get('q')
+    if (q !== null) setQuery(q)
+  }, [searchParams])
+
+  const allRows = useMemo(
+    () =>
+      karigars.map((k) => {
+        const summary = karigarSummary(orders, ledger, k.id)
+        const latestCall = calls.find((c) => c.karigarId === k.id) || null
+        return { k, ...summary, latestCall }
+      }),
+    [karigars, orders, ledger, calls],
+  )
 
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase()
-    return karigars
-      .filter((k) => !q || k.name.toLowerCase().includes(q))
-      .map((k) => ({ k, ...karigarSummary(orders, ledger, k.id) }))
-  }, [karigars, orders, ledger, query])
+    if (!q) return allRows
+    return allRows.filter(
+      ({ k }) =>
+        k.name.toLowerCase().includes(q) || (k.language || '').toLowerCase().includes(q),
+    )
+  }, [allRows, query])
+
+  const totalGold = useMemo(() => allRows.reduce((s, r) => s + r.balance, 0), [allRows])
+  const totalOpenJobs = useMemo(() => allRows.reduce((s, r) => s + r.openJobs, 0), [allRows])
+
+  const handleAiCall = async (k: Karigar, balance: number, openJobs: number) => {
+    if (callingId || activeCall) return
+    const extension = resolveKarigarExtension(k.phone, '1002')
+    const contextSummary = `Gold balance: ${grams(balance)} • ${count(openJobs, 'open job', 'open jobs')}${
+      k.language ? ` • ${k.language}` : ''
+    }`
+    const recordId = `call-${Date.now()}`
+    setCallingId(k.id)
+    addCall({
+      id: recordId,
+      karigarId: k.id,
+      karigarName: k.name,
+      extension,
+      startedAt: new Date().toISOString(),
+      context: contextSummary,
+      callerTranscript: '',
+      aiReply: '',
+      turns: 0,
+      creditsUsed: 0,
+      status: 'Ringing',
+    })
+    setActiveCall({ recordId, karigar: k, extension, contextSummary, error: null })
+    try {
+      const res = await triggerKarigarAiCall({
+        extension,
+        contactName: k.name,
+        context: contextSummary,
+      })
+      if (!res.initiated) {
+        setActiveCall((prev) =>
+          prev ? { ...prev, error: res.detail || `Failed to ring SIP ${extension}` } : prev,
+        )
+      }
+    } catch (err) {
+      setActiveCall((prev) =>
+        prev ? { ...prev, error: err instanceof Error ? err.message : 'Unable to start AI call' } : prev,
+      )
+    } finally {
+      setCallingId(null)
+    }
+  }
 
   return (
-    <SectionFrame id="people">
-      <section className="flex flex-col gap-4">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <label className="relative block w-full sm:max-w-[360px]">
-            <span className="sr-only">Search karigars</span>
-            <Search className="pointer-events-none absolute top-1/2 left-4 size-[18px] -translate-y-1/2 text-muted" aria-hidden="true" />
-            <input
-              type="search"
-              placeholder="Search karigars…"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              className="w-full rounded-button border border-input-border bg-surface py-3 pr-4 pl-11 text-[15px] font-medium placeholder:text-muted/70 focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none"
-            />
-          </label>
-          <button
-            type="button"
-            onClick={() => setAdding(true)}
-            className="flex items-center justify-center gap-2 rounded-button bg-primary px-5 py-3 text-[15px] font-semibold text-on-dark transition-colors hover:bg-primary-dark"
-          >
-            <UserPlus className="size-[18px]" aria-hidden="true" /> Add karigar
-          </button>
+    <div className="flex flex-col gap-6">
+      {/* KPI Summary Strip */}
+      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="rounded-2xl border border-[#E4E4E7] bg-white p-5">
+          <p className="flex items-center justify-between text-[12px] font-semibold uppercase tracking-wider text-[#71717A]">
+            Karigars <Users className="size-4 text-[#18181B]" />
+          </p>
+          <p className="mt-2 font-heading text-[26px] font-bold tabular-nums text-[#18181B]">{karigars.length}</p>
         </div>
+        <div className="rounded-2xl border border-[#E4E4E7] bg-white p-5">
+          <p className="flex items-center justify-between text-[12px] font-semibold uppercase tracking-wider text-[#71717A]">
+            Total Gold Out <Coins className="size-4 text-[#B45309]" />
+          </p>
+          <p className="mt-2 font-heading text-[26px] font-bold tabular-nums text-[#B45309]">
+            {grams(totalGold)}
+          </p>
+        </div>
+        <div className="rounded-2xl border border-[#E4E4E7] bg-white p-5">
+          <p className="text-[12px] font-semibold uppercase tracking-wider text-[#71717A]">Open Jobs</p>
+          <p className="mt-2 font-heading text-[26px] font-bold tabular-nums text-[#18181B]">{totalOpenJobs}</p>
+        </div>
+        <div className="rounded-2xl border border-[#E4E4E7] bg-white p-5">
+          <p className="flex items-center justify-between text-[12px] font-semibold uppercase tracking-wider text-[#71717A]">
+            AI Calls Logged <PhoneCall className="size-4 text-[#18181B]" />
+          </p>
+          <p className="mt-2 font-heading text-[26px] font-bold tabular-nums text-[#18181B]">{calls.length}</p>
+        </div>
+      </section>
 
-        <AnimatePresence>
-          {added && (
-            <motion.p
-              role="status"
-              initial={{ opacity: 0, y: -6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0 }}
-              className="rounded-[14px] border border-success-border bg-success-tint px-4 py-3 text-[14px] font-semibold text-success"
-            >
-              {added.name} added · gold account opened at {grams(0)}
-            </motion.p>
-          )}
-        </AnimatePresence>
+      {/* Search & Add Karigar Toolbar */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <label className="relative block w-full sm:max-w-[360px]">
+          <span className="sr-only">Search karigars</span>
+          <Search
+            className="pointer-events-none absolute top-1/2 left-4 size-[18px] -translate-y-1/2 text-[#71717A]"
+            aria-hidden="true"
+          />
+          <input
+            type="search"
+            placeholder="Search karigars by name or language…"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            className="w-full rounded-xl border border-[#E4E4E7] bg-white py-2.5 pr-4 pl-11 text-[14px] font-medium text-[#18181B] placeholder:text-[#71717A]/70 focus:border-[#18181B] focus:outline-none"
+          />
+        </label>
+        <button
+          type="button"
+          onClick={() => setAdding(true)}
+          className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#18181B] px-4 py-2.5 text-[14px] font-semibold !text-white transition-colors hover:bg-[#27272A]"
+        >
+          <UserPlus className="size-4 text-white" aria-hidden="true" />
+          <span>Add Karigar</span>
+        </button>
+      </div>
 
-        <div className="overflow-hidden rounded-[20px] border border-line bg-surface">
-          <div className={cn(cols, 'hidden border-b border-line px-6 py-3 text-[13px] font-semibold text-muted')}>
-            <span>Karigar</span>
-            <span>Open jobs</span>
-            <span className="text-right">Balance</span>
-            <span>Flags</span>
-            <span />
-          </div>
-          <ul>
-            {rows.map(({ k, openJobs, flags, balance }) => (
-              <li key={k.id} className="border-b border-line last:border-b-0">
-                <Link
-                  to={karigarPaths.account(k.id)}
+      <AnimatePresence>
+        {added && (
+          <motion.p
+            role="status"
+            initial={{ opacity: 0, y: -6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+            className="rounded-xl border border-success-border bg-success-tint px-4 py-3 text-[14px] font-semibold text-success"
+          >
+            {added.name} added · gold account opened at {grams(0)}
+          </motion.p>
+        )}
+      </AnimatePresence>
+
+      {/* Inline Live Call Studio when triggered */}
+      {activeCall && (
+        <KarigarVoiceCallPanel
+          karigar={activeCall.karigar}
+          extension={activeCall.extension}
+          contextSummary={activeCall.contextSummary}
+          callError={activeCall.error}
+          callRecordId={activeCall.recordId}
+          onClose={() => setActiveCall(null)}
+        />
+      )}
+
+      {/* VoicePulse-Style Karigar Directory Table */}
+      <section className="overflow-hidden rounded-2xl border border-[#E4E4E7] bg-white">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-[14px]">
+            <thead className="border-b border-[#E4E4E7] bg-[#FAFAFA] text-[11px] font-bold uppercase tracking-wider text-[#71717A]">
+              <tr>
+                <th className="px-5 py-3.5">Karigar</th>
+                <th className="px-5 py-3.5">Channel / Language</th>
+                <th className="px-5 py-3.5">Open Jobs &amp; Flags</th>
+                <th className="px-5 py-3.5 text-right">Gold Balance</th>
+                <th className="px-5 py-3.5">Last AI Summary</th>
+                <th className="px-5 py-3.5 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#E4E4E7]">
+              {rows.map(({ k, openJobs, flags, balance, latestCall }) => (
+                <tr
+                  key={k.id}
                   className={cn(
-                    cols,
-                    'group flex items-center gap-4 px-5 py-4 text-ink no-underline transition-colors hover:bg-canvas hover:text-ink sm:px-6',
-                    added?.id === k.id && 'bg-primary-tint',
+                    'transition hover:bg-[#FAFAFA]',
+                    added?.id === k.id && 'bg-success-tint/40',
                   )}
                 >
-                  <span className="flex min-w-0 flex-1 items-center gap-3.5">
-                    <KarigarAvatar name={k.name} />
-                    <span className="min-w-0">
-                      <span className="block font-semibold">{k.name}</span>
-                      <span className="block text-[13px] text-muted">
-                        {[k.language, channelShort(k)].filter(Boolean).join(' · ')}
-                      </span>
-                      {/* compact facts on phones */}
-                      <span className="mt-1 flex flex-wrap items-center gap-2 text-[13px] text-muted md:hidden">
-                        {openJobs > 0 ? count(openJobs, 'open job', 'open jobs') : 'No open jobs'}
-                        {flags > 0 && <FlagBadge n={flags} />}
-                      </span>
-                    </span>
-                  </span>
-                  <span className="hidden text-[15px] md:block">{openJobs > 0 ? count(openJobs, 'job', 'jobs') : <span className="text-muted">—</span>}</span>
-                  <b className="shrink-0 text-right text-[16px] tabular-nums">{grams(balance)}</b>
-                  <span className="hidden md:block">{flags > 0 ? <FlagBadge n={flags} /> : <span className="text-muted">—</span>}</span>
-                  <ChevronRight
-                    className="hidden size-5 text-muted transition-transform group-hover:translate-x-0.5 md:block"
-                    aria-hidden="true"
-                  />
-                </Link>
-              </li>
-            ))}
-          </ul>
-          {rows.length === 0 && <p className="px-6 py-10 text-center text-[15px] text-muted">No karigar matches “{query}”.</p>}
+                  <td className="px-5 py-4 align-middle">
+                    <Link
+                      to={karigarPaths.account(k.id)}
+                      className="flex items-center gap-3 font-semibold text-[#18181B] no-underline hover:text-[#18181B]"
+                    >
+                      <KarigarAvatar name={k.name} />
+                      <span>{k.name}</span>
+                    </Link>
+                  </td>
+                  <td className="px-5 py-4 align-middle text-[13px] text-[#71717A]">
+                    {[channelShort(k), k.language].filter(Boolean).join(' · ') || '—'}
+                  </td>
+                  <td className="px-5 py-4 align-middle text-[13px] text-[#18181B] tabular-nums">
+                    <span>{openJobs > 0 ? count(openJobs, 'job', 'jobs') : '0 jobs'}</span>
+                    {flags > 0 && <FlagBadge n={flags} />}
+                  </td>
+                  <td className="px-5 py-4 align-middle text-right font-heading text-[15px] font-semibold tabular-nums text-[#B45309]">
+                    {grams(balance)}
+                  </td>
+                  <td className="max-w-xs truncate px-5 py-4 align-middle text-[13px] text-[#71717A]">
+                    {latestCall?.aiReply || latestCall?.callerTranscript || '—'}
+                  </td>
+                  <td className="px-5 py-4 align-middle text-right">
+                    <div className="inline-flex items-center gap-2">
+                      <KarigarAiCallButton
+                        calling={callingId === k.id}
+                        active={activeCall?.karigar.id === k.id}
+                        onClick={() => void handleAiCall(k, balance, openJobs)}
+                      />
+                      <Link
+                        to={karigarPaths.account(k.id)}
+                        className="rounded-xl border border-[#E4E4E7] bg-white px-3 py-1.5 text-[12px] font-medium text-[#18181B] no-underline transition hover:bg-[#F4F4F5]"
+                      >
+                        Open Khata
+                      </Link>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
+        {rows.length === 0 && (
+          <p className="px-6 py-10 text-center text-[14px] text-muted">
+            No karigar matches “{query}”.
+          </p>
+        )}
       </section>
 
       <AddKarigarPanel
@@ -129,13 +277,13 @@ export function PeoplePage() {
           setAdded(k)
         }}
       />
-    </SectionFrame>
+    </div>
   )
 }
 
 function FlagBadge({ n }: { n: number }) {
   return (
-    <span className="inline-flex items-center rounded-full bg-danger-tint px-2.5 py-1 text-[12px] font-semibold text-danger">
+    <span className="ml-2 inline-flex items-center rounded-full bg-danger-tint px-2 py-0.5 text-[11px] font-semibold text-danger">
       {count(n, 'flag', 'flags')}
     </span>
   )

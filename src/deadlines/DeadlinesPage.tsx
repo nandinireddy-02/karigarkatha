@@ -64,18 +64,20 @@ export function DeadlinesPage() {
               aria-pressed={filter === f.key}
               onClick={() => setFilter(f.key)}
               className={cn(
-                'flex items-center gap-2 rounded-full border px-4 py-2 text-[14px] font-semibold transition-colors',
-                filter === f.key ? 'border-primary bg-primary text-on-dark' : 'border-line bg-surface text-ink hover:border-input-border',
+                'flex items-center gap-2 rounded-full border px-4 py-2 text-[13px] font-semibold transition-colors',
+                filter === f.key
+                  ? 'border-[#18181B] bg-[#18181B] !text-white'
+                  : 'border-[#E4E4E7] bg-white text-[#18181B] hover:bg-[#F4F4F5]',
               )}
             >
               {f.label}
-              <span className={cn('tabular-nums', filter === f.key ? 'text-on-dark/75' : 'text-muted')}>{lists[f.key].length}</span>
+              <span className={cn('tabular-nums', filter === f.key ? 'text-white/80' : 'text-[#71717A]')}>{lists[f.key].length}</span>
             </button>
           ))}
         </div>
 
-        <div className="overflow-hidden rounded-[20px] border border-line bg-surface">
-          <div className={cn(cols, 'hidden border-b border-line px-6 py-3 text-[13px] font-semibold text-muted')}>
+        <div className="overflow-hidden rounded-2xl border border-[#E4E4E7] bg-white">
+          <div className={cn(cols, 'hidden border-b border-[#E4E4E7] bg-[#FAFAFA] px-6 py-3 text-[11px] font-semibold uppercase tracking-wider text-[#71717A]')}>
             <span>Order</span>
             <span>Due</span>
             <span>Wedding</span>

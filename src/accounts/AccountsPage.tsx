@@ -57,8 +57,8 @@ export function AccountsPage() {
           </p>
         </div>
 
-        <div className="overflow-hidden rounded-[20px] border border-line bg-surface">
-          <div className={cn(cols, 'hidden border-b border-line px-6 py-3 text-[13px] font-semibold text-muted')}>
+        <div className="overflow-hidden rounded-2xl border border-[#E4E4E7] bg-white">
+          <div className={cn(cols, 'hidden border-b border-[#E4E4E7] bg-[#FAFAFA] px-6 py-3 text-[11px] font-semibold uppercase tracking-wider text-[#71717A]')}>
             <span>Karigar</span>
             <span>Pieces returned</span>
             <span className="text-right">Amount to pay</span>
