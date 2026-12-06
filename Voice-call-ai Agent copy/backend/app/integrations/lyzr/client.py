@@ -1,4 +1,5 @@
 import logging
+import time
 from typing import Any, Dict, Optional
 
 import httpx
@@ -30,6 +31,12 @@ class LyzrClient:
         self.base_url = (base_url or settings.LYZR_BASE_URL).rstrip("/")
         self.voice_base_url = (voice_base_url or settings.LYZR_VOICE_BASE_URL).rstrip("/")
         self.scheduler_base_url = (scheduler_base_url or settings.LYZR_SCHEDULER_BASE_URL).rstrip("/")
+        self._http_client: Optional[httpx.AsyncClient] = None
+
+    def _get_http_client(self) -> httpx.AsyncClient:
+        if self._http_client is None or self._http_client.is_closed:
+            self._http_client = httpx.AsyncClient(timeout=20.0)
+        return self._http_client
 
     def _headers(self) -> Dict[str, str]:
         return {
@@ -110,25 +117,51 @@ class LyzrClient:
         if payload.session_id:
             body["session_id"] = payload.session_id
 
+        t0 = time.perf_counter()
         try:
-            async with httpx.AsyncClient(timeout=30.0) as client:
-                resp = await client.post(url, headers=self._headers(), json=body)
+            client = self._get_http_client()
+            resp = await client.post(url, headers=self._headers(), json=body)
+            latency_ms = round((time.perf_counter() - t0) * 1000.0, 1)
             data = resp.json() if resp.headers.get("content-type", "").startswith("application/json") else {"raw": resp.text}
             if resp.status_code >= 400:
+                logger.warning(
+                    "Lyzr inference error | status=%d latency_ms=%.1f",
+                    resp.status_code,
+                    latency_ms,
+                )
                 return LyzrChatResponse(
                     success=False,
                     raw_response=data if isinstance(data, dict) else {"raw": str(data)},
-                    error_message=f"Lyzr inference API error ({resp.status_code}): {data}",
+                    error_message=f"Lyzr inference API error ({resp.status_code})",
                 )
 
             response_text = ""
             if isinstance(data, dict):
+                nested_data = data.get("data")
+                choices = data.get("choices")
+                choice_content = ""
+                if isinstance(choices, list) and choices and isinstance(choices[0], dict):
+                    msg = choices[0].get("message")
+                    if isinstance(msg, dict):
+                        choice_content = str(msg.get("content") or "")
                 response_text = str(
                     data.get("response")
                     or data.get("message")
                     or data.get("output")
+                    or (nested_data.get("response") if isinstance(nested_data, dict) else "")
+                    or choice_content
                     or ""
-                )
+                ).strip()
+
+            logger.info(
+                "Lyzr inference ok | status=%d latency_ms=%.1f reply=%r",
+                resp.status_code,
+                latency_ms,
+                response_text[:80],
+            )
+            if latency_ms > 1200.0:
+                logger.info("Lyzr inference exceeded 1.2s threshold (%.1f ms)", latency_ms)
+
             return LyzrChatResponse(
                 success=True,
                 response_text=response_text,
@@ -136,10 +169,11 @@ class LyzrClient:
                 raw_response=data if isinstance(data, dict) else {"raw": str(data)},
             )
         except Exception as exc:
-            logger.warning("Lyzr inference chat failed: %s", exc)
+            latency_ms = round((time.perf_counter() - t0) * 1000.0, 1)
+            logger.warning("Lyzr inference chat failed (latency_ms=%.1f): %s", latency_ms, type(exc).__name__)
             return LyzrChatResponse(
                 success=False,
-                error_message=f"Lyzr inference request failed: {exc}",
+                error_message=f"Lyzr inference request failed: {type(exc).__name__}",
             )
 
     async def create_agent_webhook(

@@ -1,0 +1,69 @@
+from __future__ import annotations
+
+import json
+import threading
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+_BACKEND_ROOT = Path(__file__).resolve().parents[3]
+_STORE_PATH = _BACKEND_ROOT / "data" / "karigar_call_logs.json"
+
+
+class CallHistoryStore:
+    """Thread-safe JSON persistence for full KarigarKhata AI voice call transcripts."""
+
+    def __init__(self, path: Path = _STORE_PATH) -> None:
+        self._path = path
+        self._lock = threading.Lock()
+
+    def _read_all_unlocked(self) -> List[Dict[str, Any]]:
+        if not self._path.exists():
+            return []
+        try:
+            raw = self._path.read_text(encoding="utf-8")
+            data = json.loads(raw)
+            return data if isinstance(data, list) else []
+        except Exception:
+            return []
+
+    def _write_all_unlocked(self, records: List[Dict[str, Any]]) -> None:
+        self._path.parent.mkdir(parents=True, exist_ok=True)
+        self._path.write_text(json.dumps(records, indent=2, ensure_ascii=False), encoding="utf-8")
+
+    def upsert_call_log(self, record: Dict[str, Any]) -> Dict[str, Any]:
+        """Insert or update a call log deduplicated by `call_id`, keeping newest-first order."""
+        call_id = str(record.get("call_id") or "").strip()
+        if not call_id:
+            raise ValueError("call_id is required")
+
+        with self._lock:
+            records = self._read_all_unlocked()
+            existing_idx = next(
+                (i for i, item in enumerate(records) if str(item.get("call_id") or "") == call_id),
+                None,
+            )
+            if existing_idx is not None:
+                merged = {**records[existing_idx], **record}
+                if not record.get("turns") and records[existing_idx].get("turns"):
+                    merged["turns"] = records[existing_idx]["turns"]
+                records[existing_idx] = merged
+                saved = merged
+            else:
+                records.insert(0, record)
+                saved = record
+            self._write_all_unlocked(records[:200])
+            return saved
+
+    def list_call_logs(self, contact_name: Optional[str] = None) -> List[Dict[str, Any]]:
+        """Return stored call logs newest-first, optionally filtered by `contact_name`."""
+        with self._lock:
+            records = self._read_all_unlocked()
+        if contact_name and contact_name.strip():
+            needle = contact_name.strip().lower()
+            records = [
+                r for r in records if needle in str(r.get("contact_name") or "").strip().lower()
+            ]
+        return records
+
+
+call_history_store = CallHistoryStore()

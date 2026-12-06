@@ -1,11 +1,13 @@
 import asyncio
 import audioop
 from dataclasses import dataclass
+from datetime import datetime, timezone
 import logging
 import struct
-from typing import Dict, Optional, Tuple
+from typing import Dict, List, Optional, Tuple
 
 from app.core.config import settings
+from app.services.speech.call_history_store import call_history_store
 from app.services.speech.lyzr_voice_pipeline import CreditSafeLyzrBrain, lyzr_voice_pipeline
 
 logger = logging.getLogger(__name__)
@@ -17,7 +19,7 @@ ULAW_SILENCE_BYTE = b"\xff"
 
 VAD_RMS_THRESHOLD = 900
 VAD_MIN_SPEECH_FRAMES = 15  # ~300ms
-VAD_SILENCE_END_FRAMES = 35  # ~700ms
+VAD_SILENCE_END_FRAMES = 27  # ~540ms
 VAD_BARGE_IN_FRAMES = 10  # ~200ms continuous speech to cancel active TTS
 
 
@@ -141,8 +143,12 @@ class RtpEchoBridgeServer:
         self.echo_enabled = True
         self.mode: str = "echo"
         self.call_id: str = "local-call"
+        self.extension: str = "1002"
         self.contact_name: Optional[str] = None
         self.context: Optional[str] = None
+        self.call_state: str = "idle"
+        self.call_turns: List[Dict[str, str]] = []
+        self.call_started_at: Optional[str] = None
         self.turns_completed: int = 0
         self.last_transcript: Optional[str] = None
         self.last_ai_reply: Optional[str] = None
@@ -159,6 +165,7 @@ class RtpEchoBridgeServer:
         self._active_peer: Optional[Tuple[str, int]] = None
         self._active_pt: int = 0
         self._greeted: bool = False
+        self._greeting_playing: bool = False
         self._speech_buffer = bytearray()
         self._speech_frames: int = 0
         self._silence_frames: int = 0
@@ -173,21 +180,28 @@ class RtpEchoBridgeServer:
         call_id: Optional[str] = None,
         contact_name: Optional[str] = None,
         context: Optional[str] = None,
+        extension: Optional[str] = None,
     ) -> None:
         next_contact_name = (
             contact_name.strip() or None if contact_name is not None else self.contact_name
         )
         next_context = context.strip() or None if context is not None else self.context
+        next_extension = extension.strip() or "1002" if extension is not None else self.extension
         self.end_session()
         self.mode = mode if mode in ("echo", "ai_voice") else "echo"
         self.call_id = call_id or "local-call"
+        self.extension = next_extension
         self.contact_name = next_contact_name
         self.context = next_context
         if self.mode == "ai_voice":
             self.turns_completed = 0
             self.last_transcript = None
             self.last_ai_reply = None
+            self.call_turns = []
+            self.call_started_at = datetime.now(timezone.utc).isoformat()
+            self.call_state = "listening"
             self._greeted = False
+            self._greeting_playing = False
         logger.info(
             "Configured RTP bridge session | mode=%s lyzr_configured=%s call_id=%s contact_name=%s",
             self.mode,
@@ -196,7 +210,37 @@ class RtpEchoBridgeServer:
             self.contact_name,
         )
 
+    def _persist_active_call_log(self) -> None:
+        if self.mode != "ai_voice" or not self.call_turns:
+            return
+        ended_at = datetime.now(timezone.utc)
+        started_iso = self.call_started_at or ended_at.isoformat()
+        try:
+            started_dt = datetime.fromisoformat(started_iso)
+            duration_sec = max(0, int((ended_at - started_dt).total_seconds()))
+        except Exception:
+            duration_sec = 0
+        try:
+            call_history_store.upsert_call_log(
+                {
+                    "call_id": self.call_id,
+                    "contact_name": self.contact_name or "Local Caller",
+                    "extension": self.extension or "1002",
+                    "context": self.context or "",
+                    "started_at": started_iso,
+                    "ended_at": ended_at.isoformat(),
+                    "duration_seconds": duration_sec,
+                    "turns": list(self.call_turns),
+                    "turns_completed": self.turns_completed,
+                    "lyzr_calls_made": lyzr_voice_pipeline.brain.lyzr_calls_made,
+                    "status": "Completed",
+                }
+            )
+        except Exception as exc:
+            logger.warning("Failed to persist call log for %s: %s", self.call_id, exc)
+
     def end_session(self) -> None:
+        self._persist_active_call_log()
         self.cancel_playback()
         if self._turn_task and not self._turn_task.done():
             self._turn_task.cancel()
@@ -204,7 +248,9 @@ class RtpEchoBridgeServer:
         self._active_peer = None
         self.contact_name = None
         self.context = None
+        self.call_state = "idle"
         self._greeted = False
+        self._greeting_playing = False
         self._speech_buffer.clear()
         self._speech_frames = 0
         self._silence_frames = 0
@@ -224,6 +270,10 @@ class RtpEchoBridgeServer:
         if not self._greeted:
             self._greeted = True
             self._schedule_greeting()
+
+        if self._greeting_playing:
+            # Never let pickup noise cancel or pollute the initial welcome greeting
+            return
 
         if not payload:
             return
@@ -258,9 +308,16 @@ class RtpEchoBridgeServer:
             return
         self.cancel_playback()
         self._allow_barge_in = False
-        greeting = CreditSafeLyzrBrain.STATIC_GREETING
+        self._greeting_playing = True
+        self.call_state = "greeting"
+        greeting = CreditSafeLyzrBrain.build_greeting(self.contact_name)
         self.last_ai_reply = greeting
-        self._playback_task = loop.create_task(self._speak_text(greeting, allow_barge_in=False))
+        self.call_turns.append(
+            {"role": "ai", "text": greeting, "timestamp": datetime.now(timezone.utc).isoformat()}
+        )
+        self._playback_task = loop.create_task(
+            self._speak_text(greeting, allow_barge_in=False, is_greeting=True)
+        )
 
     def _schedule_turn(self, ulaw_utterance: bytes) -> None:
         try:
@@ -273,23 +330,41 @@ class RtpEchoBridgeServer:
 
     async def _process_turn(self, ulaw_utterance: bytes) -> None:
         try:
+            self.call_state = "analyzing"
             transcript, detected_lang = await lyzr_voice_pipeline.stt.transcribe_ulaw_async(
                 ulaw_utterance
             )
             if not transcript:
+                self.call_state = "listening"
                 return
             self.last_transcript = transcript
+            self.call_turns.append(
+                {
+                    "role": "caller",
+                    "text": transcript,
+                    "timestamp": datetime.now(timezone.utc).isoformat(),
+                }
+            )
             reply = await lyzr_voice_pipeline.brain.generate_reply(
                 call_id=self.call_id,
                 user_text=transcript,
                 detected_language=detected_lang,
                 contact_name=self.contact_name,
                 context=self.context,
+                conversation_history=self.call_turns,
             )
             if not reply:
+                self.call_state = "listening"
                 return
             self.last_ai_reply = reply
             self.turns_completed += 1
+            self.call_turns.append(
+                {
+                    "role": "ai",
+                    "text": reply,
+                    "timestamp": datetime.now(timezone.utc).isoformat(),
+                }
+            )
 
             self.cancel_playback()
             loop = asyncio.get_running_loop()
@@ -297,11 +372,15 @@ class RtpEchoBridgeServer:
         except asyncio.CancelledError:
             raise
         except Exception as exc:
+            self.call_state = "listening"
             logger.exception("AI voice turn failed: %s", exc)
 
-    async def _speak_text(self, text: str, allow_barge_in: bool = True) -> None:
+    async def _speak_text(
+        self, text: str, allow_barge_in: bool = True, is_greeting: bool = False
+    ) -> None:
         try:
             self._allow_barge_in = False
+            self.call_state = "greeting" if is_greeting else "speaking"
             ulaw_audio = await lyzr_voice_pipeline.tts.synthesize_ulaw_async(text)
             if ulaw_audio:
                 rms = audioop.rms(audioop.ulaw2lin(ulaw_audio, 2), 2)
@@ -323,6 +402,14 @@ class RtpEchoBridgeServer:
             logger.exception("AI voice TTS playback failed: %s", exc)
         finally:
             self._allow_barge_in = False
+            if is_greeting:
+                self._greeting_playing = False
+                self._speech_buffer.clear()
+                self._speech_frames = 0
+                self._silence_frames = 0
+                self._in_speech = False
+            if self.mode == "ai_voice":
+                self.call_state = "listening"
 
     async def _stream_ulaw_audio(self, ulaw_bytes: bytes) -> None:
         if not ulaw_bytes or self._transport is None or self._protocol is None or self._active_peer is None:
@@ -373,9 +460,14 @@ class RtpEchoBridgeServer:
             "listen_port": self.listen_port,
             "echo_enabled": self.echo_enabled,
             "mode": self.mode,
+            "call_id": self.call_id,
+            "contact_name": self.contact_name,
+            "call_state": self.call_state,
+            "call_turns": self.call_turns,
             "lyzr_configured": settings.is_lyzr_configured,
             "turns_completed": self.turns_completed,
             "lyzr_calls_made": lyzr_voice_pipeline.brain.lyzr_calls_made,
+            "last_lyzr_error": lyzr_voice_pipeline.brain.last_lyzr_error,
             "last_transcript": self.last_transcript,
             "last_ai_reply": self.last_ai_reply,
             "packets_received": self.packets_received,

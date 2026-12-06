@@ -53,11 +53,20 @@ def ulaw_to_pcm16_16k(ulaw_bytes: bytes) -> bytes:
 
 
 def pcm16_to_ulaw_8k(pcm_bytes: bytes, source_rate: int = 8000, channels: int = 1) -> bytes:
-    """Convert signed 16-bit PCM at `source_rate` to 8kHz mono G.711 u-law."""
+    """Convert signed 16-bit PCM at `source_rate` to 8kHz mono G.711 u-law with anti-alias smoothing."""
     if not pcm_bytes:
         return b""
     mono_pcm = audioop.tomono(pcm_bytes, 2, 0.5, 0.5) if channels == 2 else pcm_bytes
     if source_rate != 8000:
+        if source_rate > 8000 and len(mono_pcm) >= 16:
+            # Gentle 5-tap low-pass + soft headroom normalization to prevent harsh 8kHz aliasing/clipping
+            samples = np.frombuffer(mono_pcm, dtype=np.int16).astype(np.float32)
+            kernel = np.array([0.1, 0.2, 0.4, 0.2, 0.1], dtype=np.float32)
+            filtered = np.convolve(samples, kernel, mode="same")
+            peak = float(np.max(np.abs(filtered))) if filtered.size else 0.0
+            if peak > 24000.0:
+                filtered = filtered * (24000.0 / peak)
+            mono_pcm = np.clip(filtered, -32767.0, 32767.0).astype(np.int16).tobytes()
         mono_pcm, _ = audioop.ratecv(mono_pcm, 2, 1, source_rate, 8000, None)
     return audioop.lin2ulaw(mono_pcm, 2)
 
@@ -97,8 +106,9 @@ class LocalWhisperStt:
         model = self._get_model()
         segments, info = model.transcribe(
             audio_float,
-            language=language,
+            language=language or "en",
             beam_size=1,
+            best_of=1,
             vad_filter=True,
             condition_on_previous_text=False,
         )
@@ -115,25 +125,54 @@ class LocalWhisperStt:
 class CreditSafeLyzrBrain:
     """Wraps LyzrVoiceAgentService with strict credit-saving guards."""
 
-    STATIC_GREETING = (
-        "Namaste! Welcome to KarigarKhata AI. How can I help with your khata or worker payments today?"
-    )
+    STATIC_GREETING = "Hello! Welcome to KarigarKhata. How can I help you today?"
 
     def __init__(self) -> None:
         self.lyzr_calls_made: int = 0
+        self.last_lyzr_error: Optional[str] = None
+        self._caller_names: dict[str, str] = {}
+
+    @classmethod
+    def build_greeting(cls, contact_name: Optional[str] = None) -> str:
+        """Return a warm, natural welcome greeting personalized by first name when available."""
+        cleaned = (contact_name or "").strip()
+        if cleaned:
+            first = cleaned.split()[0]
+            return f"Hello {first}! Welcome to KarigarKhata. How can I help you today?"
+        return cls.STATIC_GREETING
+
+    @staticmethod
+    def _extract_intro_name(text: str) -> tuple[Optional[str], bool]:
+        """Extract caller's first name from intros like 'Hi this is Arun'. Returns (name, is_pure_intro)."""
+        cleaned = (text or "").strip()
+        m = re.match(
+            r"^(?:hi|hello|hey|namaste)[,!\s]+(?:this\s+is|i\s+am|i'm|im|my\s+name\s+is)\s+([A-Za-z]{2,20})(?:[.!\s,]*)$",
+            cleaned,
+            flags=re.IGNORECASE,
+        )
+        if m:
+            return (m.group(1).capitalize(), True)
+        m2 = re.search(
+            r"\b(?:this\s+is|i\s+am|i'm|my\s+name\s+is)\s+([A-Za-z]{2,20})\b",
+            cleaned,
+            flags=re.IGNORECASE,
+        )
+        if m2:
+            return (m2.group(1).capitalize(), False)
+        return (None, False)
 
     @staticmethod
     def is_meaningful_utterance(text: str) -> bool:
-        """Reject empty transcripts, noise bursts, and 1-word fillers to save Lyzr credits."""
+        """Reject empty strings, non-speech noise, and pure filler words; allow real short answers like 'Yes'/'No'."""
         cleaned = (text or "").strip()
-        if not cleaned:
+        if not cleaned or len(cleaned) < 2:
             return False
         alnum_chars = re.sub(r"[^A-Za-z0-9]", "", cleaned)
-        if len(alnum_chars) < 4:
+        if len(alnum_chars) < 2:
             return False
         words = re.findall(r"[A-Za-z0-9']+", cleaned.lower())
         meaningful_words = [w for w in words if w not in _FILLER_WORDS]
-        return len(meaningful_words) >= 2
+        return len(meaningful_words) >= 1
 
     @staticmethod
     def sanitize_spoken_reply(text: str) -> str:
@@ -157,30 +196,56 @@ class CreditSafeLyzrBrain:
         detected_language: Optional[str] = None,
         contact_name: Optional[str] = None,
         context: Optional[str] = None,
+        conversation_history: Optional[list[dict]] = None,
     ) -> Optional[str]:
-        """Call LyzrVoiceAgentService only for meaningful utterances; return plain-text reply."""
+        """Call LyzrVoiceAgentService for every real spoken utterance; return plain-text reply."""
         words = re.findall(r"[A-Za-z0-9']+", (user_text or "").lower())
         if words and all(w in _GREETING_WORDS for w in words):
             logger.info("Handled short greeting %r locally (0 Lyzr credits)", user_text)
-            return "Hi there! I can hear you clearly. How can I help you today?"
+            return "Hey! I can hear you clearly. Tell me, what's on your mind?"
+
+        intro_name, is_pure_intro = self._extract_intro_name(user_text)
+        if intro_name:
+            self._caller_names[call_id] = intro_name
+            if is_pure_intro:
+                logger.info("Handled intro greeting for %r locally (0 Lyzr credits)", intro_name)
+                return f"Hey {intro_name}! Nice to talk with you. How can I help with your khata or gold balance today?"
 
         if not self.is_meaningful_utterance(user_text):
             logger.info("Credit guard skipped non-meaningful transcript: %r", user_text)
             return None
 
         if not settings.is_lyzr_configured:
-            return "Lyzr API key is not configured yet. Please add it to your backend environment."
+            self.last_lyzr_error = "lyzr_not_configured"
+            return "Sorry, give me just a second—could you say that once more for me?"
 
         agent_id = settings.LYZR_AGENT_ID.strip()
         scoped_session = f"{agent_id}-{call_id}"
-        caller_name = (contact_name or "").strip() or "Local Caller"
+        caller_name = (
+            self._caller_names.get(call_id)
+            or (contact_name or "").strip()
+            or "Local Caller"
+        )
         context_note = (context or "").strip()
         base_prompt = (
-            "You are KarigarKhata AI on a live phone call. "
-            "Reply in 1 to 2 concise plain-text spoken sentences without markdown, asterisks, or bullet points."
+            f"You are a warm, smart, natural human assistant at KarigarKhata talking on the phone with {caller_name}. "
+            "Respond like a friendly Indian workshop colleague in 1 to 2 short, natural spoken sentences using contractions like I'll or that's. "
+            "Address them naturally by first name when helpful, acknowledge what they said, give exact gold/job details in easy spoken form "
+            "(for example say '32.45 grams' instead of '32.450 grams'), and ask a brief helpful follow-up if appropriate. "
+            "Never use robotic IVR phrases like 'How may I assist you', and never output markdown, asterisks, or bullet points."
         )
         if context_note:
             base_prompt = f"{base_prompt} Caller khata/wage context: {context_note}."
+        if conversation_history:
+            recent = conversation_history[-6:]
+            history_lines = []
+            for turn in recent:
+                role_label = caller_name if turn.get("role") == "caller" else "KarigarKhata AI"
+                text_val = str(turn.get("text") or "").strip()
+                if text_val:
+                    history_lines.append(f"{role_label}: {text_val}")
+            if history_lines:
+                base_prompt = f"{base_prompt}\nRecent call conversation:\n" + "\n".join(history_lines)
 
         self.lyzr_calls_made += 1
         try:
@@ -195,25 +260,37 @@ class CreditSafeLyzrBrain:
                 current_language=detected_language or "en-IN",
             )
             if resp.success and resp.response_text and resp.response_text.strip():
+                self.last_lyzr_error = None
                 return self.sanitize_spoken_reply(resp.response_text)
-            logger.warning("Lyzr turn returned empty/error: %s", resp.error_message)
-            return "Sorry, I did not catch a response from the assistant. Could you please repeat that?"
+            self.last_lyzr_error = resp.error_message or "empty_lyzr_response"
+            logger.warning("Lyzr turn returned empty/error: %s", self.last_lyzr_error)
+            return "Sorry, give me just a second—could you say that once more for me?"
         except Exception as exc:
+            self.last_lyzr_error = f"exception:{type(exc).__name__}"
             logger.warning("Lyzr turn failed: %s", exc)
-            return "Sorry, the assistant is temporarily unavailable. Please try again."
+            return "Sorry, give me just a second—could you say that once more for me?"
 
 
 class LocalPiperTts:
-    """Local offline TTS using Piper ONNX voice with macOS `say` + `afconvert` fallback."""
+    """Expressive neural Indian-English TTS (`edge-tts` NeerjaNeural) with local Piper & macOS `say` fallback."""
+
+    _EDGE_VOICE = "en-IN-NeerjaNeural"
+    _EDGE_RATE = "+4%"
+    _EDGE_PITCH = "+2Hz"
+    _PREFERRED_MACOS_VOICES = ("Ava", "Zoe", "Isha", "Lekha", "Samantha")
 
     def __init__(self, model_path: Optional[str] = None) -> None:
-        raw_path = model_path or settings.PIPER_MODEL_PATH or "models/piper/en_US-lessac-medium.onnx"
+        amy_path = _BACKEND_ROOT / "models/piper/en_US-amy-medium.onnx"
+        raw_path = model_path or settings.PIPER_MODEL_PATH or "models/piper/en_US-amy-medium.onnx"
+        if not model_path and amy_path.exists() and "lessac" in raw_path:
+            raw_path = "models/piper/en_US-amy-medium.onnx"
         candidate = Path(raw_path)
         if not candidate.is_absolute():
             candidate = _BACKEND_ROOT / candidate
         self.model_path = candidate
         self._voice = None
         self._lock = threading.Lock()
+        self._macos_voice: Optional[str] = None
 
     def _get_voice(self):
         if self._voice is None and self.model_path.exists():
@@ -224,8 +301,31 @@ class LocalPiperTts:
                     self._voice = PiperVoice.load(str(self.model_path))
         return self._voice
 
-    def synthesize_ulaw(self, text: str) -> bytes:
-        """Synthesize `text` into 8kHz G.711 u-law bytes."""
+    async def _synthesize_edge_tts_ulaw_async(self, text: str) -> bytes:
+        import edge_tts
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            mp3_path = os.path.join(tmpdir, "tts.mp3")
+            wav_path = os.path.join(tmpdir, "tts.wav")
+            comm = edge_tts.Communicate(
+                text,
+                voice=self._EDGE_VOICE,
+                rate=self._EDGE_RATE,
+                pitch=self._EDGE_PITCH,
+            )
+            await asyncio.wait_for(comm.save(mp3_path), timeout=8.0)
+            await asyncio.to_thread(
+                subprocess.run,
+                ["afconvert", "-f", "WAVE", "-d", "LEI16@8000", "-c", "1", mp3_path, wav_path],
+                check=True,
+                timeout=10,
+            )
+            with wave.open(wav_path, "rb") as wav_read:
+                frames = wav_read.readframes(wav_read.getnframes())
+            return pcm16_8k_to_ulaw(frames)
+
+    def _synthesize_local_ulaw(self, text: str) -> bytes:
+        """Offline fallback using local Piper ONNX (`en_US-amy-medium`) or macOS `say`."""
         cleaned = (text or "").strip()
         if not cleaned:
             return b""
@@ -239,9 +339,19 @@ class LocalPiperTts:
         if voice is not None:
             try:
                 if hasattr(voice, "synthesize_wav"):
+                    from piper_tts.config import SynthesisConfig
+
+                    syn_cfg = SynthesisConfig(
+                        length_scale=1.08,
+                        noise_scale=0.45,
+                        noise_w_scale=0.65,
+                        normalize_audio=True,
+                        volume=0.9,
+                        sentence_silence=0.18,
+                    )
                     wav_buf = io.BytesIO()
                     with wave.open(wav_buf, "wb") as wav_file:
-                        voice.synthesize_wav(cleaned, wav_file)
+                        voice.synthesize_wav(cleaned, wav_file, syn_config=syn_cfg)
                     wav_buf.seek(0)
                     with wave.open(wav_buf, "rb") as wav_read:
                         rate = wav_read.getframerate()
@@ -249,7 +359,6 @@ class LocalPiperTts:
                         frames = wav_read.readframes(wav_read.getnframes())
                     return pcm16_to_ulaw_8k(frames, source_rate=rate, channels=channels)
 
-                # Fallback for piper-tts versions yielding AudioChunk or raw PCM bytes
                 rate = getattr(getattr(voice, "config", None), "sample_rate", 22050)
                 pcm_chunks = []
                 for chunk in voice.synthesize(cleaned):
@@ -265,11 +374,47 @@ class LocalPiperTts:
 
         return self._synthesize_macos_say_ulaw(cleaned)
 
+    def synthesize_ulaw(self, text: str) -> bytes:
+        """Synthesize `text` into 8kHz G.711 u-law bytes (Edge-TTS NeerjaNeural -> Piper -> macOS say)."""
+        cleaned = (text or "").strip()
+        if not cleaned:
+            return b""
+        try:
+            asyncio.get_running_loop()
+        except RuntimeError:
+            try:
+                edge_bytes = asyncio.run(self._synthesize_edge_tts_ulaw_async(cleaned))
+                if edge_bytes:
+                    return edge_bytes
+            except Exception as exc:
+                logger.warning("Edge-TTS failed (%s); falling back to local Piper/say", exc)
+        return self._synthesize_local_ulaw(cleaned)
+
+    def _pick_macos_voice(self) -> Optional[str]:
+        if self._macos_voice is not None:
+            return self._macos_voice or None
+        try:
+            out = subprocess.check_output(["say", "-v", "?"], text=True, timeout=5)
+            available = {line.split()[0] for line in out.splitlines() if line.strip()}
+            for v in self._PREFERRED_MACOS_VOICES:
+                if v in available:
+                    self._macos_voice = v
+                    return v
+        except Exception:
+            pass
+        self._macos_voice = ""
+        return None
+
     def _synthesize_macos_say_ulaw(self, text: str) -> bytes:
         with tempfile.TemporaryDirectory() as tmpdir:
             aiff_path = os.path.join(tmpdir, "tts.aiff")
             wav_path = os.path.join(tmpdir, "tts.wav")
-            subprocess.run(["say", "-o", aiff_path, text], check=True, timeout=15)
+            cmd = ["say", "-r", "168"]
+            voice_name = self._pick_macos_voice()
+            if voice_name:
+                cmd.extend(["-v", voice_name])
+            cmd.extend(["-o", aiff_path, text])
+            subprocess.run(cmd, check=True, timeout=15)
             subprocess.run(
                 ["afconvert", "-f", "WAVE", "-d", "LEI16@8000", "-c", "1", aiff_path, wav_path],
                 check=True,
@@ -280,7 +425,16 @@ class LocalPiperTts:
             return pcm16_8k_to_ulaw(frames)
 
     async def synthesize_ulaw_async(self, text: str) -> bytes:
-        return await asyncio.to_thread(self.synthesize_ulaw, text)
+        cleaned = (text or "").strip()
+        if not cleaned:
+            return b""
+        try:
+            edge_bytes = await self._synthesize_edge_tts_ulaw_async(cleaned)
+            if edge_bytes:
+                return edge_bytes
+        except Exception as exc:
+            logger.warning("Edge-TTS failed (%s); falling back to local Piper/say", exc)
+        return await asyncio.to_thread(self._synthesize_local_ulaw, cleaned)
 
 
 class LyzrVoicePipeline:
