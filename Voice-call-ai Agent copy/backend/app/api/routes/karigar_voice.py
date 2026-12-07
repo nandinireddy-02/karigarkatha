@@ -1,11 +1,14 @@
+from pathlib import Path
+import re
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, HTTPException, status
+from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
 from app.integrations.telephony.asterisk import AsteriskTelephonyProvider
 from app.integrations.telephony.asterisk_ari_listener import ari_event_manager
-from app.integrations.telephony.rtp_bridge import rtp_echo_server
+from app.integrations.telephony.rtp_bridge import _RECORDINGS_DIR, rtp_echo_server
 from app.services.speech.call_history_store import call_history_store
 
 router = APIRouter(prefix="/karigar-voice", tags=["KarigarKhata Voice"])
@@ -29,6 +32,9 @@ class CallLogUpsertRequest(BaseModel):
     turns: List[Dict[str, Any]] = []
     turns_completed: int = 0
     lyzr_calls_made: int = 0
+    summary: str = ""
+    confirmed_deadline: str = ""
+    audio_url: str = ""
     status: str = "Completed"
 
 
@@ -80,5 +86,18 @@ def list_karigar_call_logs(contact_name: Optional[str] = None) -> dict:
 @router.post("/call-logs")
 def save_karigar_call_log(payload: CallLogUpsertRequest) -> dict:
     """Persist or update a call log (deduplicated by call_id)."""
-    saved = call_history_store.upsert_call_log(payload.model_dump())
+    data = payload.model_dump()
+    if not data.get("audio_url") and rtp_echo_server.call_id == payload.call_id:
+        data["audio_url"] = rtp_echo_server.flush_recording(payload.call_id)
+    saved = call_history_store.upsert_call_log(data)
     return {"call": saved}
+
+
+@router.get("/call-logs/{call_id}/audio")
+def get_karigar_call_audio(call_id: str) -> FileResponse:
+    """Stream the recorded 8kHz mono WAV call audio for playback in Call History."""
+    safe_id = re.sub(r"[^A-Za-z0-9._-]", "_", call_id.strip())
+    wav_path = (_RECORDINGS_DIR / f"{safe_id}.wav").resolve()
+    if not safe_id or not str(wav_path).startswith(str(_RECORDINGS_DIR.resolve())) or not wav_path.exists():
+        raise HTTPException(status_code=404, detail="Call audio recording not found")
+    return FileResponse(path=wav_path, media_type="audio/wav", filename=f"{safe_id}.wav")

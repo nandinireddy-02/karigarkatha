@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Bot, CheckCircle2, Clock, Loader2, Mic, PhoneCall, PhoneOff, Radio, Sparkles } from 'lucide-react'
+import { Bot, CheckCircle2, Clock, Loader2, Mic, PhoneCall, PhoneOff, Radio, Sparkles, Volume2 } from 'lucide-react'
 
 import {
   formatCallTimestamp,
@@ -28,6 +28,7 @@ export interface KarigarRtpStatsResponse {
     last_lyzr_error?: string | null
     last_transcript: string | null
     last_ai_reply: string | null
+    confirmed_deadline?: string | null
     packets_received: number
     packets_sent: number
   }
@@ -47,11 +48,11 @@ export function formatCallStateLabel(state?: LiveCallState): { label: string; to
     case 'greeting':
       return { label: 'Speaking Welcome Greeting...', tone: 'bg-[#FEF7E6] text-[#7A4A06]' }
     case 'listening':
-      return { label: 'Listening to you...', tone: 'bg-success-tint text-success' }
+      return { label: 'Listening to Karigar...', tone: 'bg-success-tint text-success' }
     case 'analyzing':
-      return { label: 'Lyzr AI Analyzing...', tone: 'bg-[#F4F4F5] text-[#18181B]' }
+      return { label: 'Ananya AI Analyzing...', tone: 'bg-[#F4F4F5] text-[#18181B]' }
     case 'speaking':
-      return { label: 'AI Speaking...', tone: 'bg-[#18181B] text-white' }
+      return { label: 'Ananya Speaking...', tone: 'bg-[#18181B] text-white' }
     default:
       return { label: 'Ringing...', tone: 'bg-[#F4F4F5] text-[#71717A]' }
   }
@@ -96,6 +97,7 @@ export async function persistCallLogToBackend(payload: {
   turns: ConversationTurn[]
   turns_completed: number
   lyzr_calls_made: number
+  confirmed_deadline?: string
 }) {
   try {
     await fetch('/api/karigar-voice/call-logs', {
@@ -173,6 +175,7 @@ export function KarigarVoiceCallPanel({
         ...(stats?.rtp.last_transcript ? { callerTranscript: stats.rtp.last_transcript } : {}),
         ...(stats?.rtp.last_ai_reply ? { aiReply: stats.rtp.last_ai_reply } : {}),
         ...(turnsList.length > 0 ? { conversationTurns: turnsList } : {}),
+        ...(stats?.rtp.confirmed_deadline ? { confirmedDeadline: stats.rtp.confirmed_deadline } : {}),
         turns: stats?.rtp.turns_completed ?? 0,
         creditsUsed: stats?.rtp.lyzr_calls_made ?? 0,
       })
@@ -187,6 +190,7 @@ export function KarigarVoiceCallPanel({
         turns: turnsList,
         turns_completed: stats?.rtp.turns_completed ?? 0,
         lyzr_calls_made: stats?.rtp.lyzr_calls_made ?? 0,
+        confirmed_deadline: stats?.rtp.confirmed_deadline || '',
       })
     }
     onClose()
@@ -370,29 +374,61 @@ export function KarigarCallHistoryList({
                   {formatCallTimestamp(c.startedAt)}
                 </span>
               </div>
-              <span
-                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                  c.status === 'Completed'
-                    ? 'bg-success-tint text-success'
-                    : 'bg-[#F4F4F5] text-[#18181B]'
-                }`}
-              >
-                {c.status === 'Completed' && <CheckCircle2 className="size-3" />}
-                {c.status} · {c.turns} turn{c.turns === 1 ? '' : 's'}
-              </span>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {c.confirmedDeadline && (
+                  <span className="inline-flex items-center rounded-full bg-[#FEF7E6] px-2.5 py-0.5 text-[11px] font-semibold text-[#7A4A06]">
+                    Deadline: {c.confirmedDeadline}
+                  </span>
+                )}
+                <span
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                    c.status === 'Completed'
+                      ? 'bg-success-tint text-success'
+                      : 'bg-[#F4F4F5] text-[#18181B]'
+                  }`}
+                >
+                  {c.status === 'Completed' && <CheckCircle2 className="size-3" />}
+                  {c.status} · {c.turns} turn{c.turns === 1 ? '' : 's'}
+                </span>
+              </div>
             </div>
 
             {c.context && <p className="text-[12px] text-[#71717A]">{c.context}</p>}
 
+            {c.audioUrl && (
+              <div className="flex flex-col gap-1.5 rounded-xl border border-[#E4E4E7] bg-[#FAFAFA] px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+                <div className="flex items-center gap-2 text-[12px] font-semibold text-[#18181B]">
+                  <Volume2 className="size-4 shrink-0 text-[#18181B]" />
+                  <span>Voice Call Recording</span>
+                </div>
+                <audio
+                  controls
+                  preload="none"
+                  src={c.audioUrl}
+                  className="h-8 w-full sm:max-w-sm"
+                />
+              </div>
+            )}
+
             {turnsList.length > 0 ? (
-              <div className="space-y-1.5 rounded-xl border border-[#E4E4E7] bg-[#FAFAFA] p-3">
+              <div className="space-y-2 rounded-xl border border-[#E4E4E7] bg-[#FAFAFA] p-3">
                 {turnsList.map((t, i) => (
-                  <p key={`${t.timestamp}-${i}`} className="text-[13px] text-[#18181B]">
-                    <span className="font-semibold text-[#52525B]">
-                      {t.role === 'caller' ? 'You / Karigar: ' : 'KarigarKhata AI: '}
-                    </span>
-                    {t.text}
-                  </p>
+                  <div
+                    key={`${t.timestamp}-${i}`}
+                    className={`rounded-lg border px-3 py-2 text-[13px] ${
+                      t.role === 'caller'
+                        ? 'border-[#E4E4E7] bg-white text-[#18181B]'
+                        : 'border-[#18181B]/10 bg-[#F4F4F5] text-[#18181B]'
+                    }`}
+                  >
+                    <div className="mb-0.5 flex items-center justify-between gap-2 text-[11px] font-semibold text-[#71717A]">
+                      <span className="text-[#18181B]">
+                        {t.role === 'caller' ? 'Karigar / You' : 'Ananya AI'}
+                      </span>
+                      {t.timestamp && <span>{formatCallTimestamp(t.timestamp)}</span>}
+                    </div>
+                    <p className="text-[#18181B]">{t.text}</p>
+                  </div>
                 ))}
               </div>
             ) : (

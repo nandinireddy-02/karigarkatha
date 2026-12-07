@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion'
-import { ArrowDownLeft, ArrowLeft, ArrowUpRight, Check, Eye } from 'lucide-react'
+import { ArrowDownLeft, ArrowLeft, ArrowUpRight, Check, Eye, History } from 'lucide-react'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link, Navigate, useLocation, useParams } from 'react-router-dom'
 
@@ -30,9 +30,15 @@ export function KarigarProfile() {
   const { id, karigar } = useRouteKarigar()
   const ledger = useAppStore((s) => s.ledger)
   const orders = useAppStore((s) => s.orders)
+  const karigars = useAppStore((s) => s.karigars)
   const allCalls = useCallHistoryStore((s) => s.calls)
   const addCall = useCallHistoryStore((s) => s.addCall)
+  const syncFromBackend = useCallHistoryStore((s) => s.syncFromBackend)
   const { hash } = useLocation()
+
+  useEffect(() => {
+    void syncFromBackend(karigars)
+  }, [karigars, syncFromBackend])
 
   const [activeCallId, setActiveCallId] = useState<string | null>(null)
   const [calling, setCalling] = useState(false)
@@ -42,7 +48,15 @@ export function KarigarProfile() {
     if (hash) document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }, [hash])
 
-  const karigarCalls = useMemo(() => allCalls.filter((c) => c.karigarId === id), [allCalls, id])
+  const karigarCalls = useMemo(
+    () =>
+      allCalls.filter(
+        (c) =>
+          c.karigarId === id ||
+          (karigar?.name && c.karigarName.toLowerCase() === karigar.name.toLowerCase()),
+      ),
+    [allCalls, id, karigar?.name],
+  )
 
   if (!karigar) return <Navigate to={paths.people} replace />
 
@@ -131,6 +145,14 @@ export function KarigarProfile() {
                   label="AI Voice Call"
                   onClick={() => void handleStartAiCall()}
                 />
+                <button
+                  type="button"
+                  onClick={() => document.getElementById('call-history')?.scrollIntoView({ behavior: 'smooth' })}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E4E7] bg-[#FAFAFA] px-3 py-1.5 text-[12px] font-semibold text-[#18181B] hover:bg-[#F4F4F5]"
+                >
+                  <History className="size-3.5" aria-hidden="true" />
+                  Call History ({karigarCalls.length})
+                </button>
                 <Link
                   to={karigarPaths.view(id)}
                   className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#18181B] no-underline hover:underline"
@@ -177,24 +199,33 @@ export function KarigarProfile() {
           contextSummary={contextSummary}
           callError={callError}
           callRecordId={activeCallId}
-          onClose={() => setActiveCallId(null)}
+          onClose={() => {
+            setActiveCallId(null)
+            void syncFromBackend(karigars)
+          }}
         />
       )}
 
-      {/* Step 3: Call History & Spoken Transcripts */}
-      <section className="rounded-2xl border border-[#E4E4E7] bg-white p-6">
-        <div className="mb-4 flex items-center justify-between">
+      {/* Step 3: Call History & Voice Recordings */}
+      <section id="call-history" className="rounded-2xl border border-[#E4E4E7] bg-white p-6">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <div>
             <p className="text-[11px] font-bold uppercase tracking-wider text-[#18181B]">
-              Step 3 · Call History &amp; Spoken Transcripts
+              Step 3 · Call History &amp; Voice Recordings
             </p>
             <h3 className="font-heading text-[16px] font-bold text-[#18181B]">
-              When called &amp; what was spoken with {firstName(karigar)}
+              All calls, audio recordings &amp; transcripts with {firstName(karigar)}
             </h3>
           </div>
-          <span className="text-[12px] font-semibold text-[#71717A] tabular-nums">
-            {karigarCalls.length} call{karigarCalls.length === 1 ? '' : 's'}
-          </span>
+          <div className="flex items-center gap-2 text-[12px] font-semibold text-[#71717A] tabular-nums">
+            <span className="rounded-full border border-[#E4E4E7] bg-[#FAFAFA] px-2.5 py-0.5 text-[#18181B]">
+              {karigarCalls.length} call{karigarCalls.length === 1 ? '' : 's'}
+            </span>
+            <span className="rounded-full border border-[#E4E4E7] bg-[#FAFAFA] px-2.5 py-0.5 text-[#18181B]">
+              {karigarCalls.filter((c) => Boolean(c.audioUrl)).length} audio recording
+              {karigarCalls.filter((c) => Boolean(c.audioUrl)).length === 1 ? '' : 's'}
+            </span>
+          </div>
         </div>
         <KarigarCallHistoryList
           calls={karigarCalls}

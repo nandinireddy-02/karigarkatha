@@ -1,0 +1,50 @@
+[
+  {
+    "call_id": "1796620130.0",
+    "contact_name": "Suresh Das",
+    "extension": "1002",
+    "context": "Gold balance: 32.450 g • 2 open jobs • Bengali",
+    "started_at": "2026-12-07T05:08:53.799240+00:00",
+    "ended_at": "2026-12-07T05:11:09.736992+00:00",
+    "duration_seconds": 135,
+    "turns": [
+      {
+        "role": "ai",
+        "text": "Hello Suresh! Welcome to KarigarKhata. How can I help you today?",
+        "timestamp": "2026-12-07T05:08:53.880655+00:00"
+      },
+      {
+        "role": "caller",
+        "text": "Hey, cool! Happy birthday, sis! You... Hey, girls! Hey, you don't need me Hey, you... I'm thinking about you, you... You know what, I'm not thinking about you I'm thinking about you, girls I'm thinking about you, girls Hey, you... You're stupid You're stupid You're stupid Hey, you're stupid",
+        "timestamp": "2026-12-07T05:11:04.037604+00:00"
+      },
+      {
+        "role": "ai",
+        "text": "Hey Thinking! Looks like you’re in a playful mood today.",
+        "timestamp": "2026-12-07T05:11:08.537144+00:00"
+      }
+    ],
+    "turns_completed": 1,
+    "lyzr_calls_made": 1,
+    "status": "Completed"
+  },
+  {
+    "call_id": "1796587139.40",
+    "contact_name": "Suresh Das",
+    "extension": "1002",
+    "context": "Gold balance: 32.450 g • 2 open jobs • Bengali",
+    "started_at": "2026-12-06T19:59:07.503334+00:00",
+    "ended_at": "2026-12-06T19:59:30.578719+00:00",
+    "duration_seconds": 23,
+    "turns": [
+      {
+        "role": "ai",
+        "text": "Hello Suresh! Welcome to KarigarKhata. How can I help you today?",
+        "timestamp": "2026-12-06T19:59:07.981765+00:00"
+      }
+    ],
+    "turns_completed": 0,
+    "lyzr_calls_made": 0,
+    "status": "Completed"
+  }
+]

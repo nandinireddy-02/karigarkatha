@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 _BACKEND_ROOT = Path(__file__).resolve().parents[3]
-_STORE_PATH = _BACKEND_ROOT / "data" / "karigar_call_logs.json"
+_STORE_PATH = _BACKEND_ROOT / "data" / "call_logs.json"
 
 
 class CallHistoryStore:
@@ -46,9 +46,17 @@ class CallHistoryStore:
                 merged = {**records[existing_idx], **record}
                 if not record.get("turns") and records[existing_idx].get("turns"):
                     merged["turns"] = records[existing_idx]["turns"]
+                if not record.get("audio_url") and records[existing_idx].get("audio_url"):
+                    merged["audio_url"] = records[existing_idx]["audio_url"]
+                if not merged.get("summary"):
+                    ai_turns = [t for t in merged.get("turns", []) if t.get("role") == "ai"]
+                    merged["summary"] = ai_turns[-1]["text"] if ai_turns else ""
                 records[existing_idx] = merged
                 saved = merged
             else:
+                if not record.get("summary"):
+                    ai_turns = [t for t in record.get("turns", []) if t.get("role") == "ai"]
+                    record["summary"] = ai_turns[-1]["text"] if ai_turns else ""
                 records.insert(0, record)
                 saved = record
             self._write_all_unlocked(records[:200])

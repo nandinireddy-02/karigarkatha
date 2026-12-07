@@ -1,0 +1,222 @@
+[
+  {
+    "call_id": "1796623155.15",
+    "contact_name": "ARUN",
+    "extension": "1002",
+    "context": "Gold balance: 0.000 g • 0 open jobs • Language: English",
+    "started_at": "2026-12-07T05:59:19.128759+00:00",
+    "ended_at": "2026-12-07T06:00:40.563Z",
+    "duration_seconds": 0,
+    "turns": [
+      {
+        "role": "ai",
+        "text": "Hello ARUN, calling from KarigarKhata. How are you doing, and how is your current work coming along?",
+        "timestamp": "2026-12-07T05:59:19.128759+00:00"
+      },
+      {
+        "role": "caller",
+        "text": "I am good, what about you and my current work is",
+        "timestamp": "2026-12-07T05:59:32.643453+00:00"
+      },
+      {
+        "role": "caller",
+        "text": "It's going good.",
+        "timestamp": "2026-12-07T05:59:33.775602+00:00"
+      },
+      {
+        "role": "ai",
+        "text": "Glad to hear that! By what time do you expect to finish or deliver the work?",
+        "timestamp": "2026-12-07T05:59:38.389016+00:00"
+      },
+      {
+        "role": "caller",
+        "text": "will be submits my work by the end of the month or by the end of the week as one as possible.",
+        "timestamp": "2026-12-07T05:59:53.702733+00:00"
+      },
+      {
+        "role": "ai",
+        "text": "Got it! So, you're aiming to finish by the end of the week or the month.",
+        "timestamp": "2026-12-07T05:59:56.204001+00:00"
+      },
+      {
+        "role": "caller",
+        "text": "Okay well, good bye.",
+        "timestamp": "2026-12-07T06:00:18.088760+00:00"
+      },
+      {
+        "role": "ai",
+        "text": "Thanks for the update! If you need anything from our shop later, just let us know.",
+        "timestamp": "2026-12-07T06:00:20.691619+00:00"
+      },
+      {
+        "role": "caller",
+        "text": "Okay, bye.",
+        "timestamp": "2026-12-07T06:00:31.861190+00:00"
+      }
+    ],
+    "turns_completed": 3,
+    "lyzr_calls_made": 6,
+    "confirmed_deadline": "",
+    "audio_url": "/api/karigar-voice/call-logs/1796623155.15/audio",
+    "summary": "Thanks for the update! If you need anything from our shop later, just let us know.",
+    "status": "Completed"
+  },
+  {
+    "call_id": "1796622940.11",
+    "contact_name": "Local Caller",
+    "extension": "1002",
+    "context": "",
+    "started_at": "2026-12-07T05:55:44.096182+00:00",
+    "ended_at": "2026-12-07T05:59:15.090965+00:00",
+    "duration_seconds": 210,
+    "turns": [
+      {
+        "role": "ai",
+        "text": "Hello ARUN, calling from KarigarKhata. How are you doing, and how is your current work coming along?",
+        "timestamp": "2026-12-07T05:55:44.228503+00:00"
+      },
+      {
+        "role": "caller",
+        "text": "What is going on?",
+        "timestamp": "2026-12-07T05:55:58.794521+00:00"
+      },
+      {
+        "role": "ai",
+        "text": "Got it, ARUN. I'm just checking in on your work.",
+        "timestamp": "2026-12-07T05:56:01.859796+00:00"
+      }
+    ],
+    "turns_completed": 1,
+    "lyzr_calls_made": 1,
+    "confirmed_deadline": "",
+    "audio_url": "/api/karigar-voice/call-logs/1796622940.11/audio",
+    "summary": "Got it, ARUN. I'm just checking in on your work.",
+    "status": "Completed"
+  },
+  {
+    "call_id": "1796622319.7",
+    "contact_name": "Suresh Das",
+    "extension": "1002",
+    "context": "Gold balance: 32.450 g • 2 open jobs • Bengali",
+    "started_at": "2026-12-07T05:45:24.301209+00:00",
+    "ended_at": "2026-12-07T05:48:22.087Z",
+    "duration_seconds": 0,
+    "turns": [
+      {
+        "role": "ai",
+        "text": "Hello Suresh, calling from KarigarKhata. How are you doing, and how is your current work coming along?",
+        "timestamp": "2026-12-07T05:45:24.301209+00:00"
+      },
+      {
+        "role": "caller",
+        "text": "Yeah, my walk is going good.",
+        "timestamp": "2026-12-07T05:45:38.023466+00:00"
+      },
+      {
+        "role": "ai",
+        "text": "That’s great to hear, Suresh! By when do you expect to finish or deliver the work?",
+        "timestamp": "2026-12-07T05:45:40.854271+00:00"
+      },
+      {
+        "role": "caller",
+        "text": "the deliver the work on by end of the month.",
+        "timestamp": "2026-12-07T05:45:54.191792+00:00"
+      },
+      {
+        "role": "ai",
+        "text": "Got it, Suresh! So, you're planning to deliver the work by the end of the month.",
+        "timestamp": "2026-12-07T05:45:57.100624+00:00"
+      },
+      {
+        "role": "caller",
+        "text": "Okay, bye.",
+        "timestamp": "2026-12-07T05:46:18.634488+00:00"
+      },
+      {
+        "role": "ai",
+        "text": "Thanks for the update, Suresh! Looking forward to seeing your finished work.",
+        "timestamp": "2026-12-07T05:46:20.840473+00:00"
+      }
+    ],
+    "turns_completed": 3,
+    "lyzr_calls_made": 3,
+    "confirmed_deadline": "",
+    "summary": "Thanks for the update, Suresh! Looking forward to seeing your finished work.",
+    "status": "Completed"
+  },
+  {
+    "call_id": "1796620907.3",
+    "contact_name": "Suresh Das",
+    "extension": "1002",
+    "context": "Gold balance: 32.450 g • 2 open jobs • Bengali",
+    "started_at": "2026-12-07T05:21:51.793513+00:00",
+    "ended_at": "2026-12-07T05:22:38.952Z",
+    "duration_seconds": 0,
+    "turns": [
+      {
+        "role": "ai",
+        "text": "Hello Suresh, calling from KarigarKhata. How are you doing, and how is your current work coming along?",
+        "timestamp": "2026-12-07T05:21:51.793513+00:00"
+      },
+      {
+        "role": "caller",
+        "text": "yeah my work is going good, what about you?",
+        "timestamp": "2026-12-07T05:22:08.391504+00:00"
+      },
+      {
+        "role": "ai",
+        "text": "I'm glad to hear your work's going good, Suresh! I'm doing well, thanks.",
+        "timestamp": "2026-12-07T05:22:11.383513+00:00"
+      },
+      {
+        "role": "caller",
+        "text": "Hello.",
+        "timestamp": "2026-12-07T05:22:13.254139+00:00"
+      },
+      {
+        "role": "ai",
+        "text": "Hey! I can hear you clearly. Tell me, what's on your mind?",
+        "timestamp": "2026-12-07T05:22:13.254186+00:00"
+      },
+      {
+        "role": "caller",
+        "text": "Hello.",
+        "timestamp": "2026-12-07T05:22:16.152977+00:00"
+      },
+      {
+        "role": "ai",
+        "text": "Hey! I can hear you clearly. Tell me, what's on your mind?",
+        "timestamp": "2026-12-07T05:22:16.153035+00:00"
+      },
+      {
+        "role": "caller",
+        "text": "Huh?",
+        "timestamp": "2026-12-07T05:22:19.293091+00:00"
+      },
+      {
+        "role": "caller",
+        "text": "Hello.",
+        "timestamp": "2026-12-07T05:22:21.934787+00:00"
+      },
+      {
+        "role": "ai",
+        "text": "Hey! I can hear you clearly. Tell me, what's on your mind?",
+        "timestamp": "2026-12-07T05:22:21.934825+00:00"
+      },
+      {
+        "role": "caller",
+        "text": "Yeah, it's your buddy.",
+        "timestamp": "2026-12-07T05:22:26.614948+00:00"
+      },
+      {
+        "role": "ai",
+        "text": "Got it, Suresh! I'm glad to hear from you.",
+        "timestamp": "2026-12-07T05:22:29.139110+00:00"
+      }
+    ],
+    "turns_completed": 5,
+    "lyzr_calls_made": 3,
+    "summary": "Got it, Suresh! I'm glad to hear from you.",
+    "status": "Completed"
+  }
+]

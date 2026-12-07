@@ -52,6 +52,27 @@ def ulaw_to_pcm16_16k(ulaw_bytes: bytes) -> bytes:
     return pcm16k
 
 
+def _normalize_pcm16_rms(
+    pcm_bytes: bytes,
+    min_rms: int = 2500,
+    max_rms: int = 6500,
+    target_rms: int = 4000,
+) -> bytes:
+    """Ensure 8kHz mono PCM16 has clean, audible speech RMS between min_rms and max_rms."""
+    if len(pcm_bytes) < 4:
+        return pcm_bytes
+    rms = audioop.rms(pcm_bytes, 2)
+    if rms <= 0:
+        return pcm_bytes
+    if min_rms <= rms <= max_rms:
+        return pcm_bytes
+    samples = np.frombuffer(pcm_bytes, dtype=np.int16).astype(np.float32)
+    desired = float(target_rms if rms < min_rms else max_rms - 500)
+    scale = desired / float(rms)
+    scaled = np.clip(samples * scale, -32767.0, 32767.0).astype(np.int16)
+    return scaled.tobytes()
+
+
 def pcm16_to_ulaw_8k(pcm_bytes: bytes, source_rate: int = 8000, channels: int = 1) -> bytes:
     """Convert signed 16-bit PCM at `source_rate` to 8kHz mono G.711 u-law with anti-alias smoothing."""
     if not pcm_bytes:
@@ -68,6 +89,7 @@ def pcm16_to_ulaw_8k(pcm_bytes: bytes, source_rate: int = 8000, channels: int = 
                 filtered = filtered * (24000.0 / peak)
             mono_pcm = np.clip(filtered, -32767.0, 32767.0).astype(np.int16).tobytes()
         mono_pcm, _ = audioop.ratecv(mono_pcm, 2, 1, source_rate, 8000, None)
+    mono_pcm = _normalize_pcm16_rms(mono_pcm)
     return audioop.lin2ulaw(mono_pcm, 2)
 
 
@@ -103,6 +125,9 @@ class LocalWhisperStt:
         if len(pcm16k) < 3200:  # < 100ms at 16kHz 16-bit
             return ("", "en")
         audio_float = np.frombuffer(pcm16k, dtype=np.int16).astype(np.float32) / 32768.0
+        peak = float(np.max(np.abs(audio_float))) if audio_float.size else 0.0
+        if 0.005 < peak < 0.35:
+            audio_float = np.clip(audio_float * min(6.0, 0.5 / peak), -1.0, 1.0)
         model = self._get_model()
         segments, info = model.transcribe(
             audio_float,
@@ -113,6 +138,17 @@ class LocalWhisperStt:
             condition_on_previous_text=False,
         )
         text = " ".join(seg.text.strip() for seg in segments if seg.text and seg.text.strip()).strip()
+        if not text and peak > 0.01:
+            # Retry without Silero VAD filter so short or quiet spoken answers are never dropped
+            segments, info = model.transcribe(
+                audio_float,
+                language=language or "en",
+                beam_size=1,
+                best_of=1,
+                vad_filter=False,
+                condition_on_previous_text=False,
+            )
+            text = " ".join(seg.text.strip() for seg in segments if seg.text and seg.text.strip()).strip()
         detected_lang = getattr(info, "language", None) or "en"
         return (text, detected_lang)
 
@@ -125,7 +161,7 @@ class LocalWhisperStt:
 class CreditSafeLyzrBrain:
     """Wraps LyzrVoiceAgentService with strict credit-saving guards."""
 
-    STATIC_GREETING = "Hello! Welcome to KarigarKhata. How can I help you today?"
+    STATIC_GREETING = "Hello! Calling from KarigarKhata workshop desk. How are you doing today?"
 
     def __init__(self) -> None:
         self.lyzr_calls_made: int = 0
@@ -134,11 +170,11 @@ class CreditSafeLyzrBrain:
 
     @classmethod
     def build_greeting(cls, contact_name: Optional[str] = None) -> str:
-        """Return a warm, natural welcome greeting personalized by first name when available."""
+        """Return a warm, realistic coordinator opening personalized by first name when available."""
         cleaned = (contact_name or "").strip()
         if cleaned:
             first = cleaned.split()[0]
-            return f"Hello {first}! Welcome to KarigarKhata. How can I help you today?"
+            return f"Hello {first}, calling from KarigarKhata. How are you doing, and how is your current work coming along?"
         return cls.STATIC_GREETING
 
     @staticmethod
@@ -188,6 +224,62 @@ class CreditSafeLyzrBrain:
             cleaned = " ".join(sentences[:2]).strip()
         return cleaned
 
+    @staticmethod
+    def extract_deadline_from_turns(turns: Optional[list[dict]]) -> Optional[str]:
+        """Extract the latest spoken delivery/completion deadline from caller turns."""
+        if not turns:
+            return None
+        patterns = (
+            r"\b((?:today|tonight|tomorrow|day after tomorrow|next\s+\w+|this\s+(?:morning|afternoon|evening|week)|"
+            r"monday|tuesday|wednesday|thursday|friday|saturday|sunday)"
+            r"(?:\s+(?:morning|afternoon|evening|night))?"
+            r"(?:\s+(?:by|at|around|before)\s+\d{1,2}(?::\d{2})?\s*(?:am|pm)?)?)\b",
+            r"\b((?:by|at|around|before)\s+\d{1,2}(?::\d{2})?\s*(?:am|pm))\b",
+            r"\b(in\s+\d+\s+(?:hours?|hrs?|days?|minutes?|mins?))\b",
+            r"\b((?:evening|morning|afternoon)\s+\d{1,2}(?::\d{2})?\s*(?:am|pm)?)\b",
+            r"\b(\d{1,2}(?::\d{2})?\s*(?:am|pm))\b",
+        )
+        latest: Optional[str] = None
+        for turn in turns:
+            if turn.get("role") != "caller":
+                continue
+            text = str(turn.get("text") or "").strip()
+            if not text:
+                continue
+            for pat in patterns:
+                m = re.search(pat, text, flags=re.IGNORECASE)
+                if m:
+                    latest = re.sub(r"\s+", " ", m.group(1)).strip()
+                    break
+        return latest
+
+    @classmethod
+    def detect_coordinator_stage(cls, turns: Optional[list[dict]], user_text: str) -> str:
+        """Build a deterministic [COORDINATOR STAGE] directive from conversation turns."""
+        combined = list(turns or []) + [{"role": "caller", "text": user_text}]
+        deadline = cls.extract_deadline_from_turns(combined)
+        lower = (user_text or "").strip().lower()
+        is_closing = bool(
+            re.search(
+                r"\b(nothing else|that's all|thats all|no thanks|thank you|thanks|bye|goodbye|all good|done)\b",
+                lower,
+            )
+        )
+        if deadline and is_closing:
+            return (
+                f"[COORDINATOR STAGE 3 - CLOSING]: The caller confirmed the deadline '{deadline}' "
+                f"and is wrapping up. Give a warm, polite 1-sentence goodbye mentioning the confirmed deadline '{deadline}'."
+            )
+        if deadline:
+            return (
+                f"[COORDINATOR STAGE 2 - CONFIRM DEADLINE]: The caller stated a deadline ('{deadline}'). "
+                f"Clearly confirm that exact deadline ('{deadline}') in a warm, natural way and ask if they need anything else."
+            )
+        return (
+            "[COORDINATOR STAGE 1 - CHECK WORK & ASK DEADLINE]: No delivery or completion deadline has been given yet. "
+            "Respond naturally to what the caller just said and politely ask when they expect to finish or deliver the work."
+        )
+
     async def generate_reply(
         self,
         *,
@@ -199,17 +291,9 @@ class CreditSafeLyzrBrain:
         conversation_history: Optional[list[dict]] = None,
     ) -> Optional[str]:
         """Call LyzrVoiceAgentService for every real spoken utterance; return plain-text reply."""
-        words = re.findall(r"[A-Za-z0-9']+", (user_text or "").lower())
-        if words and all(w in _GREETING_WORDS for w in words):
-            logger.info("Handled short greeting %r locally (0 Lyzr credits)", user_text)
-            return "Hey! I can hear you clearly. Tell me, what's on your mind?"
-
-        intro_name, is_pure_intro = self._extract_intro_name(user_text)
+        intro_name, _ = self._extract_intro_name(user_text)
         if intro_name:
             self._caller_names[call_id] = intro_name
-            if is_pure_intro:
-                logger.info("Handled intro greeting for %r locally (0 Lyzr credits)", intro_name)
-                return f"Hey {intro_name}! Nice to talk with you. How can I help with your khata or gold balance today?"
 
         if not self.is_meaningful_utterance(user_text):
             logger.info("Credit guard skipped non-meaningful transcript: %r", user_text)
@@ -217,7 +301,7 @@ class CreditSafeLyzrBrain:
 
         if not settings.is_lyzr_configured:
             self.last_lyzr_error = "lyzr_not_configured"
-            return "Sorry, give me just a second—could you say that once more for me?"
+            return "Sorry, I missed that for a second—could you repeat that once more?"
 
         agent_id = settings.LYZR_AGENT_ID.strip()
         scoped_session = f"{agent_id}-{call_id}"
@@ -227,25 +311,26 @@ class CreditSafeLyzrBrain:
             or "Local Caller"
         )
         context_note = (context or "").strip()
+        stage_directive = self.detect_coordinator_stage(conversation_history, user_text)
         base_prompt = (
-            f"You are a warm, smart, natural human assistant at KarigarKhata talking on the phone with {caller_name}. "
-            "Respond like a friendly Indian workshop colleague in 1 to 2 short, natural spoken sentences using contractions like I'll or that's. "
-            "Address them naturally by first name when helpful, acknowledge what they said, give exact gold/job details in easy spoken form "
-            "(for example say '32.45 grams' instead of '32.450 grams'), and ask a brief helpful follow-up if appropriate. "
-            "Never use robotic IVR phrases like 'How may I assist you', and never output markdown, asterisks, or bullet points."
+            f"You are Ananya, a warm, smart, natural human workshop coordinator at KarigarKhata on a phone call with {caller_name}. "
+            "Respond directly to what they just said in 1 to 2 short, natural spoken sentences using contractions like I'll or that's. "
+            "Remember earlier turns in the conversation. "
+            "Say gold weights in easy spoken form (e.g. '32.45 grams' instead of '32.450 grams'). "
+            "Never use robotic IVR phrases like 'How may I assist you', and never output markdown, asterisks, or bullet points. "
+            f"{stage_directive}"
         )
         if context_note:
-            base_prompt = f"{base_prompt} Caller khata/wage context: {context_note}."
+            base_prompt = f"{base_prompt} Karigar khata context: {context_note}."
         if conversation_history:
-            recent = conversation_history[-6:]
             history_lines = []
-            for turn in recent:
-                role_label = caller_name if turn.get("role") == "caller" else "KarigarKhata AI"
+            for turn in conversation_history:
+                role_label = "Caller" if turn.get("role") == "caller" else "Coordinator"
                 text_val = str(turn.get("text") or "").strip()
                 if text_val:
                     history_lines.append(f"{role_label}: {text_val}")
             if history_lines:
-                base_prompt = f"{base_prompt}\nRecent call conversation:\n" + "\n".join(history_lines)
+                base_prompt = f"{base_prompt}\nComplete call transcript so far:\n" + "\n".join(history_lines)
 
         self.lyzr_calls_made += 1
         try:
@@ -264,20 +349,20 @@ class CreditSafeLyzrBrain:
                 return self.sanitize_spoken_reply(resp.response_text)
             self.last_lyzr_error = resp.error_message or "empty_lyzr_response"
             logger.warning("Lyzr turn returned empty/error: %s", self.last_lyzr_error)
-            return "Sorry, give me just a second—could you say that once more for me?"
+            return "Sorry, I missed that for a second—could you repeat that once more?"
         except Exception as exc:
             self.last_lyzr_error = f"exception:{type(exc).__name__}"
             logger.warning("Lyzr turn failed: %s", exc)
-            return "Sorry, give me just a second—could you say that once more for me?"
+            return "Sorry, I missed that for a second—could you repeat that once more?"
 
 
 class LocalPiperTts:
     """Expressive neural Indian-English TTS (`edge-tts` NeerjaNeural) with local Piper & macOS `say` fallback."""
 
     _EDGE_VOICE = "en-IN-NeerjaNeural"
-    _EDGE_RATE = "+4%"
-    _EDGE_PITCH = "+2Hz"
-    _PREFERRED_MACOS_VOICES = ("Ava", "Zoe", "Isha", "Lekha", "Samantha")
+    _EDGE_RATE = "+3%"
+    _EDGE_PITCH = "+1Hz"
+    _PREFERRED_MACOS_VOICES = ("Isha", "Lekha", "Samantha")
 
     def __init__(self, model_path: Optional[str] = None) -> None:
         amy_path = _BACKEND_ROOT / "models/piper/en_US-amy-medium.onnx"

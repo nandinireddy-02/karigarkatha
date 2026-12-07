@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { PhoneCall, ShieldCheck, Store, Users } from 'lucide-react'
 
@@ -22,6 +22,11 @@ export function OwnerProfilePage() {
   const orders = useAppStore((s) => s.orders)
   const calls = useCallHistoryStore((s) => s.calls)
   const addCall = useCallHistoryStore((s) => s.addCall)
+  const syncFromBackend = useCallHistoryStore((s) => s.syncFromBackend)
+
+  useEffect(() => {
+    void syncFromBackend(karigars)
+  }, [karigars, syncFromBackend])
 
   const [selectedKarigarId, setSelectedKarigarId] = useState<string>(karigars[0]?.id ?? '')
   const [extension, setExtension] = useState<'1002' | '1001'>('1002')

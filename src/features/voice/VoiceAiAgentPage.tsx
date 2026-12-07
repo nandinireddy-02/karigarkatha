@@ -13,11 +13,14 @@ import {
 
 import { karigarPaths, paths } from '../../app/paths'
 import {
+  formatCallStateLabel,
+  KarigarCallHistoryList,
+  persistCallLogToBackend,
   resolveKarigarExtension,
   triggerKarigarAiCall,
   type KarigarRtpStatsResponse,
 } from '../../components/KarigarVoiceCallPanel'
-import { formatCallTimestamp, useCallHistoryStore } from '../../data/callHistory'
+import { useCallHistoryStore } from '../../data/callHistory'
 import type { Karigar } from '../../data/models'
 import { balanceOf, channelShort } from '../../data/selectors'
 import { useAppStore } from '../../data/store'
@@ -31,6 +34,11 @@ export function VoiceAiAgentPage() {
   const calls = useCallHistoryStore((s) => s.calls)
   const addCall = useCallHistoryStore((s) => s.addCall)
   const updateCall = useCallHistoryStore((s) => s.updateCall)
+  const syncFromBackend = useCallHistoryStore((s) => s.syncFromBackend)
+
+  useEffect(() => {
+    void syncFromBackend(karigars)
+  }, [karigars, syncFromBackend])
 
   const [extMode, setExtMode] = useState<'1002' | '1001' | 'custom'>('1002')
   const [customExt, setCustomExt] = useState('1002')
@@ -60,10 +68,13 @@ export function VoiceAiAgentPage() {
         setRtpStats(json)
         if (activeCall) {
           const inProgress = json.active_bridges > 0 || json.rtp.packets_received > 0
+          const turnsList = json.rtp.call_turns || []
           updateCall(activeCall.recordId, {
+            ...(json.rtp.call_id ? { callId: json.rtp.call_id } : {}),
             ...(inProgress ? { status: 'In Progress' } : {}),
             ...(json.rtp.last_transcript ? { callerTranscript: json.rtp.last_transcript } : {}),
             ...(json.rtp.last_ai_reply ? { aiReply: json.rtp.last_ai_reply } : {}),
+            ...(turnsList.length > 0 ? { conversationTurns: turnsList } : {}),
             turns: json.rtp.turns_completed,
             creditsUsed: json.rtp.lyzr_calls_made,
           })
@@ -146,16 +157,36 @@ export function VoiceAiAgentPage() {
     }
   }
 
-  const handleEndCall = () => {
+  const handleEndCall = async () => {
     if (!activeCall) return
+    const turnsList = rtpStats?.rtp.call_turns || []
+    const resolvedCallId = rtpStats?.rtp.call_id || activeCall.recordId
+    const confirmedDeadline = rtpStats?.rtp.confirmed_deadline || ''
     updateCall(activeCall.recordId, {
+      callId: resolvedCallId,
       status: 'Completed',
       ...(rtpStats?.rtp.last_transcript ? { callerTranscript: rtpStats.rtp.last_transcript } : {}),
       ...(rtpStats?.rtp.last_ai_reply ? { aiReply: rtpStats.rtp.last_ai_reply } : {}),
+      ...(turnsList.length > 0 ? { conversationTurns: turnsList } : {}),
+      ...(confirmedDeadline ? { confirmedDeadline } : {}),
       turns: rtpStats?.rtp.turns_completed ?? 0,
       creditsUsed: rtpStats?.rtp.lyzr_calls_made ?? 0,
     })
+    if (turnsList.length > 0) {
+      await persistCallLogToBackend({
+        call_id: resolvedCallId,
+        contact_name: activeCall.name,
+        extension: activeCall.extension,
+        context: activeCall.context,
+        started_at: turnsList[0]?.timestamp || new Date().toISOString(),
+        turns: turnsList,
+        turns_completed: rtpStats?.rtp.turns_completed ?? 0,
+        lyzr_calls_made: rtpStats?.rtp.lyzr_calls_made ?? 0,
+        confirmed_deadline: confirmedDeadline,
+      })
+    }
     setActiveCall(null)
+    void syncFromBackend(karigars)
   }
 
   return (
@@ -221,13 +252,15 @@ export function VoiceAiAgentPage() {
                   <span className="rounded-full bg-[#1B4332]/10 px-2.5 py-0.5 text-[11px] font-bold text-[#1B4332] tabular-nums">
                     SIP {activeCall.extension}
                   </span>
-                  <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-700">
-                    {rtpStats && (rtpStats.active_bridges > 0 || rtpStats.rtp.packets_received > 0)
-                      ? 'In Progress'
-                      : 'Ringing'}
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                      formatCallStateLabel(rtpStats?.rtp.call_state).tone
+                    }`}
+                  >
+                    {formatCallStateLabel(rtpStats?.rtp.call_state).label}
                   </span>
                 </div>
-                <p className="mt-0.5 text-[12px] text-muted tabular-nums">
+                <p className="mt-0.5 text-[12px] text-[#71717A] tabular-nums">
                   {activeCall.context} · Turns Completed: {rtpStats?.rtp.turns_completed ?? 0} · Lyzr
                   Credits Used: {rtpStats?.rtp.lyzr_calls_made ?? 0}
                 </p>
@@ -235,10 +268,10 @@ export function VoiceAiAgentPage() {
             </div>
             <button
               type="button"
-              onClick={handleEndCall}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-ink px-4 py-2 text-[13px] font-semibold text-white hover:opacity-90"
+              onClick={() => void handleEndCall()}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#18181B] px-4 py-2 text-[13px] font-semibold !text-white hover:bg-[#27272A]"
             >
-              <PhoneOff className="size-4" /> End &amp; Save Call
+              <PhoneOff className="size-4 text-white" /> End &amp; Save Call
             </button>
           </div>
 
@@ -248,32 +281,52 @@ export function VoiceAiAgentPage() {
             </p>
           )}
 
-          <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
-            <div className="rounded-xl border border-[#E6DFD1] bg-[#FAF7F2] p-4">
-              <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-muted">
-                <Mic className="size-3.5 text-[#1B4332]" /> Karigar Transcript (Whisper STT)
-              </p>
-              <p className="mt-2 min-h-[3rem] text-[14px] text-ink">
-                {rtpStats?.rtp.last_transcript || (
-                  <span className="italic text-muted">
-                    Waiting for speech on SIP {activeCall.extension}...
+          {(rtpStats?.rtp.call_turns?.length ?? 0) > 0 ? (
+            <div className="mt-4 max-h-60 space-y-2 overflow-y-auto rounded-xl border border-[#E4E4E7] bg-[#FAFAFA] p-4">
+              {rtpStats!.rtp.call_turns!.map((t, i) => (
+                <div
+                  key={`${t.timestamp}-${i}`}
+                  className={`rounded-lg border px-3 py-2 text-[13px] ${
+                    t.role === 'caller'
+                      ? 'border-[#E4E4E7] bg-white text-[#18181B]'
+                      : 'border-[#18181B]/15 bg-[#F4F4F5] text-[#18181B]'
+                  }`}
+                >
+                  <span className="font-semibold">
+                    {t.role === 'caller' ? 'You / Karigar: ' : 'KarigarKhata AI: '}
                   </span>
-                )}
-              </p>
+                  {t.text}
+                </div>
+              ))}
             </div>
-            <div className="rounded-xl border border-[#E6DFD1] bg-[#1B4332]/5 p-4">
-              <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#1B4332]">
-                <Bot className="size-3.5" /> KarigarKhata AI Reply (Lyzr + Piper TTS)
-              </p>
-              <p className="mt-2 min-h-[3rem] text-[14px] text-ink">
-                {rtpStats?.rtp.last_ai_reply || (
-                  <span className="italic text-muted">
-                    Greeting &amp; AI responses will stream here live...
-                  </span>
-                )}
-              </p>
+          ) : (
+            <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
+              <div className="rounded-xl border border-[#E4E4E7] bg-[#FAFAFA] p-4">
+                <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#71717A]">
+                  <Mic className="size-3.5 text-[#18181B]" /> Karigar Transcript (Whisper STT)
+                </p>
+                <p className="mt-2 min-h-[3rem] text-[14px] text-[#18181B]">
+                  {rtpStats?.rtp.last_transcript || (
+                    <span className="italic text-[#71717A]">
+                      Waiting for speech on SIP {activeCall.extension}...
+                    </span>
+                  )}
+                </p>
+              </div>
+              <div className="rounded-xl border border-[#E4E4E7] bg-[#F4F4F5] p-4">
+                <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#18181B]">
+                  <Bot className="size-3.5" /> KarigarKhata AI Reply (Lyzr + TTS)
+                </p>
+                <p className="mt-2 min-h-[3rem] text-[14px] text-[#18181B]">
+                  {rtpStats?.rtp.last_ai_reply || (
+                    <span className="italic text-[#71717A]">
+                      Greeting &amp; AI responses will stream here live...
+                    </span>
+                  )}
+                </p>
+              </div>
             </div>
-          </div>
+          )}
         </section>
       )}
 
@@ -383,49 +436,26 @@ export function VoiceAiAgentPage() {
       </section>
 
       {/* Recent Call Logs & Transcripts */}
-      <section className="rounded-2xl border border-[#E6DFD1] bg-white p-6">
+      <section className="rounded-2xl border border-[#E4E4E7] bg-white p-6">
         <div className="mb-4 flex items-center justify-between">
           <div>
-            <h2 className="font-heading text-[16px] font-bold">Recent Call Logs &amp; Transcripts</h2>
-            <p className="text-[12px] text-muted">When called &amp; what was spoken with each karigar</p>
+            <h2 className="font-heading text-[16px] font-bold text-[#18181B]">
+              Recent Call Logs &amp; Transcripts
+            </h2>
+            <p className="text-[12px] text-[#71717A]">
+              Full turn-by-turn spoken transcripts &amp; AI replies
+            </p>
           </div>
-          <span className="text-[12px] font-semibold text-muted tabular-nums">{calls.length} calls</span>
+          <span className="text-[12px] font-semibold text-[#71717A] tabular-nums">
+            {calls.length} calls
+          </span>
         </div>
 
-        <div className="space-y-3">
-          {calls.map((c) => (
-            <div
-              key={c.id}
-              className="flex flex-col gap-2 rounded-xl border border-[#E6DFD1] bg-[#FAF7F2]/60 p-4 sm:flex-row sm:items-center sm:justify-between"
-            >
-              <div className="min-w-0 space-y-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => navigate(karigarPaths.account(c.karigarId))}
-                    className="text-[14px] font-bold text-[#1B4332] hover:underline"
-                  >
-                    {c.karigarName}
-                  </button>
-                  <span className="text-[12px] text-muted tabular-nums">
-                    SIP {c.extension} · {formatCallTimestamp(c.startedAt)}
-                  </span>
-                </div>
-                <p className="text-[13px]">
-                  <span className="font-semibold text-muted">Karigar:</span>{' '}
-                  {c.callerTranscript || '—'}
-                </p>
-                <p className="text-[13px]">
-                  <span className="font-semibold text-[#1B4332]">AI Reply:</span>{' '}
-                  {c.aiReply || '—'}
-                </p>
-              </div>
-              <span className="shrink-0 self-start rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 tabular-nums sm:self-center">
-                {c.status} · {c.turns} turns
-              </span>
-            </div>
-          ))}
-        </div>
+        <KarigarCallHistoryList
+          calls={calls}
+          showKarigarName
+          onSelectKarigar={(id) => navigate(karigarPaths.account(id))}
+        />
       </section>
     </div>
   )

@@ -272,13 +272,19 @@ class AsteriskTelephonyProvider(TelephonyProvider):
                 else {"raw": resp.text}
             )
             if resp.status_code >= 400:
+                detail = f"Asterisk ARI returned HTTP {resp.status_code}: {data}"
+                if resp.status_code == 500 and isinstance(data, dict) and "Allocation failed" in str(data.get("error", "")):
+                    detail = (
+                        f"SIP softphone {ext} is not registered with Asterisk yet. "
+                        f"Open your Telephone / SIP app (registered to 127.0.0.1:5060 as {ext}) and try again."
+                    )
                 return {
                     "initiated": False,
                     "extension": ext,
                     "mode": mode,
                     "channel_id": None,
                     "status_code": resp.status_code,
-                    "detail": f"Asterisk ARI returned HTTP {resp.status_code}: {data}",
+                    "detail": detail,
                 }
             return {
                 "initiated": True,
