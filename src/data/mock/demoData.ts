@@ -177,15 +177,27 @@ export const seedSettlements: Settlement[] = [
 
 /** App languages (shown in their own script). */
 export const appLanguages = [
-  { code: 'gu', native: 'ગુજરાતી', english: 'Gujarati' },
+  { code: 'en', native: 'English', english: 'English' },
+  { code: 'te', native: 'తెలుగు', english: 'Telugu' },
   { code: 'hi', native: 'हिन्दी', english: 'Hindi' },
   { code: 'bn', native: 'বাংলা', english: 'Bengali' },
   { code: 'ta', native: 'தமிழ்', english: 'Tamil' },
-  { code: 'en', native: 'English', english: 'English' },
+  { code: 'mr', native: 'मराठी', english: 'Marathi' },
+  { code: 'gu', native: 'ગુજરાતી', english: 'Gujarati' },
+  { code: 'kn', native: 'ಕನ್ನಡ', english: 'Kannada' },
 ] as const
 
-/** Karigar languages offered when adding a karigar. */
-export const karigarLanguages = ['Bengali', 'Hindi', 'Gujarati', 'Tamil', 'English']
+/** Karigar preferred call languages offered when adding a karigar. */
+export const karigarLanguages = [
+  'English',
+  'Telugu',
+  'Hindi',
+  'Bengali',
+  'Tamil',
+  'Marathi',
+  'Gujarati',
+  'Kannada',
+]
 
 export const channelLabels: Record<Karigar['channel'], string> = {
   whatsapp: 'WhatsApp',

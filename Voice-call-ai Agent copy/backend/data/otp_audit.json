@@ -1,0 +1,58 @@
+[
+  {
+    "otp_id": "otp_jIOMLI3iYmP6ssSv",
+    "masked_phone": "+91 ******9993",
+    "purpose": "gold_handover",
+    "karigar_name": "nandini",
+    "gold_grams": null,
+    "language": "Hindi",
+    "delivery_mode": "android_sms_gateway",
+    "gateway_message_id": "I7I3AVVXTKj1gc-yCKCBP",
+    "status": "verified",
+    "created_at": "2026-12-10T13:05:18.147451+00:00",
+    "verified_at": "2026-12-10T13:05:40.025388+00:00",
+    "verification_token": "I9x9QF5VuXTf5jBMzjtdNJC8GcMROnbD"
+  },
+  {
+    "otp_id": "otp_J3EmHu3DrFnc0cTr",
+    "masked_phone": "+91 ******8895",
+    "purpose": "login",
+    "karigar_name": "Shop Owner",
+    "gold_grams": null,
+    "language": "English",
+    "delivery_mode": "android_sms_gateway",
+    "gateway_message_id": "w3h56ppYL7mqpTYL5Br2n",
+    "status": "verified",
+    "created_at": "2026-12-10T13:02:40.447700+00:00",
+    "verified_at": "2026-12-10T13:03:08.121316+00:00",
+    "verification_token": "-X9Ydi6WhDRL7GPSzsQ2qk1bOHalHyWK"
+  },
+  {
+    "otp_id": "otp_P3Fmu_g6XzKt3Gxw",
+    "masked_phone": "+91 ******8895",
+    "purpose": "login",
+    "karigar_name": "Shop Owner",
+    "gold_grams": null,
+    "language": "English",
+    "delivery_mode": "android_sms_gateway",
+    "gateway_message_id": "c-rUSI-o-Ml9cnDVZOhqZ",
+    "status": "verified",
+    "created_at": "2026-12-10T12:10:09.239125+00:00",
+    "verified_at": "2026-12-10T12:10:34.681851+00:00",
+    "verification_token": "XexNynhmG26Bh5arIRp0cqBOO51TyEjC"
+  },
+  {
+    "otp_id": "otp_ZWHKRzjsxfj7BzB_",
+    "masked_phone": "+91 ******8895",
+    "purpose": "test",
+    "karigar_name": "Arun",
+    "gold_grams": null,
+    "language": "English",
+    "delivery_mode": "android_sms_gateway",
+    "gateway_message_id": "7oAZ1Gy5T06Z7cAUNhwhm",
+    "status": "verified",
+    "created_at": "2026-12-10T12:02:04.794985+00:00",
+    "verified_at": "2026-12-10T12:02:40.989409+00:00",
+    "verification_token": "COhiRFBJNUmskMao8lyrvOHf2crfS5LN"
+  }
+]

@@ -1,8 +1,10 @@
+import { ShieldCheck } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 import { paths } from '../../app/paths'
 import { SelectField, TextField } from '../../components/Field'
+import { OtpVerificationModal } from '../../components/OtpVerificationModal'
 import { PrimaryButton } from '../../components/PrimaryButton'
 import { Screen, ScreenBar, ScreenBody, Spacer } from '../../components/Screen'
 import { ThumbPanel, type ThumbState } from '../../components/ThumbPanel'
@@ -21,6 +23,8 @@ export function Screen14AddKarigar() {
   const [phone, setPhone] = useState('')
   const [language, setLanguage] = useState(karigarLanguages[0])
   const [channel, setChannel] = useState<Channel>('whatsapp')
+  const [otpOpen, setOtpOpen] = useState(false)
+  const [phoneVerified, setPhoneVerified] = useState(false)
 
   // Thumb enrolment on the counter box (simulated: tap the panel for each press).
   const [presses, setPresses] = useState(0)
@@ -62,11 +66,33 @@ export function Screen14AddKarigar() {
           inputMode="tel"
           placeholder="+91 97XXX XXXXX"
           value={phone}
-          onChange={(e) => setPhone(e.target.value)}
+          onChange={(e) => {
+            setPhone(e.target.value)
+            setPhoneVerified(false)
+          }}
         />
+        {phone.replace(/\D/g, '').length >= 10 && (
+          <div>
+            {phoneVerified ? (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-success-tint px-3 py-1 text-[12px] font-semibold text-success">
+                <ShieldCheck className="size-3.5" />
+                Mobile Verified via SMS OTP
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setOtpOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E4E7] bg-[#FAFAFA] px-3 py-1.5 text-[12px] font-semibold text-[#18181B] hover:bg-[#F4F4F5]"
+              >
+                <ShieldCheck className="size-3.5 text-[#1B4332]" />
+                Verify Mobile via SMS OTP
+              </button>
+            )}
+          </div>
+        )}
         <div className="flex gap-2">
           <SelectField
-            label="His language"
+            label="Preferred Call Language"
             wrapperClassName="min-w-0 flex-1"
             value={language}
             onChange={(e) => setLanguage(e.target.value)}
@@ -107,6 +133,15 @@ export function Screen14AddKarigar() {
         <Spacer />
         <PrimaryButton label="Save karigar" disabled={!name.trim()} onClick={save} />
       </ScreenBody>
+      <OtpVerificationModal
+        open={otpOpen}
+        onClose={() => setOtpOpen(false)}
+        purpose="gold_handover"
+        karigarName={name.trim() || 'New Karigar'}
+        language={language}
+        initialPhone={phone}
+        onVerified={() => setPhoneVerified(true)}
+      />
     </Screen>
   )
 }

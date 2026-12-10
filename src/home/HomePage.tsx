@@ -115,6 +115,7 @@ export function HomePage() {
         extension,
         contactName: k.name,
         context: contextSummary,
+        language: k.language || 'English',
       })
       if (!res.initiated) {
         setActiveCall((prev) =>

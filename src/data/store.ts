@@ -49,6 +49,16 @@ type AppState = {
   setAppLanguage: (code: string) => void
   finishSetup: () => void
   addKarigar: (k: Omit<Karigar, 'id'>) => Karigar
+  updateKarigarPhone: (karigarId: string, phone: string | null) => void
+  markLedgerOtpVerified: (
+    entryNo: number,
+    meta: { otpVerifiedAt: string; verificationToken: string; otpMaskedPhone: string },
+  ) => void
+  markSettlementOtpVerified: (
+    karigarId: string,
+    period: string,
+    meta: { otpVerifiedAt: string; verificationToken: string; otpMaskedPhone: string },
+  ) => void
   /** New order waiting for gold; numbered after the highest existing "#A-…". */
   createOrder: (o: { karigarId: string; item: string; wedding: Date | null; due: Date }) => Order
   startIssue: (karigarId: string, orderNo: string) => void
@@ -128,6 +138,36 @@ export const useAppStore = create<AppState>()(
     set((s) => ({ karigars: [...s.karigars, karigar] }))
     return karigar
   },
+
+  updateKarigarPhone: (karigarId, phone) =>
+    set((s) => ({
+      karigars: s.karigars.map((k) => (k.id === karigarId ? { ...k, phone: phone?.trim() || null } : k)),
+    })),
+
+  markLedgerOtpVerified: (entryNo, meta) =>
+    set((s) => ({
+      ledger: s.ledger.map((e) =>
+        e.no === entryNo
+          ? {
+              ...e,
+              otpVerified: true,
+              otpVerifiedAt: meta.otpVerifiedAt,
+              verificationToken: meta.verificationToken,
+              otpMaskedPhone: meta.otpMaskedPhone,
+            }
+          : e,
+      ),
+    })),
+
+  markSettlementOtpVerified: (karigarId, period, meta) =>
+    set((s) => ({
+      settlements: upsertSettlement(s.settlements, karigarId, period, {
+        otpVerified: true,
+        otpVerifiedAt: meta.otpVerifiedAt,
+        verificationToken: meta.verificationToken,
+        otpMaskedPhone: meta.otpMaskedPhone,
+      }),
+    })),
 
   createOrder: ({ karigarId, item, wedding, due }) => {
     const top = get().orders.reduce((m, o) => Math.max(m, Number(o.no.match(/\d+/)?.[0] ?? 0)), 0)

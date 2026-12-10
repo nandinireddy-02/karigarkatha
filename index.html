@@ -12,6 +12,13 @@
     <title>KarigarKhata — the shared gold ledger for jewellers</title>
   </head>
   <body>
+    <script>
+      try {
+        if (localStorage.getItem('karigarkatha_theme_v1') === 'dark') {
+          document.documentElement.classList.add('dark');
+        }
+      } catch (e) {}
+    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

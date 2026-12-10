@@ -1,5 +1,51 @@
 [
   {
+    "call_id": "1796908133.0",
+    "contact_name": "nandini",
+    "extension": "1002",
+    "context": "Gold balance: 0.000 g • 0 open jobs • Hindi",
+    "started_at": "2026-12-10T13:09:10.840201+00:00",
+    "ended_at": "2026-12-10T13:09:45.691Z",
+    "duration_seconds": 0,
+    "turns": [
+      {
+        "role": "ai",
+        "text": "नमस्ते nandini जी, कारीगर खाता से बोल रही हूँ। कैसे हैं आप, और आपका काम कहाँ तक पहुँचा है?",
+        "timestamp": "2026-12-10T13:09:10.840201+00:00"
+      }
+    ],
+    "turns_completed": 0,
+    "lyzr_calls_made": 0,
+    "confirmed_deadline": "",
+    "language": "English",
+    "audio_url": "/api/karigar-voice/call-logs/1796908133.0/audio",
+    "summary": "नमस्ते nandini जी, कारीगर खाता से बोल रही हूँ। कैसे हैं आप, और आपका काम कहाँ तक पहुँचा है?",
+    "status": "Completed"
+  },
+  {
+    "call_id": "1796748675.1",
+    "contact_name": "chandu",
+    "extension": "1002",
+    "context": "Gold balance: 0.000 g • 0 open jobs • Telugu",
+    "started_at": "2026-12-08T16:51:18.599618+00:00",
+    "ended_at": "2026-12-08T16:52:10.906Z",
+    "duration_seconds": 0,
+    "turns": [
+      {
+        "role": "ai",
+        "text": "హలో chandu గారు, కారిగర్ ఖాతా నుండి మాట్లాడుతున్నాను. ఎలా ఉన్నారు, మీ వర్క్ ఎంతవరకు వచ్చింది?",
+        "timestamp": "2026-12-08T16:51:18.599618+00:00"
+      }
+    ],
+    "turns_completed": 0,
+    "lyzr_calls_made": 0,
+    "confirmed_deadline": "",
+    "language": "English",
+    "audio_url": "/api/karigar-voice/call-logs/1796748675.1/audio",
+    "summary": "హలో chandu గారు, కారిగర్ ఖాతా నుండి మాట్లాడుతున్నాను. ఎలా ఉన్నారు, మీ వర్క్ ఎంతవరకు వచ్చింది?",
+    "status": "Completed"
+  },
+  {
     "call_id": "1796623155.15",
     "contact_name": "ARUN",
     "extension": "1002",

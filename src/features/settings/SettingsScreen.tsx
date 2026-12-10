@@ -1,79 +1,150 @@
+import { Check, Globe, Moon, RotateCcw, Sun } from 'lucide-react'
 import { useState } from 'react'
 
-import { paths } from '../../app/paths'
-import { useBack } from '../../app/useBack'
-import { Card } from '../../components/Card'
-import { CheckGlyph } from '../../components/icons'
-import { PrimaryButton } from '../../components/PrimaryButton'
-import { Screen, ScreenBar, ScreenBody } from '../../components/Screen'
-import { SecondaryButton } from '../../components/SecondaryButton'
 import { appLanguages } from '../../data/mock/demoData'
 import { useAppStore } from '../../data/store'
+import { useThemeStore } from '../../data/themeStore'
 
-/** Settings (gear on Home): app language and resetting the sample data. */
+/** Settings: appearance (dark/light), app language selector, and sample data reset. */
 export function SettingsScreen() {
-  const back = useBack(paths.home)
   const selected = useAppStore((s) => s.shop.appLanguage)
   const setAppLanguage = useAppStore((s) => s.setAppLanguage)
   const resetSampleData = useAppStore((s) => s.resetSampleData)
+  const theme = useThemeStore((s) => s.theme)
+  const setTheme = useThemeStore((s) => s.setTheme)
   const [confirming, setConfirming] = useState(false)
   const [done, setDone] = useState(false)
 
   return (
-    <Screen>
-      <ScreenBar onBack={back}>Settings</ScreenBar>
-      <ScreenBody>
-        <p className="text-[13px] font-semibold">App language</p>
-        <div role="radiogroup" aria-label="App language" className="flex flex-col gap-3">
+    <div className="flex flex-col gap-6">
+      <section className="rounded-2xl border border-[#E4E4E7] bg-white p-6">
+        <div className="mb-4 flex items-center gap-2.5">
+          <span className="flex size-9 items-center justify-center rounded-xl bg-[#F4F4F5] text-[#18181B]">
+            {theme === 'dark' ? <Moon className="size-4" /> : <Sun className="size-4" />}
+          </span>
+          <div>
+            <h2 className="font-heading text-[16px] font-bold text-[#18181B]">Appearance</h2>
+            <p className="text-[12px] text-[#71717A]">
+              Switch between Light Mode and Dark Mode across the entire KarigarKhata workspace.
+            </p>
+          </div>
+        </div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <button
+            type="button"
+            onClick={() => setTheme('light')}
+            className={`flex items-center justify-between rounded-xl border px-4 py-3 text-left text-[14px] transition ${
+              theme === 'light'
+                ? 'border-[#18181B] bg-[#18181B] font-semibold text-white'
+                : 'border-[#E4E4E7] bg-[#FAFAFA] font-medium text-[#18181B] hover:bg-[#F4F4F5]'
+            }`}
+          >
+            <span className="inline-flex items-center gap-2">
+              <Sun className="size-4" />
+              Light Mode
+            </span>
+            {theme === 'light' && <Check className="size-4 shrink-0 text-white" />}
+          </button>
+          <button
+            type="button"
+            onClick={() => setTheme('dark')}
+            className={`flex items-center justify-between rounded-xl border px-4 py-3 text-left text-[14px] transition ${
+              theme === 'dark'
+                ? 'border-[#18181B] bg-[#18181B] font-semibold text-white'
+                : 'border-[#E4E4E7] bg-[#FAFAFA] font-medium text-[#18181B] hover:bg-[#F4F4F5]'
+            }`}
+          >
+            <span className="inline-flex items-center gap-2">
+              <Moon className="size-4" />
+              Dark Mode
+            </span>
+            {theme === 'dark' && <Check className="size-4 shrink-0 text-white" />}
+          </button>
+        </div>
+      </section>
+
+      <section className="rounded-2xl border border-[#E4E4E7] bg-white p-6">
+        <div className="mb-4 flex items-center gap-2.5">
+          <span className="flex size-9 items-center justify-center rounded-xl bg-[#F4F4F5] text-[#18181B]">
+            <Globe className="size-4" />
+          </span>
+          <div>
+            <h2 className="font-heading text-[16px] font-bold text-[#18181B]">App Language</h2>
+            <p className="text-[12px] text-[#71717A]">
+              Choose your shop workspace language. Each karigar still receives AI voice calls in their own Preferred Call Language.
+            </p>
+          </div>
+        </div>
+
+        <div role="radiogroup" aria-label="App language" className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {appLanguages.map((l) => {
             const isSelected = l.code === selected
             return (
-              <Card
+              <button
                 key={l.code}
-                tone={isSelected ? 'selected' : 'default'}
+                type="button"
+                role="radio"
+                aria-checked={isSelected}
                 onClick={() => setAppLanguage(l.code)}
-                pressed={isSelected}
+                className={`flex items-center justify-between rounded-xl border px-4 py-3 text-left text-[14px] transition ${
+                  isSelected
+                    ? 'border-[#18181B] bg-[#18181B] font-semibold text-white'
+                    : 'border-[#E4E4E7] bg-[#FAFAFA] font-medium text-[#18181B] hover:bg-[#F4F4F5]'
+                }`}
               >
-                <span className="flex items-center justify-between">
-                  <span className="font-semibold">{l.native === l.english ? l.english : `${l.native} · ${l.english}`}</span>
-                  {isSelected && <CheckGlyph size={20} className="text-primary" />}
-                </span>
-              </Card>
+                <span>{l.native === l.english ? l.english : `${l.native} · ${l.english}`}</span>
+                {isSelected && <Check className="size-4 shrink-0 text-white" />}
+              </button>
             )
           })}
         </div>
-        <p className="text-[12px] text-muted">Each karigar still gets his messages in his own language.</p>
+      </section>
 
-        <p className="mt-2 text-[13px] font-semibold">Sample data</p>
-        <Card tone="neutral">
-          <p className="text-[13px] text-muted">
-            Puts back the sample karigars, orders, ledger and statements. Everything you changed is cleared.
-          </p>
-        </Card>
-        {done && <p className="text-[13px] font-semibold text-success">Sample data restored.</p>}
-        {confirming ? (
-          <div className="grid grid-cols-2 gap-2">
-            <SecondaryButton size="compact" label="Cancel" onClick={() => setConfirming(false)} />
-            <PrimaryButton
-              size="compact"
-              label="Reset now"
-              onClick={() => {
-                resetSampleData()
-                setConfirming(false)
-                setDone(true)
-              }}
-            />
+      <section className="rounded-2xl border border-[#E4E4E7] bg-white p-6">
+        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+          <div>
+            <h3 className="font-heading text-[15px] font-bold text-[#18181B]">Sample Workspace Data</h3>
+            <p className="mt-0.5 text-[13px] text-[#71717A]">
+              Restore sample karigars, orders, ledger entries, and statements.
+            </p>
+            {done && <p className="mt-1.5 text-[13px] font-semibold text-success">Sample data restored.</p>}
           </div>
-        ) : (
-          <SecondaryButton
-            label="Reset sample data"
-            onClick={() => {
-              setDone(false)
-              setConfirming(true)
-            }}
-          />
-        )}
-      </ScreenBody>
-    </Screen>
+          {confirming ? (
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirming(false)}
+                className="rounded-xl border border-[#E4E4E7] bg-white px-4 py-2 text-[13px] font-semibold text-[#18181B] hover:bg-[#F4F4F5]"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  resetSampleData()
+                  setConfirming(false)
+                  setDone(true)
+                }}
+                className="rounded-xl bg-[#18181B] px-4 py-2 text-[13px] font-semibold text-white hover:bg-[#27272A]"
+              >
+                Reset now
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                setDone(false)
+                setConfirming(true)
+              }}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E4E7] bg-[#FAFAFA] px-4 py-2 text-[13px] font-semibold text-[#18181B] hover:bg-[#F4F4F5]"
+            >
+              <RotateCcw className="size-3.5" />
+              Reset sample data
+            </button>
+          )}
+        </div>
+      </section>
+    </div>
   )
 }

@@ -95,6 +95,10 @@ export type LedgerEntry = {
   note?: string
   /** Filled in asynchronously (Web Crypto). */
   hash?: string
+  otpVerified?: boolean
+  otpVerifiedAt?: string
+  verificationToken?: string
+  otpMaskedPhone?: string
 }
 
 /** Month-end statement: drafted by the agent, approved by both sides, then paid by the owner. */
@@ -110,6 +114,10 @@ export type Settlement = {
   paymentEntryNo?: number
   /** Owner's question on the draft (agent passes it on; it never settles disputes). */
   question?: string
+  otpVerified?: boolean
+  otpVerifiedAt?: string
+  verificationToken?: string
+  otpMaskedPhone?: string
 }
 
 /** In-progress "Issue gold" flow. */

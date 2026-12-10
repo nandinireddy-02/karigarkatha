@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion'
-import { ArrowDownLeft, ArrowLeft, ArrowUpRight, Check, Eye, History } from 'lucide-react'
+import { ArrowDownLeft, ArrowLeft, ArrowUpRight, Check, Eye, History, ShieldCheck, Smartphone } from 'lucide-react'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link, Navigate, useLocation, useParams } from 'react-router-dom'
 
@@ -11,6 +11,7 @@ import {
   resolveKarigarExtension,
   triggerKarigarAiCall,
 } from '../components/KarigarVoiceCallPanel'
+import { OtpVerificationModal } from '../components/OtpVerificationModal'
 import { useCallHistoryStore } from '../data/callHistory'
 import type { Karigar, Settlement } from '../data/models'
 import { balanceOf, channelShort, firstName, goldLines, monthBill, monthStatement, workRecord, type GoldLine } from '../data/selectors'
@@ -34,6 +35,7 @@ export function KarigarProfile() {
   const allCalls = useCallHistoryStore((s) => s.calls)
   const addCall = useCallHistoryStore((s) => s.addCall)
   const syncFromBackend = useCallHistoryStore((s) => s.syncFromBackend)
+  const updateKarigarPhone = useAppStore((s) => s.updateKarigarPhone)
   const { hash } = useLocation()
 
   useEffect(() => {
@@ -43,6 +45,8 @@ export function KarigarProfile() {
   const [activeCallId, setActiveCallId] = useState<string | null>(null)
   const [calling, setCalling] = useState(false)
   const [callError, setCallError] = useState<string | null>(null)
+  const [editingPhone, setEditingPhone] = useState(false)
+  const [phoneDraft, setPhoneDraft] = useState('')
 
   useEffect(() => {
     if (hash) document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: 'smooth', block: 'start' })
@@ -91,6 +95,7 @@ export function KarigarProfile() {
         extension,
         contactName: karigar.name,
         context: contextSummary,
+        language: karigar.language || 'English',
       })
       if (!res.initiated) {
         setCallError(res.detail || `Failed to ring SIP ${extension}`)
@@ -138,6 +143,51 @@ export function KarigarProfile() {
               <p className="text-[14px] text-[#71717A]">
                 {[karigar.language, channelShort(karigar)].filter(Boolean).join(' · ')}
               </p>
+              <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[12px]">
+                {editingPhone ? (
+                  <form
+                    className="flex items-center gap-1.5"
+                    onSubmit={(e) => {
+                      e.preventDefault()
+                      updateKarigarPhone(karigar.id, phoneDraft)
+                      setEditingPhone(false)
+                    }}
+                  >
+                    <input
+                      type="tel"
+                      value={phoneDraft}
+                      onChange={(e) => setPhoneDraft(e.target.value)}
+                      placeholder="+91 98765 43210"
+                      className="w-40 rounded-lg border border-[#E4E4E7] bg-[#FAFAFA] px-2.5 py-1 text-[12px] text-[#18181B] tabular-nums focus:border-[#18181B] focus:outline-none"
+                    />
+                    <button
+                      type="submit"
+                      className="rounded-lg bg-[#18181B] px-2.5 py-1 text-[11px] font-semibold text-white"
+                    >
+                      Save
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditingPhone(false)}
+                      className="rounded-lg border border-[#E4E4E7] px-2 py-1 text-[11px] text-[#71717A]"
+                    >
+                      Cancel
+                    </button>
+                  </form>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPhoneDraft(karigar.phone || '')
+                      setEditingPhone(true)
+                    }}
+                    className="inline-flex items-center gap-1 rounded-full border border-[#E4E4E7] bg-[#FAFAFA] px-2.5 py-0.5 text-[11px] font-medium text-[#18181B] hover:bg-[#F4F4F5]"
+                  >
+                    <Smartphone className="size-3 text-[#71717A]" />
+                    <span className="tabular-nums">{karigar.phone || 'Add +91 Mobile for SMS OTP'}</span>
+                  </button>
+                )}
+              </div>
               <div className="mt-1 flex flex-wrap items-center gap-3">
                 <KarigarAiCallButton
                   calling={calling}
@@ -235,7 +285,7 @@ export function KarigarProfile() {
 
       {/* Step 4: Hash-Linked Gold Ledger & Settlement */}
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_400px]">
-        <GoldGivenReturned karigarId={id} />
+        <GoldGivenReturned karigar={karigar} />
         <div className="flex flex-col gap-6">
           <HisWork karigarId={id} />
           <MonthBill karigar={karigar} />
@@ -301,11 +351,14 @@ function lineNote(l: GoldLine): ReactNode {
   )
 }
 
-function GoldGivenReturned({ karigarId }: { karigarId: string }) {
+function GoldGivenReturned({ karigar }: { karigar: Karigar }) {
   const ledger = useAppStore((s) => s.ledger)
   const orders = useAppStore((s) => s.orders)
-  const lines = useMemo(() => goldLines(ledger, orders, karigarId), [ledger, orders, karigarId])
+  const markLedgerOtpVerified = useAppStore((s) => s.markLedgerOtpVerified)
+  const updateKarigarPhone = useAppStore((s) => s.updateKarigarPhone)
+  const lines = useMemo(() => goldLines(ledger, orders, karigar.id), [ledger, orders, karigar.id])
   const [all, setAll] = useState(false)
+  const [otpTarget, setOtpTarget] = useState<{ entryNo: number; grams: number } | null>(null)
   const shown = all ? lines : lines.slice(0, FIRST_LINES)
 
   return (
@@ -317,23 +370,41 @@ function GoldGivenReturned({ karigarId }: { karigarId: string }) {
           {shown.map((l) => {
             const note = lineNote(l)
             return (
-              <li key={l.key} className="flex items-start gap-4 border-b border-line py-3.5 first:pt-0 last:border-b-0 last:pb-0">
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    'mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full',
-                    l.direction === 'out' ? 'bg-gold-tint text-gold-text' : 'bg-success-tint text-success',
-                  )}
-                >
-                  {l.direction === 'out' ? <ArrowUpRight className="size-4" /> : <ArrowDownLeft className="size-4" />}
-                </span>
-                <div className="flex min-w-0 flex-col gap-0.5">
-                  <p className="text-[15px] leading-[1.45]">
-                    <span className="text-muted tabular-nums">{shortDate(l.at)} · </span>
-                    {lineText(l)}
-                  </p>
-                  {note && <p className="text-[13px] text-muted tabular-nums">{note}</p>}
+              <li key={l.key} className="flex items-start justify-between gap-3 border-b border-line py-3.5 first:pt-0 last:border-b-0 last:pb-0">
+                <div className="flex min-w-0 items-start gap-4">
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      'mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full',
+                      l.direction === 'out' ? 'bg-gold-tint text-gold-text' : 'bg-success-tint text-success',
+                    )}
+                  >
+                    {l.direction === 'out' ? <ArrowUpRight className="size-4" /> : <ArrowDownLeft className="size-4" />}
+                  </span>
+                  <div className="flex min-w-0 flex-col gap-0.5">
+                    <p className="text-[15px] leading-[1.45]">
+                      <span className="text-muted tabular-nums">{shortDate(l.at)} · </span>
+                      {lineText(l)}
+                    </p>
+                    {note && <p className="text-[13px] text-muted tabular-nums">{note}</p>}
+                    {l.otpVerified && (
+                      <p className="mt-0.5 inline-flex w-fit items-center gap-1 rounded-full bg-success-tint px-2 py-0.5 text-[11px] font-semibold text-success">
+                        <ShieldCheck className="size-3" />
+                        SMS OTP Verified
+                        {l.otpVerifiedAt ? ` · ${dateTime24(new Date(l.otpVerifiedAt))}` : ''}
+                      </p>
+                    )}
+                  </div>
                 </div>
+                {!l.otpVerified && (
+                  <button
+                    type="button"
+                    onClick={() => setOtpTarget({ entryNo: l.entryNo, grams: l.grams })}
+                    className="shrink-0 rounded-lg border border-[#E4E4E7] bg-[#FAFAFA] px-2.5 py-1 text-[11px] font-semibold text-[#18181B] hover:bg-[#F4F4F5]"
+                  >
+                    Verify via SMS OTP
+                  </button>
+                )}
               </li>
             )
           })}
@@ -344,6 +415,27 @@ function GoldGivenReturned({ karigarId }: { karigarId: string }) {
           {all ? 'Show less' : `Show all ${lines.length}`}
         </button>
       )}
+      <OtpVerificationModal
+        open={Boolean(otpTarget)}
+        onClose={() => setOtpTarget(null)}
+        purpose="gold_handover"
+        karigarName={karigar.name}
+        goldGrams={otpTarget?.grams}
+        language={karigar.language || 'English'}
+        initialPhone={karigar.phone}
+        referenceId={otpTarget ? `ledger-${otpTarget.entryNo}` : undefined}
+        onVerified={(res) => {
+          if (!otpTarget) return
+          if (!karigar.phone && res.phone) {
+            updateKarigarPhone(karigar.id, res.phone)
+          }
+          markLedgerOtpVerified(otpTarget.entryNo, {
+            otpVerifiedAt: res.verified_at,
+            verificationToken: res.verification_token,
+            otpMaskedPhone: res.masked_phone,
+          })
+        }}
+      />
     </Panel>
   )
 }
@@ -392,6 +484,9 @@ function MonthBill({ karigar }: { karigar: Karigar }) {
   const statement = useMemo(() => monthStatement(ledger, orders, karigar.id, today()), [ledger, orders, karigar.id])
   const settlement = useAppStore((s) => s.settlements.find((x) => x.karigarId === karigar.id && x.period === statement.period))
   const approveAndPay = useAppStore((s) => s.approveAndPay)
+  const markSettlementOtpVerified = useAppStore((s) => s.markSettlementOtpVerified)
+  const updateKarigarPhone = useAppStore((s) => s.updateKarigarPhone)
+  const [otpOpen, setOtpOpen] = useState(false)
   const bill = monthBill(statement, karigar)
   const status: Settlement['status'] = settlement?.status ?? 'draft'
   const first = firstName(karigar)
@@ -454,6 +549,44 @@ function MonthBill({ karigar }: { karigar: Karigar }) {
           Waiting for {first} to approve
         </p>
       )}
+
+      {settlement?.otpVerified ? (
+        <p className="mt-2 inline-flex w-fit items-center gap-1.5 rounded-full bg-success-tint px-3 py-1 text-[12px] font-semibold text-success">
+          <ShieldCheck className="size-3.5" />
+          SMS OTP Verified
+          {settlement.otpVerifiedAt ? ` · ${dateTime24(new Date(settlement.otpVerifiedAt))}` : ''}
+        </p>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setOtpOpen(true)}
+          className="mt-2 inline-flex w-fit items-center gap-1.5 rounded-xl border border-[#E4E4E7] bg-[#FAFAFA] px-3 py-1.5 text-[12px] font-semibold text-[#18181B] hover:bg-[#F4F4F5]"
+        >
+          <ShieldCheck className="size-3.5 text-[#1B4332]" />
+          Verify via SMS OTP
+        </button>
+      )}
+
+      <OtpVerificationModal
+        open={otpOpen}
+        onClose={() => setOtpOpen(false)}
+        purpose="settlement"
+        karigarName={karigar.name}
+        goldGrams={statement.pieceGrams}
+        language={karigar.language || 'English'}
+        initialPhone={karigar.phone}
+        referenceId={`settlement-${karigar.id}-${statement.period}`}
+        onVerified={(res) => {
+          if (!karigar.phone && res.phone) {
+            updateKarigarPhone(karigar.id, res.phone)
+          }
+          markSettlementOtpVerified(karigar.id, statement.period, {
+            otpVerifiedAt: res.verified_at,
+            verificationToken: res.verification_token,
+            otpMaskedPhone: res.masked_phone,
+          })
+        }}
+      />
     </Panel>
   )
 }

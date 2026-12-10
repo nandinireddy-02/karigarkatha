@@ -98,6 +98,74 @@ def pcm16_8k_to_ulaw(pcm8k: bytes) -> bytes:
     return pcm16_to_ulaw_8k(pcm8k, source_rate=8000, channels=1)
 
 
+LANGUAGE_TO_WHISPER_CODE: dict[str, str] = {
+    "english": "en",
+    "telugu": "te",
+    "hindi": "hi",
+    "bengali": "bn",
+    "tamil": "ta",
+    "marathi": "mr",
+    "gujarati": "gu",
+    "kannada": "kn",
+}
+
+LANGUAGE_TO_EDGE_VOICE: dict[str, str] = {
+    "english": "en-IN-NeerjaNeural",
+    "telugu": "te-IN-ShrutiNeural",
+    "hindi": "hi-IN-SwaraNeural",
+    "bengali": "bn-IN-TanishaaNeural",
+    "tamil": "ta-IN-PallaviNeural",
+    "marathi": "mr-IN-AarohiNeural",
+    "gujarati": "gu-IN-DhwaniNeural",
+    "kannada": "kn-IN-SapnaNeural",
+}
+
+WHISPER_INITIAL_PROMPTS: dict[str, str] = {
+    "en": "Hello, calling from KarigarKhata workshop desk about gold balance and delivery deadline.",
+    "te": "హలో, కారిగర్ ఖాతా వర్క్ అప్‌డేట్. నేను రేపు సాయంత్రం ఐదు గంటలకు పూర్తి చేస్తాను.",
+    "hi": "नमस्ते, कारीगर खाता काम की जानकारी। मैं कल शाम पाँच बजे तक काम पूरा कर दूँगा।",
+    "bn": "নমস্কার, কারিগর খাতা কাজের আপডেট। আমি আগামীকাল সন্ধ্যা পাঁচটার মধ্যে কাজ শেষ করব।",
+    "ta": "வணக்கம், காரிகர் காதா வேலை தகவல். நாளை மாலை ஐந்து மணிக்குள் முடித்துவிடுவேன்.",
+    "mr": "नमस्कार, कारीगर खाता कामाची माहिती. मी उद्या संध्याकाळी पाच वाजेपर्यंत काम पूर्ण करेन.",
+    "gu": "નમસ્તે, કારીગર ખાતા કામની માહિતી. હું આવતીકાલે સાંજે પાંચ વાગ્યા સુધીમાં કામ પૂરું કરીશ.",
+    "kn": "ನಮಸ್ಕಾರ, ಕಾರಿಗರ್ ಖಾತಾ ಕೆಲಸದ ಮಾಹಿತಿ. ನಾನು ನಾಳೆ ಸಂಜೆ ಐದು ಗಂಟೆಯೊಳಗೆ ಕೆಲಸ ಮುಗಿಸುತ್ತೇನೆ.",
+}
+
+_CANONICAL_LANGUAGES: dict[str, str] = {
+    "english": "English",
+    "en": "English",
+    "telugu": "Telugu",
+    "te": "Telugu",
+    "hindi": "Hindi",
+    "hi": "Hindi",
+    "bengali": "Bengali",
+    "bn": "Bengali",
+    "tamil": "Tamil",
+    "ta": "Tamil",
+    "marathi": "Marathi",
+    "mr": "Marathi",
+    "gujarati": "Gujarati",
+    "gu": "Gujarati",
+    "kannada": "Kannada",
+    "kn": "Kannada",
+}
+
+
+def normalize_language_name(language: Optional[str]) -> str:
+    key = (language or "English").strip().lower()
+    return _CANONICAL_LANGUAGES.get(key, "English")
+
+
+def resolve_whisper_language_code(language: Optional[str]) -> str:
+    canonical = normalize_language_name(language).lower()
+    return LANGUAGE_TO_WHISPER_CODE.get(canonical, "en")
+
+
+def resolve_edge_voice_for_language(language: Optional[str]) -> str:
+    canonical = normalize_language_name(language).lower()
+    return LANGUAGE_TO_EDGE_VOICE.get(canonical, "en-IN-NeerjaNeural")
+
+
 class LocalWhisperStt:
     """Local offline STT backed by faster-whisper (CTranslate2 int8 CPU)."""
 
@@ -129,9 +197,12 @@ class LocalWhisperStt:
         if 0.005 < peak < 0.35:
             audio_float = np.clip(audio_float * min(6.0, 0.5 / peak), -1.0, 1.0)
         model = self._get_model()
+        whisper_lang = resolve_whisper_language_code(language) if language else "en"
+        initial_prompt = WHISPER_INITIAL_PROMPTS.get(whisper_lang)
         segments, info = model.transcribe(
             audio_float,
-            language=language or "en",
+            language=whisper_lang,
+            initial_prompt=initial_prompt,
             beam_size=1,
             best_of=1,
             vad_filter=True,
@@ -142,14 +213,26 @@ class LocalWhisperStt:
             # Retry without Silero VAD filter so short or quiet spoken answers are never dropped
             segments, info = model.transcribe(
                 audio_float,
-                language=language or "en",
+                language=whisper_lang,
+                initial_prompt=initial_prompt,
                 beam_size=1,
                 best_of=1,
                 vad_filter=False,
                 condition_on_previous_text=False,
             )
             text = " ".join(seg.text.strip() for seg in segments if seg.text and seg.text.strip()).strip()
-        detected_lang = getattr(info, "language", None) or "en"
+        if not text and peak > 0.01 and whisper_lang != "en":
+            # Safe fallback to auto-detect if regional language hint returned empty
+            segments, info = model.transcribe(
+                audio_float,
+                language=None,
+                beam_size=1,
+                best_of=1,
+                vad_filter=False,
+                condition_on_previous_text=False,
+            )
+            text = " ".join(seg.text.strip() for seg in segments if seg.text and seg.text.strip()).strip()
+        detected_lang = getattr(info, "language", None) or whisper_lang
         return (text, detected_lang)
 
     async def transcribe_ulaw_async(
@@ -163,19 +246,69 @@ class CreditSafeLyzrBrain:
 
     STATIC_GREETING = "Hello! Calling from KarigarKhata workshop desk. How are you doing today?"
 
+    _NATIVE_GREETINGS: dict[str, tuple[str, str]] = {
+        "English": (
+            "Hello {first}, calling from KarigarKhata. How are you doing, and how is your current work coming along?",
+            "Hello! Calling from KarigarKhata workshop desk. How are you doing today?",
+        ),
+        "Telugu": (
+            "హలో {first} గారు, కారిగర్ ఖాతా నుండి మాట్లాడుతున్నాను. ఎలా ఉన్నారు, మీ వర్క్ ఎంతవరకు వచ్చింది?",
+            "హలో, కారిగర్ ఖాతా నుండి మాట్లాడుతున్నాను. ఎలా ఉన్నారు, మీ వర్క్ ఎంతవరకు వచ్చింది?",
+        ),
+        "Hindi": (
+            "नमस्ते {first} जी, कारीगर खाता से बोल रही हूँ। कैसे हैं आप, और आपका काम कहाँ तक पहुँचा है?",
+            "नमस्ते जी, कारीगर खाता से बोल रही हूँ। कैसे हैं आप, और आपका काम कहाँ तक पहुँचा है?",
+        ),
+        "Bengali": (
+            "নমস্কার {first} দা, কারিগর খাতা থেকে বলছি। কেমন আছেন, আপনার কাজ কতদূর এগোলো?",
+            "নমস্কার, কারিগর খাতা থেকে বলছি। কেমন আছেন, আপনার কাজ কতদূর এগোলো?",
+        ),
+        "Tamil": (
+            "வணக்கம் {first}, காரிகர் காதாவிலிருந்து பேசுகிறேன். எப்படி இருக்கீங்க, உங்க வேலை எவ்வளவு முடிஞ்சிருக்கு?",
+            "வணக்கம், காரிகர் காதாவிலிருந்து பேசுகிறேன். எப்படி இருக்கீங்க, உங்க வேலை எவ்வளவு முடிஞ்சிருக்கு?",
+        ),
+        "Marathi": (
+            "नमस्कार {first}, कारीगर खात्यातून बोलतेय. कसे आहात, तुमचं काम कुठपर्यंत आलं आहे?",
+            "नमस्कार, कारीगर खात्यातून बोलतेय. कसे आहात, तुमचं काम कुठपर्यंत आलं आहे?",
+        ),
+        "Gujarati": (
+            "નમસ્તે {first} ભાઈ, કારીગર ખાતામાંથી બોલું છું. કેમ છો, તમારું કામ ક્યાં સુધી પહોંચ્યું?",
+            "નમસ્તે, કારીગર ખાતામાંથી બોલું છું. કેમ છો, તમારું કામ ક્યાં સુધી પહોંચ્યું?",
+        ),
+        "Kannada": (
+            "ನಮಸ್ಕಾರ {first}, ಕಾರಿಗರ್ ಖಾತಾದಿಂದ ಮಾತನಾಡುತ್ತಿದ್ದೇನೆ. ಹೇಗಿದ್ದೀರಾ, ನಿಮ್ಮ ಕೆಲಸ ಎಲ್ಲಿಯವರೆಗೆ ಬಂದಿದೆ?",
+            "ನಮಸ್ಕಾರ, ಕಾರಿಗರ್ ಖಾತಾದಿಂದ ಮಾತನಾಡುತ್ತಿದ್ದೇನೆ. ಹೇಗಿದ್ದೀರಾ, ನಿಮ್ಮ ಕೆಲಸ ಎಲ್ಲಿಯವರೆಗೆ ಬಂದಿದೆ?",
+        ),
+    }
+
+    _LOCALIZED_FALLBACKS: dict[str, str] = {
+        "English": "Sorry, I missed that for a second—could you repeat that once more?",
+        "Telugu": "క్షమించండి, నాకు సరిగ్గా వినిపించలేదు. ఒక్కసారి మళ్ళీ చెప్పగలరా?",
+        "Hindi": "माफ़ कीजिए, मुझे ठीक से सुनाई नहीं दिया। क्या आप एक बार फिर से बोल सकते हैं?",
+        "Bengali": "দুঃখিত, ঠিকমতো শুনতে পাইনি। অনুগ্রহ করে আরেকবার বলবেন?",
+        "Tamil": "மன்னிக்கவும், சரியாகக் கேட்கவில்லை. தயவுசெய்து மீண்டும் ஒருமுறை சொல்ல முடியுமா?",
+        "Marathi": "माफ करा, मला नीट ऐकू आलं नाही. कृपया पुन्हा एकदा सांगाल का?",
+        "Gujarati": "માફ કરજો, મને બરાબર સંભળાયું નહીં. ફરી એકવાર કહેશો?",
+        "Kannada": "ಕ್ಷಮಿಸಿ, ಸರಿಯಾಗಿ ಕೇಳಿಸಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಇನ್ನೊಮ್ಮೆ ಹೇಳಬಹುದಾ?",
+    }
+
     def __init__(self) -> None:
         self.lyzr_calls_made: int = 0
         self.last_lyzr_error: Optional[str] = None
         self._caller_names: dict[str, str] = {}
 
     @classmethod
-    def build_greeting(cls, contact_name: Optional[str] = None) -> str:
-        """Return a warm, realistic coordinator opening personalized by first name when available."""
+    def build_greeting(cls, contact_name: Optional[str] = None, language: Optional[str] = None) -> str:
+        """Return a warm, realistic coordinator opening in the Karigar's assigned language."""
+        lang_name = normalize_language_name(language)
+        named_tpl, default_tpl = cls._NATIVE_GREETINGS.get(
+            lang_name, cls._NATIVE_GREETINGS["English"]
+        )
         cleaned = (contact_name or "").strip()
         if cleaned:
             first = cleaned.split()[0]
-            return f"Hello {first}, calling from KarigarKhata. How are you doing, and how is your current work coming along?"
-        return cls.STATIC_GREETING
+            return named_tpl.format(first=first)
+        return default_tpl
 
     @staticmethod
     def _extract_intro_name(text: str) -> tuple[Optional[str], bool]:
@@ -199,14 +332,14 @@ class CreditSafeLyzrBrain:
 
     @staticmethod
     def is_meaningful_utterance(text: str) -> bool:
-        """Reject empty strings, non-speech noise, and pure filler words; allow real short answers like 'Yes'/'No'."""
+        """Reject empty strings, non-speech noise, and pure filler words; allow Unicode regional speech."""
         cleaned = (text or "").strip()
         if not cleaned or len(cleaned) < 2:
             return False
-        alnum_chars = re.sub(r"[^A-Za-z0-9]", "", cleaned)
-        if len(alnum_chars) < 2:
+        non_punct = re.sub(r"[\s.,!?;:'\"`~@#$%^&*()\-_=+\[\]{}\\|/<>]+", "", cleaned)
+        if len(non_punct) < 2:
             return False
-        words = re.findall(r"[A-Za-z0-9']+", cleaned.lower())
+        words = re.findall(r"[^\s.,!?;:'\"`]+", cleaned.lower())
         meaningful_words = [w for w in words if w not in _FILLER_WORDS]
         return len(meaningful_words) >= 1
 
@@ -231,13 +364,16 @@ class CreditSafeLyzrBrain:
             return None
         patterns = (
             r"\b((?:today|tonight|tomorrow|day after tomorrow|next\s+\w+|this\s+(?:morning|afternoon|evening|week)|"
-            r"monday|tuesday|wednesday|thursday|friday|saturday|sunday)"
-            r"(?:\s+(?:morning|afternoon|evening|night))?"
+            r"monday|tuesday|wednesday|thursday|friday|saturday|sunday|repu|ellundi|kal|parso|aaj)"
+            r"(?:\s+(?:morning|afternoon|evening|night|shaam|subah))?"
             r"(?:\s+(?:by|at|around|before)\s+\d{1,2}(?::\d{2})?\s*(?:am|pm)?)?)\b",
+            r"((?:రేపు|ఎల్లుండి|ఈరోజు|రేపు\s+సాయంత్రం|రేపు\s+ఉదయం|ఈరోజు\s+సాయంత్రం|సాయంత్రం|ఉదయం|రాత్రి|మధ్యాహ్నం)(?:\s+\d{1,2}(?::\d{2})?\s*(?:గంటలకు|am|pm)?)?)",
+            r"((?:कल|परसों|आज|कल\s+शाम|कल\s+सुबह|आज\s+शाम|शाम|सुबह|रात)(?:\s+\d{1,2}(?::\d{2})?\s*(?:बजे|am|pm)?)?)",
+            r"((?:আগামীকাল|আজ|সন্ধ্যা|সকাল)(?:\s+\d{1,2}(?::\d{2})?\s*(?:টায়|am|pm)?)?)",
             r"\b((?:by|at|around|before)\s+\d{1,2}(?::\d{2})?\s*(?:am|pm))\b",
             r"\b(in\s+\d+\s+(?:hours?|hrs?|days?|minutes?|mins?))\b",
             r"\b((?:evening|morning|afternoon)\s+\d{1,2}(?::\d{2})?\s*(?:am|pm)?)\b",
-            r"\b(\d{1,2}(?::\d{2})?\s*(?:am|pm))\b",
+            r"\b(\d{1,2}(?::\d{2})?\s*(?:am|pm|గంటలకు|बजे))\b",
         )
         latest: Optional[str] = None
         for turn in turns:
@@ -289,8 +425,9 @@ class CreditSafeLyzrBrain:
         contact_name: Optional[str] = None,
         context: Optional[str] = None,
         conversation_history: Optional[list[dict]] = None,
+        language: Optional[str] = None,
     ) -> Optional[str]:
-        """Call LyzrVoiceAgentService for every real spoken utterance; return plain-text reply."""
+        """Call LyzrVoiceAgentService for every real spoken utterance in the Karigar's language."""
         intro_name, _ = self._extract_intro_name(user_text)
         if intro_name:
             self._caller_names[call_id] = intro_name
@@ -299,9 +436,12 @@ class CreditSafeLyzrBrain:
             logger.info("Credit guard skipped non-meaningful transcript: %r", user_text)
             return None
 
+        lang_name = normalize_language_name(language)
+        fallback_reply = self._LOCALIZED_FALLBACKS.get(lang_name, self._LOCALIZED_FALLBACKS["English"])
+
         if not settings.is_lyzr_configured:
             self.last_lyzr_error = "lyzr_not_configured"
-            return "Sorry, I missed that for a second—could you repeat that once more?"
+            return fallback_reply
 
         agent_id = settings.LYZR_AGENT_ID.strip()
         scoped_session = f"{agent_id}-{call_id}"
@@ -312,13 +452,20 @@ class CreditSafeLyzrBrain:
         )
         context_note = (context or "").strip()
         stage_directive = self.detect_coordinator_stage(conversation_history, user_text)
+        language_requirement = (
+            f"[LANGUAGE REQUIREMENT]: The Karigar's call language is {lang_name}. "
+            f"You MUST reply 100% naturally in everyday spoken {lang_name} written in native {lang_name} script "
+            "(1–2 short warm conversational sentences, under 28 words) so the neural voice speaks it fluently. "
+            "Do NOT reply in English if the language is not English. "
+            "Still follow the coordinator stage flow: acknowledge their update, ask for the delivery deadline if not yet given, "
+            "confirm the deadline warmly, and close politely."
+        )
         base_prompt = (
             f"You are Ananya, a warm, smart, natural human workshop coordinator at KarigarKhata on a phone call with {caller_name}. "
-            "Respond directly to what they just said in 1 to 2 short, natural spoken sentences using contractions like I'll or that's. "
             "Remember earlier turns in the conversation. "
             "Say gold weights in easy spoken form (e.g. '32.45 grams' instead of '32.450 grams'). "
             "Never use robotic IVR phrases like 'How may I assist you', and never output markdown, asterisks, or bullet points. "
-            f"{stage_directive}"
+            f"{language_requirement} {stage_directive}"
         )
         if context_note:
             base_prompt = f"{base_prompt} Karigar khata context: {context_note}."
@@ -342,18 +489,18 @@ class CreditSafeLyzrBrain:
                 call_purpose="Worker & Contractor Khata Assistant",
                 base_prompt=base_prompt,
                 agent_id_override=agent_id,
-                current_language=detected_language or "en-IN",
+                current_language=lang_name,
             )
             if resp.success and resp.response_text and resp.response_text.strip():
                 self.last_lyzr_error = None
                 return self.sanitize_spoken_reply(resp.response_text)
             self.last_lyzr_error = resp.error_message or "empty_lyzr_response"
             logger.warning("Lyzr turn returned empty/error: %s", self.last_lyzr_error)
-            return "Sorry, I missed that for a second—could you repeat that once more?"
+            return fallback_reply
         except Exception as exc:
             self.last_lyzr_error = f"exception:{type(exc).__name__}"
             logger.warning("Lyzr turn failed: %s", exc)
-            return "Sorry, I missed that for a second—could you repeat that once more?"
+            return fallback_reply
 
 
 class LocalPiperTts:
@@ -386,15 +533,18 @@ class LocalPiperTts:
                     self._voice = PiperVoice.load(str(self.model_path))
         return self._voice
 
-    async def _synthesize_edge_tts_ulaw_async(self, text: str) -> bytes:
+    async def _synthesize_edge_tts_ulaw_async(
+        self, text: str, voice_name: Optional[str] = None
+    ) -> bytes:
         import edge_tts
 
+        selected_voice = voice_name or self._EDGE_VOICE
         with tempfile.TemporaryDirectory() as tmpdir:
             mp3_path = os.path.join(tmpdir, "tts.mp3")
             wav_path = os.path.join(tmpdir, "tts.wav")
             comm = edge_tts.Communicate(
                 text,
-                voice=self._EDGE_VOICE,
+                voice=selected_voice,
                 rate=self._EDGE_RATE,
                 pitch=self._EDGE_PITCH,
             )
@@ -509,16 +659,17 @@ class LocalPiperTts:
                 frames = wav_read.readframes(wav_read.getnframes())
             return pcm16_8k_to_ulaw(frames)
 
-    async def synthesize_ulaw_async(self, text: str) -> bytes:
+    async def synthesize_ulaw_async(self, text: str, language: Optional[str] = None) -> bytes:
         cleaned = (text or "").strip()
         if not cleaned:
             return b""
+        voice_name = resolve_edge_voice_for_language(language)
         try:
-            edge_bytes = await self._synthesize_edge_tts_ulaw_async(cleaned)
+            edge_bytes = await self._synthesize_edge_tts_ulaw_async(cleaned, voice_name=voice_name)
             if edge_bytes:
                 return edge_bytes
         except Exception as exc:
-            logger.warning("Edge-TTS failed (%s); falling back to local Piper/say", exc)
+            logger.warning("Edge-TTS (%s) failed (%s); falling back to local Piper/say", voice_name, exc)
         return await asyncio.to_thread(self._synthesize_local_ulaw, cleaned)
 
 

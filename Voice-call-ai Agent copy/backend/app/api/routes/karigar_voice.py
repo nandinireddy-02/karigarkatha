@@ -19,6 +19,7 @@ class KarigarLocalCallRequest(BaseModel):
     mode: str = "ai_voice"
     contact_name: Optional[str] = None
     context: Optional[str] = None
+    language: str = "English"
 
 
 class CallLogUpsertRequest(BaseModel):
@@ -26,6 +27,7 @@ class CallLogUpsertRequest(BaseModel):
     contact_name: str
     extension: str = "1002"
     context: str = ""
+    language: str = "English"
     started_at: str
     ended_at: Optional[str] = None
     duration_seconds: int = 0
@@ -50,6 +52,7 @@ async def trigger_karigar_local_call(payload: KarigarLocalCallRequest) -> dict:
             contact_name=payload.contact_name,
             context=payload.context,
             extension=payload.extension,
+            language=payload.language,
         )
     try:
         result = await AsteriskTelephonyProvider().originate_local_extension(

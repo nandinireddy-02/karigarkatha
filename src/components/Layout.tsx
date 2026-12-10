@@ -2,15 +2,19 @@ import { AnimatePresence, motion } from 'framer-motion'
 import {
   AudioWaveform,
   Bell,
+  Check,
+  Globe,
   House,
   LogOut,
   Menu,
+  Moon,
   PhoneCall,
   Radio,
   ReceiptText,
   Settings,
   ShieldCheck,
   Sparkles,
+  Sun,
   Users,
   Wallet,
   X,
@@ -19,9 +23,11 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 
 import { orderPaths, paths } from '../app/paths'
+import { appLanguages } from '../data/mock/demoData'
 import { homeAlerts, type Alert } from '../data/selectors'
 import { today } from '../data/services/clock'
 import { useAppStore } from '../data/store'
+import { useThemeStore } from '../data/themeStore'
 import { cn } from '../lib/cn'
 import { initials } from '../lib/format'
 import type { KarigarRtpStatsResponse } from './KarigarVoiceCallPanel'
@@ -33,6 +39,7 @@ const NAV_ITEMS = [
   { label: 'Voice AI Console', to: paths.voiceAi, icon: PhoneCall, exact: false },
   { label: 'Gold Settlement', to: paths.accounts, icon: Wallet, exact: false },
   { label: 'Super Admin & Logs', to: paths.ownerProfile, icon: ShieldCheck, exact: false },
+  { label: 'Settings & Language', to: paths.settings, icon: Settings, exact: false },
 ]
 
 function getPageHeader(pathname: string): { title: string; subtitle: string } {
@@ -98,13 +105,18 @@ export function SaaSLayout({ children }: { children: ReactNode }) {
   const shop = useAppStore((s) => s.shop)
   const orders = useAppStore((s) => s.orders)
   const settlements = useAppStore((s) => s.settlements)
+  const setAppLanguage = useAppStore((s) => s.setAppLanguage)
   const signOut = useAppStore((s) => s.signOut)
+  const theme = useThemeStore((s) => s.theme)
+  const toggleTheme = useThemeStore((s) => s.toggleTheme)
 
   const [mobileOpen, setMobileOpen] = useState(false)
   const [telemetry, setTelemetry] = useState<KarigarRtpStatsResponse | null>(null)
 
   const bell = usePopover()
+  const langPop = usePopover()
   const profile = usePopover()
+  const activeAppLang = appLanguages.find((l) => l.code === shop.appLanguage) ?? appLanguages[0]
 
   const alerts = useMemo(() => homeAlerts(orders, settlements, today()), [orders, settlements])
   const ownerName = shop.owner?.name || 'Shop owner'
@@ -301,6 +313,80 @@ export function SaaSLayout({ children }: { children: ReactNode }) {
           </div>
 
           <div className="flex items-center gap-3">
+            {/* Dark / Light Mode Toggle */}
+            <button
+              type="button"
+              aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+              title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+              onClick={toggleTheme}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E4E7] bg-white px-2.5 py-1.5 text-[12px] font-semibold text-[#18181B] transition hover:bg-[#F4F4F5]"
+            >
+              {theme === 'dark' ? (
+                <>
+                  <Sun className="size-3.5 text-[#F59E0B]" />
+                  <span className="hidden sm:inline">Light</span>
+                </>
+              ) : (
+                <>
+                  <Moon className="size-3.5 text-[#71717A]" />
+                  <span className="hidden sm:inline">Dark</span>
+                </>
+              )}
+            </button>
+
+            {/* App Language Switcher */}
+            <div ref={langPop.ref} className="relative">
+              <button
+                type="button"
+                aria-label="App language"
+                onClick={() => langPop.setOpen((o) => !o)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E4E7] bg-white px-3 py-1.5 text-[12px] font-semibold text-[#18181B] transition hover:bg-[#F4F4F5]"
+              >
+                <Globe className="size-3.5 text-[#71717A]" />
+                <span>{activeAppLang.native}</span>
+              </button>
+              <AnimatePresence>
+                {langPop.open && (
+                  <motion.div
+                    initial={{ opacity: 0, y: -6, scale: 0.98 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: -4 }}
+                    className="absolute top-full right-0 z-40 mt-2 w-56 rounded-2xl border border-[#E4E4E7] bg-white p-2 shadow-xl"
+                  >
+                    <p className="px-3 pt-1.5 pb-1 text-[11px] font-bold uppercase tracking-wider text-[#71717A]">
+                      App Language
+                    </p>
+                    <div className="space-y-0.5">
+                      {appLanguages.map((l) => {
+                        const isSelected = l.code === activeAppLang.code
+                        return (
+                          <button
+                            key={l.code}
+                            type="button"
+                            onClick={() => {
+                              setAppLanguage(l.code)
+                              langPop.setOpen(false)
+                            }}
+                            className={cn(
+                              'flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-[13px] transition',
+                              isSelected
+                                ? 'bg-[#18181B] font-semibold text-white'
+                                : 'text-[#18181B] hover:bg-[#F4F4F5]',
+                            )}
+                          >
+                            <span>
+                              {l.native === l.english ? l.english : `${l.native} · ${l.english}`}
+                            </span>
+                            {isSelected && <Check className="size-3.5 text-white" />}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+
             <Link
               to={paths.voiceAi}
               className="inline-flex items-center gap-1.5 rounded-xl bg-[#18181B] px-4 py-2 text-[13px] font-semibold !text-white no-underline transition hover:bg-[#27272A]"

@@ -7,7 +7,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api.routes import auth, calls, customers, dashboard, karigar_voice, media_ws, settings as settings_routes, webhooks
+from app.api.routes import auth, calls, customers, dashboard, karigar_voice, media_ws, otp, settings as settings_routes, webhooks
 from app.core.config import settings
 from app.core.logging import setup_logging
 from app.database.session import SessionLocal
@@ -97,4 +97,5 @@ app.include_router(webhooks.router, prefix=api_prefix)
 app.include_router(dashboard.router, prefix=api_prefix)
 app.include_router(settings_routes.router, prefix=api_prefix)
 app.include_router(karigar_voice.router, prefix=api_prefix)
+app.include_router(otp.router, prefix=api_prefix)
 app.include_router(media_ws.router)

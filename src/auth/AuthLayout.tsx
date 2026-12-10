@@ -7,7 +7,7 @@ import { CheckGlyph, LogoGlyph } from '../components/icons'
 import { Logo } from '../components/Logo'
 import { duration as fmtDuration } from '../lib/format'
 import { timing } from '../theme/tokens'
-import { formatMobile, OTP_CODE, type useOtp } from './otp'
+import { formatMobile, type useOtp } from './otp'
 import { OtpInput } from './fields'
 
 const points = [
@@ -157,14 +157,16 @@ export function OtpBlock({
           Change number
         </button>
       </div>
-      <p className="-mt-1 text-[13px] text-muted tabular-nums">Sent by SMS to +91 {formatMobile(mobile)}</p>
+      <p className="-mt-1 text-[13px] text-muted tabular-nums">
+        Sent by SMS to {otp.maskedPhone || `+91 ${formatMobile(mobile)}`}
+      </p>
       <OtpInput
         value={otp.code}
         onChange={(v) => {
           otp.setCode(v)
           if (otp.error) otp.setError(null)
         }}
-        onComplete={(v) => otp.verify(v, onVerified)}
+        onComplete={(v) => void otp.verify(v, mobile, onVerified)}
         error={!!otp.error}
         disabled={busy}
       />
@@ -173,14 +175,26 @@ export function OtpBlock({
           {otp.error}
         </p>
       )}
-      <div className="flex items-center justify-between gap-3 text-[13px]">
-        <p className="rounded-full bg-gold-tint px-3 py-1 font-semibold text-gold-text">
-          Use code <span className="tabular-nums">{OTP_CODE}</span>
+      <div className="flex flex-wrap items-center justify-between gap-3 text-[13px]">
+        <p
+          className={`rounded-full px-3 py-1 text-[12px] font-semibold ${
+            otp.deliveryMode === 'android_sms_gateway'
+              ? 'bg-success-tint text-success'
+              : 'bg-gold-tint text-gold-text'
+          }`}
+        >
+          {otp.deliveryMode === 'android_sms_gateway'
+            ? 'Live SMS · Android Gateway'
+            : 'Console Fallback · Set .env'}
         </p>
         {otp.resendIn > 0 ? (
           <p className="text-muted tabular-nums">Resend code in {fmtDuration(otp.resendIn)}</p>
         ) : (
-          <button type="button" onClick={otp.send} className="font-semibold text-primary hover:text-primary-dark">
+          <button
+            type="button"
+            onClick={() => void otp.send(mobile)}
+            className="font-semibold text-primary hover:text-primary-dark"
+          >
             Resend code
           </button>
         )}

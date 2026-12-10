@@ -31,8 +31,8 @@ export function SignInPage() {
           e.preventDefault()
           if (!showOtp) {
             setTouched(true)
-            if (!error) otp.send()
-          } else otp.verify(otp.code, verified)
+            if (!error) void otp.send(mobile)
+          } else void otp.verify(otp.code, mobile, verified)
         }}
       >
         <div className="flex flex-col gap-2">
@@ -40,6 +40,11 @@ export function SignInPage() {
           <p className="text-[16px] text-muted">Sign in with the mobile number you registered your shop with.</p>
         </div>
         <MobileField value={mobile} onChange={setMobile} disabled={showOtp} autoFocus error={touched ? error : null} />
+        {otp.error && !showOtp && (
+          <p role="alert" className="text-[13px] font-medium text-danger">
+            {otp.error}
+          </p>
+        )}
         {showOtp && <OtpBlock otp={otp} mobile={mobile} onVerified={verified} />}
         <PrimaryButton
           type="submit"

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Bot, CheckCircle2, Clock, Loader2, Mic, PhoneCall, PhoneOff, Radio, Sparkles, Volume2 } from 'lucide-react'
+import { Bot, CheckCircle2, ChevronDown, ChevronUp, Clock, Loader2, Mic, PhoneCall, PhoneOff, Radio, Sparkles, Volume2 } from 'lucide-react'
 
 import {
   formatCallTimestamp,
@@ -29,6 +29,7 @@ export interface KarigarRtpStatsResponse {
     last_transcript: string | null
     last_ai_reply: string | null
     confirmed_deadline?: string | null
+    active_language?: string | null
     packets_received: number
     packets_sent: number
   }
@@ -70,6 +71,7 @@ export async function triggerKarigarAiCall(params: {
   extension: string
   contactName: string
   context: string
+  language?: string | null
 }): Promise<LocalCallResponse> {
   const res = await fetch('/api/karigar-voice/local-call', {
     method: 'POST',
@@ -79,6 +81,7 @@ export async function triggerKarigarAiCall(params: {
       mode: 'ai_voice',
       contact_name: params.contactName,
       context: params.context,
+      language: params.language || 'English',
     }),
   })
   const data = await res.json().catch(() => ({}))
@@ -98,6 +101,7 @@ export async function persistCallLogToBackend(payload: {
   turns_completed: number
   lyzr_calls_made: number
   confirmed_deadline?: string
+  language?: string
 }) {
   try {
     await fetch('/api/karigar-voice/call-logs', {
@@ -176,6 +180,7 @@ export function KarigarVoiceCallPanel({
         ...(stats?.rtp.last_ai_reply ? { aiReply: stats.rtp.last_ai_reply } : {}),
         ...(turnsList.length > 0 ? { conversationTurns: turnsList } : {}),
         ...(stats?.rtp.confirmed_deadline ? { confirmedDeadline: stats.rtp.confirmed_deadline } : {}),
+        language: stats?.rtp.active_language || karigar.language || 'English',
         turns: stats?.rtp.turns_completed ?? 0,
         creditsUsed: stats?.rtp.lyzr_calls_made ?? 0,
       })
@@ -191,6 +196,7 @@ export function KarigarVoiceCallPanel({
         turns_completed: stats?.rtp.turns_completed ?? 0,
         lyzr_calls_made: stats?.rtp.lyzr_calls_made ?? 0,
         confirmed_deadline: stats?.rtp.confirmed_deadline || '',
+        language: stats?.rtp.active_language || karigar.language || 'English',
       })
     }
     onClose()
@@ -332,14 +338,18 @@ export function KarigarAiCallButton({ calling, active, label = 'AI Call', onClic
 export function KarigarCallHistoryList({
   calls,
   showKarigarName = false,
+  compactByDefault = false,
   emptyLabel = 'No AI voice calls recorded yet.',
   onSelectKarigar,
 }: {
   calls: KarigarCallRecord[]
   showKarigarName?: boolean
+  compactByDefault?: boolean
   emptyLabel?: string
   onSelectKarigar?: (karigarId: string) => void
 }) {
+  const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({})
+
   if (calls.length === 0) {
     return (
       <Card tone="neutral" padding="md">
@@ -348,10 +358,16 @@ export function KarigarCallHistoryList({
     )
   }
 
+  const toggleExpand = (id: string) =>
+    setExpandedIds((prev) => ({ ...prev, [id]: !prev[id] }))
+
   return (
     <div className="flex flex-col gap-3">
       {calls.map((c) => {
         const turnsList = c.conversationTurns || []
+        const isExpanded = !compactByDefault || Boolean(expandedIds[c.id])
+        const summaryLine =
+          c.aiReply || c.callerTranscript || turnsList[turnsList.length - 1]?.text || ''
         return (
           <Card key={c.id} padding="md" gap={8}>
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -375,6 +391,11 @@ export function KarigarCallHistoryList({
                 </span>
               </div>
               <div className="flex flex-wrap items-center gap-1.5">
+                {c.language && (
+                  <span className="inline-flex items-center rounded-full border border-[#E4E4E7] bg-[#FAFAFA] px-2.5 py-0.5 text-[11px] font-semibold text-[#18181B]">
+                    {c.language}
+                  </span>
+                )}
                 {c.confirmedDeadline && (
                   <span className="inline-flex items-center rounded-full bg-[#FEF7E6] px-2.5 py-0.5 text-[11px] font-semibold text-[#7A4A06]">
                     Deadline: {c.confirmedDeadline}
@@ -396,7 +417,7 @@ export function KarigarCallHistoryList({
             {c.context && <p className="text-[12px] text-[#71717A]">{c.context}</p>}
 
             {c.audioUrl && (
-              <div className="flex flex-col gap-1.5 rounded-xl border border-[#E4E4E7] bg-[#FAFAFA] px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+              <div className="flex flex-col gap-1.5 rounded-xl border border-[#E4E4E7] bg-[#FAFAFA] px-3 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
                 <div className="flex items-center gap-2 text-[12px] font-semibold text-[#18181B]">
                   <Volume2 className="size-4 shrink-0 text-[#18181B]" />
                   <span>Voice Call Recording</span>
@@ -410,8 +431,35 @@ export function KarigarCallHistoryList({
               </div>
             )}
 
-            {turnsList.length > 0 ? (
-              <div className="space-y-2 rounded-xl border border-[#E4E4E7] bg-[#FAFAFA] p-3">
+            {compactByDefault && turnsList.length > 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E4E4E7] bg-[#FAFAFA] px-3 py-2">
+                <p className="min-w-0 flex-1 truncate text-[12px] text-[#52525B]">
+                  <span className="font-semibold text-[#18181B]">Summary: </span>
+                  {summaryLine || 'Welcome greeting played'}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => toggleExpand(c.id)}
+                  className="inline-flex shrink-0 items-center gap-1 text-[12px] font-semibold text-[#1B4332] hover:underline"
+                >
+                  {isExpanded ? (
+                    <>
+                      <span>Hide Transcript</span>
+                      <ChevronUp className="size-3.5" />
+                    </>
+                  ) : (
+                    <>
+                      <span>View Transcript ({turnsList.length})</span>
+                      <ChevronDown className="size-3.5" />
+                    </>
+                  )}
+                </button>
+              </div>
+            )}
+
+            {isExpanded &&
+              (turnsList.length > 0 ? (
+                <div className="space-y-2 rounded-xl border border-[#E4E4E7] bg-[#FAFAFA] p-3">
                 {turnsList.map((t, i) => (
                   <div
                     key={`${t.timestamp}-${i}`}
@@ -431,26 +479,26 @@ export function KarigarCallHistoryList({
                   </div>
                 ))}
               </div>
-            ) : (
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                <div className="rounded-xl border border-[#E4E4E7] bg-[#FAFAFA] p-2.5">
-                  <p className="text-[10px] font-semibold uppercase tracking-wide text-[#71717A]">
-                    You / Karigar Said
-                  </p>
-                  <p className="mt-0.5 text-[13px] text-[#18181B]">
-                    {c.callerTranscript || <span className="italic text-[#71717A]">No speech captured</span>}
-                  </p>
+              ) : (
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <div className="rounded-xl border border-[#E4E4E7] bg-[#FAFAFA] p-2.5">
+                    <p className="text-[10px] font-semibold uppercase tracking-wide text-[#71717A]">
+                      You / Karigar Said
+                    </p>
+                    <p className="mt-0.5 text-[13px] text-[#18181B]">
+                      {c.callerTranscript || <span className="italic text-[#71717A]">No speech captured</span>}
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-[#E4E4E7] bg-[#F4F4F5] p-2.5">
+                    <p className="text-[10px] font-semibold uppercase tracking-wide text-[#18181B]">
+                      KarigarKhata AI Replied
+                    </p>
+                    <p className="mt-0.5 text-[13px] text-[#18181B]">
+                      {c.aiReply || <span className="italic text-[#71717A]">Welcome greeting played</span>}
+                    </p>
+                  </div>
                 </div>
-                <div className="rounded-xl border border-[#E4E4E7] bg-[#F4F4F5] p-2.5">
-                  <p className="text-[10px] font-semibold uppercase tracking-wide text-[#18181B]">
-                    KarigarKhata AI Replied
-                  </p>
-                  <p className="mt-0.5 text-[13px] text-[#18181B]">
-                    {c.aiReply || <span className="italic text-[#71717A]">Welcome greeting played</span>}
-                  </p>
-                </div>
-              </div>
-            )}
+              ))}
           </Card>
         )
       })}

@@ -151,6 +151,7 @@ class RtpEchoBridgeServer:
         self.extension: str = "1002"
         self.contact_name: Optional[str] = None
         self.context: Optional[str] = None
+        self.active_language: str = "English"
         self.call_state: str = "idle"
         self.call_turns: List[Dict[str, str]] = []
         self.confirmed_deadline: Optional[str] = None
@@ -189,18 +190,21 @@ class RtpEchoBridgeServer:
         contact_name: Optional[str] = None,
         context: Optional[str] = None,
         extension: Optional[str] = None,
+        language: Optional[str] = None,
     ) -> None:
         next_contact_name = (
             contact_name.strip() or None if contact_name is not None else self.contact_name
         )
         next_context = context.strip() or None if context is not None else self.context
         next_extension = extension.strip() or "1002" if extension is not None else self.extension
+        next_language = language.strip() or "English" if language is not None else self.active_language
         self.end_session()
         self.mode = mode if mode in ("echo", "ai_voice") else "echo"
         self.call_id = call_id or "local-call"
         self.extension = next_extension
         self.contact_name = next_contact_name
         self.context = next_context
+        self.active_language = next_language
         if self.mode == "ai_voice":
             self.turns_completed = 0
             self.last_transcript = None
@@ -267,6 +271,7 @@ class RtpEchoBridgeServer:
                     "turns_completed": self.turns_completed,
                     "lyzr_calls_made": lyzr_voice_pipeline.brain.lyzr_calls_made,
                     "confirmed_deadline": self.confirmed_deadline or "",
+                    "language": self.active_language or "English",
                     "audio_url": audio_url,
                     "summary": summary_text,
                     "status": "Completed",
@@ -284,6 +289,7 @@ class RtpEchoBridgeServer:
         self._active_peer = None
         self.contact_name = None
         self.context = None
+        self.active_language = "English"
         self.confirmed_deadline = None
         self.call_state = "idle"
         self._greeted = False
@@ -356,13 +362,13 @@ class RtpEchoBridgeServer:
         self._allow_barge_in = False
         self._ai_speaking = True
         self.call_state = "greeting"
-        greeting = CreditSafeLyzrBrain.build_greeting(self.contact_name)
+        greeting = CreditSafeLyzrBrain.build_greeting(self.contact_name, self.active_language)
         self.last_ai_reply = greeting
         self.call_turns.append(
             {"role": "ai", "text": greeting, "timestamp": datetime.now(timezone.utc).isoformat()}
         )
         self._playback_task = loop.create_task(
-            self._speak_text(greeting, allow_barge_in=False, is_greeting=True)
+            self._speak_text(greeting, allow_barge_in=False, is_greeting=True, language=self.active_language)
         )
 
     def _schedule_turn(self, ulaw_utterance: bytes) -> None:
@@ -378,7 +384,8 @@ class RtpEchoBridgeServer:
         try:
             self.call_state = "analyzing"
             transcript, detected_lang = await lyzr_voice_pipeline.stt.transcribe_ulaw_async(
-                ulaw_utterance
+                ulaw_utterance,
+                language=self.active_language,
             )
             if not transcript:
                 logger.info("STT returned empty transcript for %d bytes", len(ulaw_utterance))
@@ -405,6 +412,7 @@ class RtpEchoBridgeServer:
                 contact_name=self.contact_name,
                 context=self.context,
                 conversation_history=self.call_turns,
+                language=self.active_language,
             )
             if not reply:
                 self.call_state = "listening"
@@ -421,7 +429,9 @@ class RtpEchoBridgeServer:
 
             self.cancel_playback()
             loop = asyncio.get_running_loop()
-            self._playback_task = loop.create_task(self._speak_text(reply, allow_barge_in=False))
+            self._playback_task = loop.create_task(
+                self._speak_text(reply, allow_barge_in=False, language=self.active_language)
+            )
         except asyncio.CancelledError:
             raise
         except Exception as exc:
@@ -429,13 +439,13 @@ class RtpEchoBridgeServer:
             logger.exception("AI voice turn failed: %s", exc)
 
     async def _speak_text(
-        self, text: str, allow_barge_in: bool = False, is_greeting: bool = False
+        self, text: str, allow_barge_in: bool = False, is_greeting: bool = False, language: str = "English"
     ) -> None:
         try:
             self._allow_barge_in = False
             self._ai_speaking = True
             self.call_state = "greeting" if is_greeting else "speaking"
-            ulaw_audio = await lyzr_voice_pipeline.tts.synthesize_ulaw_async(text)
+            ulaw_audio = await lyzr_voice_pipeline.tts.synthesize_ulaw_async(text, language=language)
             if ulaw_audio:
                 rms = audioop.rms(audioop.ulaw2lin(ulaw_audio, 2), 2)
                 before_tx = self.packets_sent
@@ -526,6 +536,7 @@ class RtpEchoBridgeServer:
             "call_state": self.call_state,
             "call_turns": self.call_turns,
             "confirmed_deadline": self.confirmed_deadline,
+            "active_language": self.active_language,
             "lyzr_configured": settings.is_lyzr_configured,
             "turns_completed": self.turns_completed,
             "lyzr_calls_made": lyzr_voice_pipeline.brain.lyzr_calls_made,

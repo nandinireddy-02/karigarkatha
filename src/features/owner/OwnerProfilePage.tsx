@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { PhoneCall, ShieldCheck, Store, Users } from 'lucide-react'
+import { LockKeyhole, PhoneCall, ShieldCheck, Smartphone, Store, Users } from 'lucide-react'
 
 import { karigarPaths } from '../../app/paths'
 import {
@@ -8,10 +8,17 @@ import {
   KarigarVoiceCallPanel,
   triggerKarigarAiCall,
 } from '../../components/KarigarVoiceCallPanel'
+import { OtpVerificationModal } from '../../components/OtpVerificationModal'
 import { useCallHistoryStore } from '../../data/callHistory'
 import { balanceOf } from '../../data/selectors'
 import { useAppStore } from '../../data/store'
 import { grams, initials } from '../../lib/format'
+import {
+  fetchOtpAudit,
+  fetchOtpStatus,
+  type OtpAuditRecord,
+  type OtpStatusResponse,
+} from '../../services/otpApi'
 
 /** Super Admin (Shop Owner) Profile, Quick AI Call Console, and Global Call Logs. */
 export function OwnerProfilePage() {
@@ -33,6 +40,33 @@ export function OwnerProfilePage() {
   const [calling, setCalling] = useState(false)
   const [activeCallId, setActiveCallId] = useState<string | null>(null)
   const [callError, setCallError] = useState<string | null>(null)
+  const [otpStatus, setOtpStatus] = useState<OtpStatusResponse | null>(null)
+  const [otpAudit, setOtpAudit] = useState<OtpAuditRecord[]>([])
+  const [testOtpPhone, setTestOtpPhone] = useState(shop.owner?.mobile ? `+91${shop.owner.mobile}` : '')
+  const [testOtpOpen, setTestOtpOpen] = useState(false)
+  const [activeTab, setActiveTab] = useState<'calls' | 'otp'>('calls')
+  const [filterKarigar, setFilterKarigar] = useState<string>('all')
+
+  const filteredCalls = useMemo(() => {
+    if (filterKarigar === 'all') return calls
+    return calls.filter(
+      (c) => c.karigarId === filterKarigar || c.karigarName.toLowerCase() === filterKarigar.toLowerCase(),
+    )
+  }, [calls, filterKarigar])
+
+  const refreshOtpData = useCallback(async () => {
+    try {
+      const [st, audit] = await Promise.all([fetchOtpStatus(), fetchOtpAudit()])
+      setOtpStatus(st)
+      setOtpAudit(audit)
+    } catch {
+      // ignore transient error
+    }
+  }, [])
+
+  useEffect(() => {
+    void refreshOtpData()
+  }, [refreshOtpData])
 
   const ownerName = shop.owner?.name || 'Shop owner'
   const ownerPhone = shop.owner?.mobile ? `+91 ${shop.owner.mobile}` : '+91 6281349993'
@@ -78,6 +112,7 @@ export function OwnerProfilePage() {
         extension,
         contactName: selectedKarigar.name,
         context: activeContext,
+        language: selectedKarigar.language || 'English',
       })
       if (!res.initiated) {
         setCallError(res.detail || `Failed to ring SIP ${extension}`)
@@ -201,29 +236,218 @@ export function OwnerProfilePage() {
         />
       )}
 
+      {/* Clean Tab Bar: Call History vs SMS OTP Gateway */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E6DFD1] pb-2">
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setActiveTab('calls')}
+            className={`rounded-xl px-4 py-2 text-[13px] font-semibold transition ${
+              activeTab === 'calls'
+                ? 'bg-[#18181B] text-white'
+                : 'border border-[#E6DFD1] bg-white text-[#18181B] hover:bg-[#FAF7F2]'
+            }`}
+          >
+            Call History &amp; Recordings ({calls.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('otp')}
+            className={`rounded-xl px-4 py-2 text-[13px] font-semibold transition ${
+              activeTab === 'otp'
+                ? 'bg-[#18181B] text-white'
+                : 'border border-[#E6DFD1] bg-white text-[#18181B] hover:bg-[#FAF7F2]'
+            }`}
+          >
+            SMS OTP Gateway &amp; Audit ({otpAudit.length})
+          </button>
+        </div>
+        {activeTab === 'calls' && (
+          <select
+            aria-label="Filter calls by karigar"
+            value={filterKarigar}
+            onChange={(e) => setFilterKarigar(e.target.value)}
+            className="rounded-xl border border-[#E6DFD1] bg-white px-3 py-1.5 text-[13px] font-medium text-[#18181B] focus:border-[#1B4332] focus:outline-none"
+          >
+            <option value="all">All Karigars ({calls.length})</option>
+            {karigars.map((k) => (
+              <option key={k.id} value={k.id}>
+                {k.name}
+              </option>
+            ))}
+          </select>
+        )}
+      </div>
+
       {/* Step 2: Global Chronological Call History */}
-      <section className="flex flex-col gap-3">
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-[#1B4332]">
-              Step 2 · Chronological Call History
-            </p>
-            <h3 className="font-heading text-[16px] font-bold">
-              When called &amp; what was spoken across all karigars
-            </h3>
+      {activeTab === 'calls' && (
+        <section className="flex flex-col gap-3">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-[#1B4332]">
+                Step 2 · Chronological Call History
+              </p>
+              <h3 className="font-heading text-[16px] font-bold">
+                Compact call summaries, voice recordings &amp; expandable transcripts
+              </h3>
+            </div>
+            <span className="text-[12px] font-semibold text-muted tabular-nums">
+              {filteredCalls.length} shown
+            </span>
           </div>
-          <span className="text-[12px] font-semibold text-muted tabular-nums">
-            {calls.length} total
+
+          <KarigarCallHistoryList
+            calls={filteredCalls}
+            showKarigarName
+            compactByDefault
+            emptyLabel="No AI voice calls yet. Select a Karigar above and click Call."
+            onSelectKarigar={(id) => navigate(karigarPaths.account(id))}
+          />
+        </section>
+      )}
+
+      {/* Step 3: Live SMS OTP Gateway & Audit */}
+      {activeTab === 'otp' && (
+        <section className="rounded-2xl border border-[#E6DFD1] bg-white p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E6DFD1] pb-4">
+          <div className="flex items-center gap-3">
+            <span className="flex size-10 items-center justify-center rounded-xl bg-[#1B4332] text-[#E5B84B]">
+              <LockKeyhole className="size-5" />
+            </span>
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-[#1B4332]">
+                Step 3 · Owner Security &amp; Android SMS Gateway
+              </p>
+              <h3 className="font-heading text-[16px] font-bold text-[#18181B]">
+                Live SMS OTP Verification &amp; Audit Trail
+              </h3>
+            </div>
+          </div>
+          <span
+            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-semibold ${
+              otpStatus?.gateway_configured
+                ? 'bg-success-tint text-success'
+                : 'bg-[#FEF7E6] text-[#7A4A06]'
+            }`}
+          >
+            <span
+              className={`size-2 rounded-full ${
+                otpStatus?.gateway_configured ? 'bg-success' : 'bg-[#B45309]'
+              }`}
+            />
+            Android Cloud SMS Gateway:{' '}
+            {otpStatus?.gateway_configured ? 'Ready' : 'Not Configured'}
           </span>
         </div>
 
-        <KarigarCallHistoryList
-          calls={calls}
-          showKarigarName
-          emptyLabel="No AI voice calls yet. Select a Karigar above and click Call."
-          onSelectKarigar={(id) => navigate(karigarPaths.account(id))}
-        />
+        {/* Compact Test Real SMS OTP Widget */}
+        <div className="mt-4 flex flex-col justify-between gap-3 rounded-xl border border-[#E6DFD1] bg-[#FAF7F2] p-4 sm:flex-row sm:items-center">
+          <div>
+            <p className="text-[13px] font-semibold text-[#18181B]">Test Real SMS OTP</p>
+            <p className="text-[12px] text-[#71717A]">
+              {otpStatus?.gateway_url_host || 'api.sms-gate.app'} · SIM {otpStatus?.sim_number || '1'} ·{' '}
+              {otpStatus?.total_verified ?? 0} verified total
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative">
+              <Smartphone className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-[#71717A]" />
+              <input
+                type="tel"
+                value={testOtpPhone}
+                onChange={(e) => setTestOtpPhone(e.target.value)}
+                placeholder="+91 98765 43210"
+                className="w-48 rounded-xl border border-[#E6DFD1] bg-white py-2 pr-3 pl-9 text-[13px] font-medium text-[#18181B] tabular-nums focus:border-[#1B4332] focus:outline-none"
+              />
+            </div>
+            <button
+              type="button"
+              onClick={() => setTestOtpOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#1B4332] px-4 py-2 text-[13px] font-semibold !text-white transition hover:bg-[#143326]"
+            >
+              <ShieldCheck className="size-4 text-white" />
+              <span>Send Test OTP</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Recent OTP Verifications Audit Table */}
+        <div className="mt-5">
+          <p className="mb-2.5 text-[12px] font-bold uppercase tracking-wider text-[#71717A]">
+            Recent OTP Verifications
+          </p>
+          {otpAudit.length === 0 ? (
+            <p className="rounded-xl border border-[#E4E4E7] bg-[#FAFAFA] px-4 py-3 text-[13px] text-[#71717A]">
+              No OTP verifications recorded yet. Click &ldquo;Send Test OTP&rdquo; above or verify a gold handover.
+            </p>
+          ) : (
+            <div className="overflow-x-auto rounded-xl border border-[#E4E4E7]">
+              <table className="w-full text-left text-[13px]">
+                <thead className="border-b border-[#E4E4E7] bg-[#FAFAFA] text-[11px] font-bold uppercase tracking-wider text-[#71717A]">
+                  <tr>
+                    <th className="px-4 py-2.5">Mobile</th>
+                    <th className="px-4 py-2.5">Purpose</th>
+                    <th className="px-4 py-2.5">Karigar</th>
+                    <th className="px-4 py-2.5">Delivery</th>
+                    <th className="px-4 py-2.5">Status</th>
+                    <th className="px-4 py-2.5">Time</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#E4E4E7]">
+                  {otpAudit.map((r) => (
+                    <tr key={r.otp_id} className="bg-white">
+                      <td className="px-4 py-2.5 font-medium text-[#18181B] tabular-nums">{r.masked_phone}</td>
+                      <td className="px-4 py-2.5 text-[#71717A]">{r.purpose}</td>
+                      <td className="px-4 py-2.5 text-[#18181B]">
+                        {r.karigar_name || '—'}
+                        {r.gold_grams ? ` (${r.gold_grams.toFixed(2)}g)` : ''}
+                      </td>
+                      <td className="px-4 py-2.5 text-[12px] text-[#71717A]">{r.delivery_mode}</td>
+                      <td className="px-4 py-2.5">
+                        <span
+                          className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                            r.status === 'verified'
+                              ? 'bg-success-tint text-success'
+                              : r.status === 'failed' || r.status === 'expired'
+                                ? 'bg-danger-tint text-danger'
+                                : 'bg-[#FEF7E6] text-[#7A4A06]'
+                          }`}
+                        >
+                          {r.status}
+                        </span>
+                      </td>
+                      <td className="px-4 py-2.5 text-[12px] text-[#71717A] tabular-nums">
+                        {new Date(r.verified_at || r.created_at).toLocaleString('en-IN', {
+                          day: '2-digit',
+                          month: 'short',
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
       </section>
+      )}
+
+      <OtpVerificationModal
+        open={testOtpOpen}
+        onClose={() => {
+          setTestOtpOpen(false)
+          void refreshOtpData()
+        }}
+        purpose="test"
+        karigarName={shop.owner?.name || 'Shop Owner'}
+        language="English"
+        initialPhone={testOtpPhone}
+        onVerified={() => {
+          void refreshOtpData()
+        }}
+      />
     </div>
   )
 }

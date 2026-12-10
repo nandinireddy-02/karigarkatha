@@ -251,6 +251,7 @@ export function monthBill(s: Statement, k: Karigar | undefined) {
 /** One line in "Gold given & returned": gold going out, or a piece coming back (with its scrap and allowed loss). */
 export type GoldLine = {
   key: string
+  entryNo: number
   at: Date
   direction: 'out' | 'in'
   grams: number
@@ -261,6 +262,10 @@ export type GoldLine = {
   lossAllowed: number
   /** Loss over the agreed limit, still with him. */
   over: number
+  otpVerified?: boolean
+  otpVerifiedAt?: string
+  verificationToken?: string
+  otpMaskedPhone?: string
 }
 
 /** His ledger as plain sentences, newest first. Payment notes are left out. */
@@ -276,6 +281,7 @@ export function goldLines(ledger: LedgerEntry[], orders: Order[], karigarId: str
     if (e.kind === 'goldOut' || e.kind === 'correction') {
       lines.push({
         key: String(e.no),
+        entryNo: e.no,
         at: e.at,
         direction: 'out',
         grams: e.grams,
@@ -284,16 +290,41 @@ export function goldLines(ledger: LedgerEntry[], orders: Order[], karigarId: str
         scrap: 0,
         lossAllowed: 0,
         over: 0,
+        otpVerified: e.otpVerified,
+        otpVerifiedAt: e.otpVerifiedAt,
+        verificationToken: e.verificationToken,
+        otpMaskedPhone: e.otpMaskedPhone,
       })
       continue
     }
     const id = `${e.orderNo}@${e.at.getTime()}`
     let line = back.get(id)
     if (!line) {
-      line = { key: `in-${e.no}`, at: e.at, direction: 'in', grams: 0, what: what(e.orderNo), kind: 'gotBack', scrap: 0, lossAllowed: 0, over: 0 }
+      line = {
+        key: `in-${e.no}`,
+        entryNo: e.no,
+        at: e.at,
+        direction: 'in',
+        grams: 0,
+        what: what(e.orderNo),
+        kind: 'gotBack',
+        scrap: 0,
+        lossAllowed: 0,
+        over: 0,
+        otpVerified: e.otpVerified,
+        otpVerifiedAt: e.otpVerifiedAt,
+        verificationToken: e.verificationToken,
+        otpMaskedPhone: e.otpMaskedPhone,
+      }
       line.over = orders.find((o) => o.no === e.orderNo)?.flaggedExtraGrams ?? 0
       back.set(id, line)
       lines.push(line)
+    }
+    if (e.otpVerified) {
+      line.otpVerified = true
+      line.otpVerifiedAt = e.otpVerifiedAt
+      line.verificationToken = e.verificationToken
+      line.otpMaskedPhone = e.otpMaskedPhone
     }
     if (e.kind === 'pieceIn') line.grams = -e.grams
     if (e.kind === 'scrapIn') line.scrap = -e.grams

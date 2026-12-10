@@ -91,6 +91,13 @@ class Settings(BaseSettings):
     PIPER_MODEL_PATH: str = "models/piper/en_US-lessac-medium.onnx"
     WHISPER_MODEL_SIZE: str = "base"
 
+    # Real SMS OTP (Android SMS Gateway Cloud REST API)
+    SMS_OTP_PROVIDER: str = "android_sms_gateway"
+    ANDROID_SMS_GATEWAY_URL: str = "https://api.sms-gate.app/3rdparty/v1/messages"
+    ANDROID_SMS_GATEWAY_USER: str = ""
+    ANDROID_SMS_GATEWAY_PASSWORD: str = ""
+    ANDROID_SMS_GATEWAY_SIM_NUMBER: str = "1"
+
     @property
     def cors_origins_list(self) -> List[str]:
         return [origin.strip() for origin in self.CORS_ORIGINS.split(",") if origin.strip()]

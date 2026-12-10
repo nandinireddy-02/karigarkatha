@@ -57,8 +57,8 @@ function OwnerStep({ onDone }: { onDone: () => void }) {
         e.preventDefault()
         if (!showOtp) {
           setTouched(true)
-          if (!nameError && !mError) otp.send()
-        } else otp.verify(otp.code, verified)
+          if (!nameError && !mError) void otp.send(mobile, name.trim())
+        } else void otp.verify(otp.code, mobile, verified)
       }}
     >
       <StepTag step={1} total={2} label="Your details" />
@@ -78,6 +78,11 @@ function OwnerStep({ onDone }: { onDone: () => void }) {
         error={touched ? nameError : null}
       />
       <MobileField value={mobile} onChange={setMobile} disabled={showOtp} error={touched ? mError : null} />
+      {otp.error && !showOtp && (
+        <p role="alert" className="text-[13px] font-medium text-danger">
+          {otp.error}
+        </p>
+      )}
 
       {showOtp && <OtpBlock otp={otp} mobile={mobile} onVerified={verified} />}
 

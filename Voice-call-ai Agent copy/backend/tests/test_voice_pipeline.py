@@ -205,3 +205,31 @@ def test_flush_recording_writes_valid_wav(tmp_path, monkeypatch):
         assert wf.getsampwidth() == 2
         assert wf.getframerate() == 8000
         assert wf.getnframes() == 1600
+
+
+def test_multilingual_greetings_voice_map_and_unicode_guards():
+    from app.services.speech.lyzr_voice_pipeline import (
+        resolve_edge_voice_for_language,
+        resolve_whisper_language_code,
+    )
+
+    assert resolve_edge_voice_for_language("Telugu") == "te-IN-ShrutiNeural"
+    assert resolve_edge_voice_for_language("Hindi") == "hi-IN-SwaraNeural"
+    assert resolve_edge_voice_for_language("Bengali") == "bn-IN-TanishaaNeural"
+    assert resolve_whisper_language_code("Telugu") == "te"
+    assert resolve_whisper_language_code("Hindi") == "hi"
+
+    te_greeting = CreditSafeLyzrBrain.build_greeting("Arun", "Telugu")
+    assert "Arun" in te_greeting and "కారిగర్ ఖాతా" in te_greeting
+
+    hi_greeting = CreditSafeLyzrBrain.build_greeting("Ramesh", "Hindi")
+    assert "Ramesh" in hi_greeting and "कारीगर खाता" in hi_greeting
+
+    assert CreditSafeLyzrBrain.is_meaningful_utterance("రేపు సాయంత్రం 5 గంటలకు")
+    assert CreditSafeLyzrBrain.is_meaningful_utterance("कल शाम 5 बजे")
+    assert (
+        CreditSafeLyzrBrain.extract_deadline_from_turns(
+            [{"role": "caller", "text": "నేను రేపు సాయంత్రం 5 గంటలకు పూర్తి చేస్తాను"}]
+        )
+        is not None
+    )

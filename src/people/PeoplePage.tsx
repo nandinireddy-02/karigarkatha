@@ -99,6 +99,7 @@ export function PeoplePage() {
         extension,
         contactName: k.name,
         context: contextSummary,
+        language: k.language || 'English',
       })
       if (!res.initiated) {
         setActiveCall((prev) =>
@@ -225,7 +226,14 @@ export function PeoplePage() {
                       className="flex items-center gap-3 font-semibold text-[#18181B] no-underline hover:text-[#18181B]"
                     >
                       <KarigarAvatar name={k.name} />
-                      <span>{k.name}</span>
+                      <span>
+                        <span className="block">{k.name}</span>
+                        {k.phone && (
+                          <span className="block text-[11px] font-normal text-[#71717A] tabular-nums">
+                            {k.phone}
+                          </span>
+                        )}
+                      </span>
                     </Link>
                   </td>
                   <td className="px-5 py-4 align-middle text-[13px] text-[#71717A]">

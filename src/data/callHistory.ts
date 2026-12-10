@@ -22,6 +22,7 @@ export interface KarigarCallRecord {
   conversationTurns?: ConversationTurn[]
   confirmedDeadline?: string
   audioUrl?: string
+  language?: string
   creditsUsed: number
   status: KarigarCallStatus
 }
@@ -152,6 +153,7 @@ export const useCallHistoryStore = create<CallHistoryStore>((set, get) => ({
           lyzr_calls_made: number
           confirmed_deadline?: string
           audio_url?: string
+          language?: string
           status: KarigarCallStatus
         }>
       }
@@ -185,6 +187,7 @@ export const useCallHistoryStore = create<CallHistoryStore>((set, get) => ({
           conversationTurns: r.turns || [],
           confirmedDeadline: r.confirmed_deadline || '',
           audioUrl: r.audio_url || '',
+          language: r.language || '',
           creditsUsed: r.lyzr_calls_made || 0,
           status: r.status || 'Completed',
         }
@@ -196,6 +199,7 @@ export const useCallHistoryStore = create<CallHistoryStore>((set, get) => ({
             karigarId: current[existingIdx].karigarId || mapped.karigarId,
             confirmedDeadline: mapped.confirmedDeadline || current[existingIdx].confirmedDeadline || '',
             audioUrl: mapped.audioUrl || current[existingIdx].audioUrl || '',
+            language: mapped.language || current[existingIdx].language || '',
           }
         } else {
           current.unshift(mapped)

@@ -1,10 +1,11 @@
-import { ChevronRight } from 'lucide-react'
-import { useMemo } from 'react'
+import { ChevronRight, ShieldCheck } from 'lucide-react'
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import { karigarPaths } from '../app/paths'
 import { KarigarAvatar } from '../components/KarigarCard'
-import type { Settlement } from '../data/models'
+import { OtpVerificationModal } from '../components/OtpVerificationModal'
+import type { Karigar, Settlement } from '../data/models'
 import { firstName, monthBill, monthStatement } from '../data/selectors'
 import { today } from '../data/services/clock'
 import { useAppStore } from '../data/store'
@@ -33,6 +34,9 @@ export function AccountsPage() {
   const ledger = useAppStore((s) => s.ledger)
   const orders = useAppStore((s) => s.orders)
   const settlements = useAppStore((s) => s.settlements)
+  const markSettlementOtpVerified = useAppStore((s) => s.markSettlementOtpVerified)
+  const updateKarigarPhone = useAppStore((s) => s.updateKarigarPhone)
+  const [otpTarget, setOtpTarget] = useState<{ k: Karigar; period: string; grams: number } | null>(null)
 
   const rows = useMemo(
     () =>
@@ -40,7 +44,7 @@ export function AccountsPage() {
         const statement = monthStatement(ledger, orders, k.id, today())
         const bill = monthBill(statement, k)
         const st = settlements.find((x) => x.karigarId === k.id && x.period === statement.period)
-        return { k, statement, bill, status: status(st?.status ?? 'draft', firstName(k), !bill.toPay) }
+        return { k, statement, bill, settlement: st, status: status(st?.status ?? 'draft', firstName(k), !bill.toPay) }
       }),
     [karigars, ledger, orders, settlements],
   )
@@ -66,11 +70,11 @@ export function AccountsPage() {
             <span />
           </div>
           <ul>
-            {rows.map(({ k, statement, bill, status: s }) => (
-              <li key={k.id} className="border-b border-line last:border-b-0">
+            {rows.map(({ k, statement, bill, settlement: st, status: s }) => (
+              <li key={k.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-line last:border-b-0">
                 <Link
                   to={`${karigarPaths.account(k.id)}#bill`}
-                  className={cn(cols, 'group flex items-center gap-4 px-5 py-4 text-ink no-underline transition-colors hover:bg-canvas hover:text-ink sm:px-6')}
+                  className={cn(cols, 'group flex min-w-0 flex-1 items-center gap-4 px-5 py-4 text-ink no-underline transition-colors hover:bg-canvas hover:text-ink sm:px-6')}
                 >
                   <span className="flex min-w-0 flex-1 items-center gap-3.5">
                     <KarigarAvatar name={k.name} />
@@ -92,12 +96,50 @@ export function AccountsPage() {
                   </span>
                   <ChevronRight className="hidden size-5 text-muted transition-transform group-hover:translate-x-0.5 md:block" aria-hidden="true" />
                 </Link>
+                <div className="pr-5 pb-3 md:pb-0">
+                  {st?.otpVerified ? (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-success-tint px-2.5 py-1 text-[11px] font-semibold text-success">
+                      <ShieldCheck className="size-3" />
+                      SMS OTP Verified
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setOtpTarget({ k, period: statement.period, grams: statement.pieceGrams })}
+                      className="rounded-lg border border-[#E4E4E7] bg-[#FAFAFA] px-2.5 py-1 text-[11px] font-semibold text-[#18181B] hover:bg-[#F4F4F5]"
+                    >
+                      Verify via SMS OTP
+                    </button>
+                  )}
+                </div>
               </li>
             ))}
           </ul>
         </div>
         <p className="text-[13px] text-muted">Making charge × weight of the pieces returned this month. Open a karigar to approve and pay.</p>
       </section>
+
+      <OtpVerificationModal
+        open={Boolean(otpTarget)}
+        onClose={() => setOtpTarget(null)}
+        purpose="settlement"
+        karigarName={otpTarget?.k.name}
+        goldGrams={otpTarget?.grams}
+        language={otpTarget?.k.language || 'English'}
+        initialPhone={otpTarget?.k.phone}
+        referenceId={otpTarget ? `settlement-${otpTarget.k.id}-${otpTarget.period}` : undefined}
+        onVerified={(res) => {
+          if (!otpTarget) return
+          if (!otpTarget.k.phone && res.phone) {
+            updateKarigarPhone(otpTarget.k.id, res.phone)
+          }
+          markSettlementOtpVerified(otpTarget.k.id, otpTarget.period, {
+            otpVerifiedAt: res.verified_at,
+            verificationToken: res.verification_token,
+            otpMaskedPhone: res.masked_phone,
+          })
+        }}
+      />
     </SectionFrame>
   )
 }

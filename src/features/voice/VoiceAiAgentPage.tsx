@@ -50,6 +50,7 @@ export function VoiceAiAgentPage() {
     name: string
     extension: string
     context: string
+    language?: string
     error: string | null
   } | null>(null)
   const [rtpStats, setRtpStats] = useState<KarigarRtpStatsResponse | null>(null)
@@ -135,6 +136,7 @@ export function VoiceAiAgentPage() {
       name: k.name,
       extension: ext,
       context,
+      language: k.language || 'English',
       error: null,
     })
     try {
@@ -142,6 +144,7 @@ export function VoiceAiAgentPage() {
         extension: ext,
         contactName: k.name,
         context,
+        language: k.language || 'English',
       })
       if (!res.initiated) {
         setActiveCall((prev) =>
@@ -162,6 +165,7 @@ export function VoiceAiAgentPage() {
     const turnsList = rtpStats?.rtp.call_turns || []
     const resolvedCallId = rtpStats?.rtp.call_id || activeCall.recordId
     const confirmedDeadline = rtpStats?.rtp.confirmed_deadline || ''
+    const activeLang = rtpStats?.rtp.active_language || activeCall.language || 'English'
     updateCall(activeCall.recordId, {
       callId: resolvedCallId,
       status: 'Completed',
@@ -169,6 +173,7 @@ export function VoiceAiAgentPage() {
       ...(rtpStats?.rtp.last_ai_reply ? { aiReply: rtpStats.rtp.last_ai_reply } : {}),
       ...(turnsList.length > 0 ? { conversationTurns: turnsList } : {}),
       ...(confirmedDeadline ? { confirmedDeadline } : {}),
+      language: activeLang,
       turns: rtpStats?.rtp.turns_completed ?? 0,
       creditsUsed: rtpStats?.rtp.lyzr_calls_made ?? 0,
     })
@@ -183,6 +188,7 @@ export function VoiceAiAgentPage() {
         turns_completed: rtpStats?.rtp.turns_completed ?? 0,
         lyzr_calls_made: rtpStats?.rtp.lyzr_calls_made ?? 0,
         confirmed_deadline: confirmedDeadline,
+        language: activeLang,
       })
     }
     setActiveCall(null)
@@ -251,6 +257,9 @@ export function VoiceAiAgentPage() {
                   </h2>
                   <span className="rounded-full bg-[#1B4332]/10 px-2.5 py-0.5 text-[11px] font-bold text-[#1B4332] tabular-nums">
                     SIP {activeCall.extension}
+                  </span>
+                  <span className="rounded-full border border-[#E4E4E7] bg-[#FAFAFA] px-2.5 py-0.5 text-[11px] font-semibold text-[#18181B]">
+                    {rtpStats?.rtp.active_language || activeCall.language || 'English'}
                   </span>
                   <span
                     className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
