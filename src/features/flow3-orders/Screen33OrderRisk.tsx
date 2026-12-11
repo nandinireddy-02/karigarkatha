@@ -7,10 +7,11 @@ import { useBack } from '../../app/useBack'
 import { Card } from '../../components/Card'
 import { PrimaryButton } from '../../components/PrimaryButton'
 import { Screen, ScreenBar, ScreenBody, Spacer } from '../../components/Screen'
-import { expectedDate, isAtRisk } from '../../data/selectors'
+import { expectedDate, givenFor, isAtRisk } from '../../data/selectors'
 import { useAppStore } from '../../data/store'
 import { cn } from '../../lib/cn'
 import { shortDate } from '../../lib/format'
+import { runOpsTask } from '../../services/opsAgentApi'
 import { useRouteOrder } from './useRouteOrder'
 
 type Move = 'ask' | 'call' | 'accept'
@@ -22,8 +23,12 @@ export function Screen33OrderRisk() {
   const back = useBack(order ? orderPaths.detail(order.no) : paths.deadlines)
   const logEvent = useAppStore((s) => s.logEvent)
   const acceptNewDate = useAppStore((s) => s.acceptNewDate)
+  const ledger = useAppStore((s) => s.ledger)
+  const shopName = useAppStore((s) => s.shop.name)
   const reachable = karigar?.channel !== 'none'
   const [move, setMove] = useState<Move>(reachable ? 'ask' : 'accept')
+  const [smsStatus, setSmsStatus] = useState<string | null>(null)
+  const [sendingSms, setSendingSms] = useState(false)
 
   if (!order) return <Navigate to={paths.deadlines} replace />
   if (!isAtRisk(order) || !order.wedding) return <Navigate to={orderPaths.detail(order.no)} replace />
@@ -68,6 +73,40 @@ export function Screen33OrderRisk() {
     }
   }
 
+  async function sendRiskSms(mode: 'karigar_deadline_reminder' | 'customer_work_update' | 'sync_deadline_notify_both') {
+    if (!order) return
+    setSendingSms(true)
+    setSmsStatus(null)
+    try {
+      await runOpsTask(mode, {
+        order_no: order.no,
+        item_name: order.item ?? 'Jewellery piece',
+        gold_grams: givenFor(ledger, order.no),
+        due_date: expected.toISOString().slice(0, 10),
+        wedding_date: wedding.toISOString().slice(0, 10),
+        karigar_name: karigar?.name ?? 'Karigar',
+        karigar_phone: karigar?.phone ?? null,
+        karigar_language: karigar?.language ?? 'English',
+        customer_name: order.customerName ?? 'Valued Customer',
+        customer_phone: order.customerPhone ?? null,
+        shop_name: shopName ?? 'KarigarKhata Jewellers',
+        update_type: 'deadline_update',
+        send_real_sms: Boolean(karigar?.phone || order.customerPhone),
+      })
+      setSmsStatus(
+        mode === 'sync_deadline_notify_both'
+          ? 'Both Karigar & Customer notifications dispatched.'
+          : mode === 'karigar_deadline_reminder'
+            ? 'Deadline SMS dispatched to Karigar.'
+            : 'Work update SMS dispatched to Customer.',
+      )
+    } catch (err) {
+      setSmsStatus(err instanceof Error ? err.message : 'SMS failed')
+    } finally {
+      setSendingSms(false)
+    }
+  }
+
   return (
     <Screen>
       <ScreenBar onBack={back}>Order at risk</ScreenBar>
@@ -103,6 +142,34 @@ export function Screen33OrderRisk() {
             The agent only sends messages you choose. It never changes payment or terms on its own.
           </p>
         </Card>
+
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            disabled={sendingSms}
+            onClick={() => void sendRiskSms('karigar_deadline_reminder')}
+            className="rounded-xl border border-line bg-surface px-3 py-2 text-[12px] font-semibold text-ink hover:bg-canvas"
+          >
+            Send Deadline SMS (Karigar)
+          </button>
+          <button
+            type="button"
+            disabled={sendingSms}
+            onClick={() => void sendRiskSms('customer_work_update')}
+            className="rounded-xl border border-line bg-surface px-3 py-2 text-[12px] font-semibold text-ink hover:bg-canvas"
+          >
+            Update Customer SMS
+          </button>
+          <button
+            type="button"
+            disabled={sendingSms}
+            onClick={() => void sendRiskSms('sync_deadline_notify_both')}
+            className="rounded-xl bg-primary px-3 py-2 text-[12px] font-semibold text-on-dark hover:bg-primary-dark"
+          >
+            Notify Both
+          </button>
+        </div>
+        {smsStatus && <p className="text-[12px] font-semibold text-success">{smsStatus}</p>}
 
         <Spacer />
         <PrimaryButton label={chosen.action} onClick={go} />

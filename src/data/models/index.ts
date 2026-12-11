@@ -58,6 +58,9 @@ export type Order = {
   pickup?: Date | null
   /** Flagged extra loss added to the month-end settlement. */
   inSettlement?: boolean
+  /** Optional customer contact for SMS/WhatsApp order updates. */
+  customerName?: string
+  customerPhone?: string
 }
 
 /**

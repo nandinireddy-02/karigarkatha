@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import {
   AudioWaveform,
   Bell,
+  Bot,
   Check,
   Globe,
   House,
@@ -37,6 +38,7 @@ const NAV_ITEMS = [
   { label: 'Orders & Jobs', to: paths.deadlines, icon: ReceiptText, exact: false },
   { label: 'Karigar Directory', to: paths.people, icon: Users, exact: false },
   { label: 'Voice AI Console', to: paths.voiceAi, icon: PhoneCall, exact: false },
+  { label: 'Multi-Task Ops', to: paths.opsAgent, icon: Bot, exact: false },
   { label: 'Gold Settlement', to: paths.accounts, icon: Wallet, exact: false },
   { label: 'Super Admin & Logs', to: paths.ownerProfile, icon: ShieldCheck, exact: false },
   { label: 'Settings & Language', to: paths.settings, icon: Settings, exact: false },
@@ -48,6 +50,9 @@ function getPageHeader(pathname: string): { title: string; subtitle: string } {
   }
   if (pathname.startsWith('/app/voice-ai')) {
     return { title: 'Voice AI Console', subtitle: 'Live Asterisk ARI + Lyzr AI calling studio & transcripts' }
+  }
+  if (pathname.startsWith('/app/ops-agent')) {
+    return { title: 'Multi-Task Ops Agent', subtitle: 'SMS reminders, customer updates, wastage checks, settlements & translation' }
   }
   if (pathname.startsWith('/app/owner-profile')) {
     return { title: 'Super Admin & Call Logs', subtitle: 'Shop owner profile, quick call launcher, and global call history' }

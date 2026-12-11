@@ -1,4 +1,4 @@
-import { ChevronRight, ShieldCheck } from 'lucide-react'
+import { ChevronRight, Send, ShieldCheck } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 
@@ -12,6 +12,7 @@ import { useAppStore } from '../data/store'
 import { SectionFrame } from '../home/SectionPage'
 import { cn } from '../lib/cn'
 import { grams, inr } from '../lib/format'
+import { runOpsTask } from '../services/opsAgentApi'
 
 const cols = 'md:grid md:grid-cols-[minmax(0,1fr)_170px_140px_190px_20px] md:items-center md:gap-5'
 
@@ -37,6 +38,8 @@ export function AccountsPage() {
   const markSettlementOtpVerified = useAppStore((s) => s.markSettlementOtpVerified)
   const updateKarigarPhone = useAppStore((s) => s.updateKarigarPhone)
   const [otpTarget, setOtpTarget] = useState<{ k: Karigar; period: string; grams: number } | null>(null)
+  const [draftNotice, setDraftNotice] = useState<string | null>(null)
+  const [draftingId, setDraftingId] = useState<string | null>(null)
 
   const rows = useMemo(
     () =>
@@ -96,7 +99,44 @@ export function AccountsPage() {
                   </span>
                   <ChevronRight className="hidden size-5 text-muted transition-transform group-hover:translate-x-0.5 md:block" aria-hidden="true" />
                 </Link>
-                <div className="pr-5 pb-3 md:pb-0">
+                <div className="flex flex-wrap items-center gap-2 pr-5 pb-3 md:pb-0">
+                  <button
+                    type="button"
+                    disabled={draftingId === k.id}
+                    onClick={async () => {
+                      setDraftingId(k.id)
+                      setDraftNotice(null)
+                      try {
+                        const res = await runOpsTask('settlement_draft_notify', {
+                          karigar_name: k.name,
+                          karigar_language: k.language ?? 'English',
+                          karigar_phone: k.phone ?? null,
+                          period: statement.period,
+                          opening_gold: statement.opening,
+                          given_gold: statement.given,
+                          returned_gold: statement.returned,
+                          closing_gold: statement.closing,
+                          piece_grams: statement.pieceGrams,
+                          labour_per_gram: bill.rate ?? 0,
+                          labour_due: bill.labour ?? 0,
+                          adjustments: 0,
+                          net_money_due: bill.toPay ?? 0,
+                          flagged_excluded_grams: statement.flaggedGrams,
+                          send_real_sms: Boolean(k.phone),
+                        })
+                        const del = res.delivery as { status?: string } | undefined
+                        setDraftNotice(`Settlement draft for ${k.name} (${statement.period}): ${del?.status ?? 'ready'}`)
+                      } catch (err) {
+                        setDraftNotice(err instanceof Error ? err.message : 'Draft failed')
+                      } finally {
+                        setDraftingId(null)
+                      }
+                    }}
+                    className="inline-flex items-center gap-1 rounded-lg bg-[#1B4332] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#143326] disabled:opacity-60"
+                  >
+                    <Send className="size-3" />
+                    {draftingId === k.id ? 'Drafting...' : 'Draft & Send Settlement SMS'}
+                  </button>
                   {st?.otpVerified ? (
                     <span className="inline-flex items-center gap-1 rounded-full bg-success-tint px-2.5 py-1 text-[11px] font-semibold text-success">
                       <ShieldCheck className="size-3" />
@@ -116,6 +156,11 @@ export function AccountsPage() {
             ))}
           </ul>
         </div>
+        {draftNotice && (
+          <p className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-[13px] font-medium text-emerald-800">
+            {draftNotice}
+          </p>
+        )}
         <p className="text-[13px] text-muted">Making charge × weight of the pieces returned this month. Open a karigar to approve and pay.</p>
       </section>
 

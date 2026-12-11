@@ -1,4 +1,4 @@
-export type OtpPurpose = 'gold_handover' | 'settlement' | 'login' | 'test'
+export type OtpPurpose = 'gold_handover' | 'settlement' | 'login' | 'test' | 'work_record_consent'
 
 export interface OtpStatusResponse {
   provider: string

@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion'
-import { ArrowDownLeft, ArrowLeft, ArrowUpRight, Check, Eye, History, ShieldCheck, Smartphone } from 'lucide-react'
+import { ArrowDownLeft, ArrowLeft, ArrowUpRight, Check, Eye, History, Lock, Share2, ShieldCheck, Smartphone } from 'lucide-react'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link, Navigate, useLocation, useParams } from 'react-router-dom'
 
@@ -18,6 +18,12 @@ import { balanceOf, channelShort, firstName, goldLines, monthBill, monthStatemen
 import { today } from '../data/services/clock'
 import { useAppStore } from '../data/store'
 import { useChainCheck } from '../data/useChainCheck'
+import {
+  grantWorkRecordConsent,
+  shareWorkRecord,
+  upsertWorkRecord,
+  type OpsWorkRecord,
+} from '../services/opsAgentApi'
 import { useRouteKarigar } from '../features/flow5-settle/useRouteKarigar'
 import { cn } from '../lib/cn'
 import { dateTime24, grams, gramsValue, initials, inr, shortDate } from '../lib/format'
@@ -443,12 +449,34 @@ function GoldGivenReturned({ karigar }: { karigar: Karigar }) {
 function HisWork({ karigarId }: { karigarId: string }) {
   const ledger = useAppStore((s) => s.ledger)
   const orders = useAppStore((s) => s.orders)
+  const karigar = useAppStore((s) => s.karigars.find((k) => k.id === karigarId))
+  const updateKarigarPhone = useAppStore((s) => s.updateKarigarPhone)
   const r = useMemo(() => workRecord(ledger, orders, karigarId, today()), [ledger, orders, karigarId])
+  const [record, setRecord] = useState<OpsWorkRecord | null>(null)
+  const [consentOpen, setConsentOpen] = useState(false)
+  const [shareText, setShareText] = useState<string | null>(null)
+  const [shareError, setShareError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!karigar) return
+    void upsertWorkRecord(karigarId, {
+      karigar_name: karigar.name,
+      jobs_done: r.jobsDone,
+      on_time_pct: r.onTimePct ?? 100,
+      avg_wastage_pct: r.avgWastagePct ?? 0,
+      flags: r.flags,
+    })
+      .then(setRecord)
+      .catch(() => {})
+  }, [karigarId, karigar?.name, r.jobsDone, r.onTimePct, r.avgWastagePct, r.flags])
+
   const stats = [
     { label: 'Jobs done', value: String(r.jobsDone) },
     { label: 'On time', value: r.onTimePct === null ? '—' : `${Math.round(r.onTimePct)}%` },
     { label: 'Average loss', value: r.avgWastagePct === null ? '—' : `${r.avgWastagePct.toFixed(1)}%` },
   ]
+
+  const consentGranted = Boolean(record?.consent_granted)
 
   return (
     <Panel title="His work" sub="Last 6 months">
@@ -466,6 +494,77 @@ function HisWork({ karigarId }: { karigarId: string }) {
             ? 'No job lost more gold than agreed.'
             : `${r.flags === 1 ? '1 job' : `${r.flags} jobs`} lost more gold than agreed.`}
         </p>
+      )}
+
+      <div className="flex flex-wrap items-center gap-2 border-t border-line pt-3">
+        {consentGranted ? (
+          <span className="inline-flex items-center gap-1 rounded-full bg-success-tint px-2.5 py-1 text-[11px] font-semibold text-success">
+            <ShieldCheck className="size-3.5" />
+            Consent Verified
+          </span>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setConsentOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#1B4332] px-3 py-1.5 text-[12px] font-semibold text-white hover:bg-[#143326]"
+          >
+            <ShieldCheck className="size-3.5" />
+            Verify Consent via SMS OTP
+          </button>
+        )}
+
+        <button
+          type="button"
+          disabled={!consentGranted}
+          onClick={async () => {
+            setShareError(null)
+            try {
+              const res = await shareWorkRecord(karigarId)
+              setShareText(res.share_summary)
+            } catch (err) {
+              setShareError(err instanceof Error ? err.message : 'Share locked until consent is verified')
+            }
+          }}
+          className={cn(
+            'inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-[12px] font-semibold',
+            consentGranted
+              ? 'border-[#E4E4E7] bg-[#FAFAFA] text-[#18181B] hover:bg-[#F4F4F5]'
+              : 'cursor-not-allowed border-[#E4E4E7] bg-[#FAFAFA] text-[#A1A1AA]',
+          )}
+        >
+          {consentGranted ? <Share2 className="size-3.5" /> : <Lock className="size-3.5" />}
+          {consentGranted ? 'Share / Export Record' : 'Share Locked (Needs Consent)'}
+        </button>
+      </div>
+
+      {shareText && (
+        <p className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-[12px] text-emerald-900">
+          {shareText}
+        </p>
+      )}
+      {shareError && <p className="text-[12px] font-semibold text-danger">{shareError}</p>}
+
+      {karigar && (
+        <OtpVerificationModal
+          open={consentOpen}
+          onClose={() => setConsentOpen(false)}
+          purpose="work_record_consent"
+          karigarName={karigar.name}
+          language={karigar.language || 'English'}
+          initialPhone={karigar.phone}
+          referenceId={`work-record-${karigar.id}`}
+          onVerified={async (res) => {
+            if (!karigar.phone && res.phone) {
+              updateKarigarPhone(karigar.id, res.phone)
+            }
+            const updated = await grantWorkRecordConsent(karigarId, {
+              consent_granted: true,
+              verification_token: res.verification_token,
+              masked_phone: res.masked_phone,
+            })
+            setRecord(updated)
+          }}
+        />
       )}
     </Panel>
   )

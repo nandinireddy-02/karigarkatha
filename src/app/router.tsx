@@ -16,6 +16,7 @@ import { KarigarView } from '../features/flow6-karigar-view/KarigarView'
 import { SettingsScreen } from '../features/settings/SettingsScreen'
 import { AccountsPage } from '../accounts/AccountsPage'
 import { OwnerProfilePage } from '../features/owner/OwnerProfilePage'
+import { OpsAgentPage } from '../features/ops-agent/OpsAgentPage'
 import { VoiceAiAgentPage } from '../features/voice/VoiceAiAgentPage'
 import { SignInPage } from '../auth/SignInPage'
 import { SignUpPage } from '../auth/SignUpPage'
@@ -69,6 +70,7 @@ export const router = createBrowserRouter([
       { path: 'settings', element: <SettingsScreen /> },
       { path: 'owner-profile', element: <OwnerProfilePage /> },
       { path: 'voice-ai', element: <VoiceAiAgentPage /> },
+      { path: 'ops-agent', element: <OpsAgentPage /> },
       { path: 'issue', element: <Screen22IssueWho /> },
       { path: 'issue/terms', element: <Screen23IssueTerms /> },
       { path: 'issue/weigh', element: <Screen24IssueWeigh /> },

@@ -73,6 +73,7 @@ def build_otp_sms_text(
         "settlement": "gold settlement",
         "login": "login",
         "test": "verification test",
+        "work_record_consent": "work record sharing consent",
     }.get(purpose, "verification")
 
     if lang in ("telugu", "te"):

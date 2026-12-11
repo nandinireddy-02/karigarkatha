@@ -14,6 +14,7 @@ import type { ReceiveResult } from '../../data/models'
 import { channelPhrase, plural } from '../../data/selectors'
 import { useAppStore } from '../../data/store'
 import { grams, percent } from '../../lib/format'
+import { runOpsTask } from '../../services/opsAgentApi'
 import { timing } from '../../theme/tokens'
 
 const pct1 = (n: number) => `${n.toFixed(1)}%`
@@ -39,6 +40,33 @@ function CleanResult({ r }: { r: ReceiveResult }) {
   const karigar = useAppStore((s) => s.karigars.find((k) => k.id === r.karigarId))
   const used = r.allowed > 0 ? Math.max(0, Math.round((r.loss / r.allowed) * 100)) : null
   const firstName = karigar?.name.split(' ')[0]
+  const [smsStatus, setSmsStatus] = useState<string | null>(null)
+  const [sendingSms, setSendingSms] = useState(false)
+
+  async function sendReceiptSms() {
+    setSendingSms(true)
+    setSmsStatus(null)
+    try {
+      const res = await runOpsTask('wastage_check_notify', {
+        order_no: r.orderNo,
+        karigar_name: karigar?.name ?? 'Karigar',
+        karigar_language: karigar?.language ?? 'English',
+        karigar_phone: karigar?.phone ?? null,
+        issued_grams: r.given,
+        piece_grams: r.piece,
+        scrap_grams: r.scrap,
+        agreed_wastage_pct: r.wastagePct ?? 0,
+        historical_avg_pct: r.history?.averagePct ?? null,
+        send_real_sms: Boolean(karigar?.phone),
+      })
+      const del = res.delivery as { status?: string } | undefined
+      setSmsStatus(`Wastage receipt SMS: ${del?.status ?? 'sent'}`)
+    } catch (err) {
+      setSmsStatus(err instanceof Error ? err.message : 'SMS failed')
+    } finally {
+      setSendingSms(false)
+    }
+  }
 
   return (
     <Screen>
@@ -83,6 +111,12 @@ function CleanResult({ r }: { r: ReceiveResult }) {
           Slip printed{karigar && karigar.channel !== 'none' ? ` · receipt sent to ${firstName}` : ''}
         </p>
         <Spacer />
+        {smsStatus && <p className="text-[12px] font-semibold text-success">{smsStatus}</p>}
+        <SecondaryButton
+          label={sendingSms ? 'Sending SMS...' : 'Send Wastage Receipt SMS'}
+          disabled={sendingSms}
+          onClick={() => void sendReceiptSms()}
+        />
         <PrimaryButton label="Done" onClick={() => navigate(paths.home)} />
       </ScreenBody>
     </Screen>
@@ -100,6 +134,33 @@ function FlaggedResult({ r }: { r: ReceiveResult }) {
   const [noteOpen, setNoteOpen] = useState(false)
   const [note, setNote] = useState('')
   const [noteSent, setNoteSent] = useState(false)
+  const [smsStatus, setSmsStatus] = useState<string | null>(null)
+  const [sendingSms, setSendingSms] = useState(false)
+
+  async function sendReceiptSms() {
+    setSendingSms(true)
+    setSmsStatus(null)
+    try {
+      const res = await runOpsTask('wastage_check_notify', {
+        order_no: r.orderNo,
+        karigar_name: karigar?.name ?? 'Karigar',
+        karigar_language: karigar?.language ?? 'English',
+        karigar_phone: karigar?.phone ?? null,
+        issued_grams: r.given,
+        piece_grams: r.piece,
+        scrap_grams: r.scrap,
+        agreed_wastage_pct: r.wastagePct ?? 0,
+        historical_avg_pct: r.history?.averagePct ?? null,
+        send_real_sms: Boolean(karigar?.phone),
+      })
+      const del = res.delivery as { status?: string } | undefined
+      setSmsStatus(`Wastage receipt SMS: ${del?.status ?? 'sent'}`)
+    } catch (err) {
+      setSmsStatus(err instanceof Error ? err.message : 'SMS failed')
+    } finally {
+      setSendingSms(false)
+    }
+  }
 
   const thisJob = r.given > 0 ? (r.loss / r.given) * 100 : 0
   const h = r.history
@@ -149,6 +210,12 @@ function FlaggedResult({ r }: { r: ReceiveResult }) {
         )}
 
         <Spacer />
+        {smsStatus && <p className="text-[12px] font-semibold text-success">{smsStatus}</p>}
+        <SecondaryButton
+          label={sendingSms ? 'Sending SMS...' : 'Send Wastage Receipt SMS'}
+          disabled={sendingSms}
+          onClick={() => void sendReceiptSms()}
+        />
         <PrimaryButton
           label={inSettlement ? 'Added to month-end settlement' : 'Add to month-end settlement'}
           disabled={inSettlement}

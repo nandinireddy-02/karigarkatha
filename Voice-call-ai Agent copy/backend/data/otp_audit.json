@@ -1,5 +1,33 @@
 [
   {
+    "otp_id": "otp_5GVHVgvlb7or_NHw",
+    "masked_phone": "+91 ******8895",
+    "purpose": "settlement",
+    "karigar_name": "Suresh Das",
+    "gold_grams": 35.12,
+    "language": "English",
+    "delivery_mode": "android_sms_gateway",
+    "gateway_message_id": "46XjsNqiLjtHgZk8oEBML",
+    "status": "verified",
+    "created_at": "2026-12-11T16:57:13.812848+00:00",
+    "verified_at": "2026-12-11T16:57:53.811624+00:00",
+    "verification_token": "W6dr3J5kie2A1ASWNpHCYFWYB-_PjLs5"
+  },
+  {
+    "otp_id": "otp_JSYhycsB0m_zbHec",
+    "masked_phone": "+91 ******8895",
+    "purpose": "login",
+    "karigar_name": "Shop Owner",
+    "gold_grams": null,
+    "language": "English",
+    "delivery_mode": "android_sms_gateway",
+    "gateway_message_id": "3__E9INCKyWuyhkBBRRU-",
+    "status": "verified",
+    "created_at": "2026-12-11T16:10:14.105732+00:00",
+    "verified_at": "2026-12-11T16:10:54.311919+00:00",
+    "verification_token": "pkTcslgNPF8QSIL0HM4b4TB97im8suTM"
+  },
+  {
     "otp_id": "otp_jIOMLI3iYmP6ssSv",
     "masked_phone": "+91 ******9993",
     "purpose": "gold_handover",

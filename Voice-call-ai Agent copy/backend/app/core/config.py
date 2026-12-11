@@ -98,6 +98,12 @@ class Settings(BaseSettings):
     ANDROID_SMS_GATEWAY_PASSWORD: str = ""
     ANDROID_SMS_GATEWAY_SIM_NUMBER: str = "1"
 
+    # Official Meta WhatsApp Cloud API (used by standalone Ops Agent)
+    WHATSAPP_ACCESS_TOKEN: str = ""
+    WHATSAPP_PHONE_NUMBER_ID: str = ""
+    WHATSAPP_API_VERSION: str = "v21.0"
+    WHATSAPP_DEFAULT_TEMPLATE: str = "hello_world"
+
     @property
     def cors_origins_list(self) -> List[str]:
         return [origin.strip() for origin in self.CORS_ORIGINS.split(",") if origin.strip()]

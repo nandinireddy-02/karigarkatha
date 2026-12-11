@@ -49,7 +49,8 @@ type AppState = {
   setAppLanguage: (code: string) => void
   finishSetup: () => void
   addKarigar: (k: Omit<Karigar, 'id'>) => Karigar
-  updateKarigarPhone: (karigarId: string, phone: string | null) => void
+  updateKarigarPhone: (karigarId: string, phone: string | null, language?: string | null) => void
+  updateOrderCustomer: (orderNo: string, patch: { customerName?: string; customerPhone?: string }) => void
   markLedgerOtpVerified: (
     entryNo: number,
     meta: { otpVerifiedAt: string; verificationToken: string; otpMaskedPhone: string },
@@ -60,7 +61,16 @@ type AppState = {
     meta: { otpVerifiedAt: string; verificationToken: string; otpMaskedPhone: string },
   ) => void
   /** New order waiting for gold; numbered after the highest existing "#A-…". */
-  createOrder: (o: { karigarId: string; item: string; wedding: Date | null; due: Date }) => Order
+  createOrder: (o: {
+    karigarId: string
+    item: string
+    wedding: Date | null
+    due: Date
+    weightGrams?: number
+    wastagePct?: number
+    customerName?: string
+    customerPhone?: string
+  }) => Order
   startIssue: (karigarId: string, orderNo: string) => void
   updateIssue: (patch: Partial<IssueDraft>) => void
   /** Appends the "Gold out" ledger entry (append-only, hash-linked) and returns the result. */
@@ -78,9 +88,9 @@ type AppState = {
   /** Thumb confirmed: appends piece-in, scrap-in and allowed-wastage entries and runs the check. */
   commitReceive: (scrap: number) => ReceiveResult | null
 
-  /** Owner approves the agent's draft; the karigar's approval arrives on his own channel. */
+  /** Owner approves the agent's draft; karigar approval is recorded via real SMS OTP / agent confirmation. */
   approveStatement: (karigarId: string, period: string) => void
-  /** Owner approves the month's bill and pays it as soon as the karigar approves on his own channel. */
+  /** Owner approves the month's bill and pays once karigar SMS OTP verification is confirmed. */
   approveAndPay: (karigarId: string, period: string) => void
   raiseQuestion: (karigarId: string, period: string, text: string) => void
   /** Owner records the payment: a 0 g note entry is appended to the shared ledger. */
@@ -88,9 +98,6 @@ type AppState = {
   /** Back to the sample data (keeps the app language). */
   resetSampleData: () => void
 }
-
-/** Demo: how long the karigar takes to approve on WhatsApp / SMS / voice call / at the box. */
-const KARIGAR_APPROVAL_MS = 2500
 
 function upsertSettlement(list: Settlement[], karigarId: string, period: string, patch: Partial<Settlement>): Settlement[] {
   const found = list.some((x) => x.karigarId === karigarId && x.period === period)
@@ -139,9 +146,22 @@ export const useAppStore = create<AppState>()(
     return karigar
   },
 
-  updateKarigarPhone: (karigarId, phone) =>
+  updateKarigarPhone: (karigarId, phone, language) =>
     set((s) => ({
-      karigars: s.karigars.map((k) => (k.id === karigarId ? { ...k, phone: phone?.trim() || null } : k)),
+      karigars: s.karigars.map((k) =>
+        k.id === karigarId
+          ? {
+              ...k,
+              phone: phone?.trim() || null,
+              ...(language !== undefined ? { language } : {}),
+            }
+          : k,
+      ),
+    })),
+
+  updateOrderCustomer: (orderNo, patch) =>
+    set((s) => ({
+      orders: s.orders.map((o) => (o.no === orderNo ? { ...o, ...patch } : o)),
     })),
 
   markLedgerOtpVerified: (entryNo, meta) =>
@@ -159,29 +179,58 @@ export const useAppStore = create<AppState>()(
       ),
     })),
 
-  markSettlementOtpVerified: (karigarId, period, meta) =>
+  markSettlementOtpVerified: (karigarId, period, meta) => {
+    const existing = get().settlements.find((x) => x.karigarId === karigarId && x.period === period)
+    const nextStatus: Settlement['status'] =
+      existing?.status === 'paid'
+        ? 'paid'
+        : existing?.status === 'ownerApproved' || existing?.status === 'approved'
+          ? 'approved'
+          : (existing?.status ?? 'draft')
     set((s) => ({
       settlements: upsertSettlement(s.settlements, karigarId, period, {
+        status: nextStatus,
+        karigarApprovedAt: nextStatus === 'approved' ? now() : existing?.karigarApprovedAt,
         otpVerified: true,
         otpVerifiedAt: meta.otpVerifiedAt,
         verificationToken: meta.verificationToken,
         otpMaskedPhone: meta.otpMaskedPhone,
       }),
-    })),
+    }))
+  },
 
-  createOrder: ({ karigarId, item, wedding, due }) => {
-    const top = get().orders.reduce((m, o) => Math.max(m, Number(o.no.match(/\d+/)?.[0] ?? 0)), 0)
+  createOrder: ({ karigarId, item, wedding, due, weightGrams, wastagePct, customerName, customerPhone }) => {
+    const { orders, ledger } = get()
+    const top = orders.reduce((m, o) => Math.max(m, Number(o.no.match(/\d+/)?.[0] ?? 0)), 0)
+    const hasWeight = typeof weightGrams === 'number' && weightGrams > 0
     const order: Order = {
       no: `#A-${top + 1}`,
       item: item.trim() || null,
       karigarId,
-      status: 'new',
+      status: hasWeight ? 'inProgress' : 'new',
       purity: '22K',
-      wastagePct: 2,
+      wastagePct: typeof wastagePct === 'number' ? wastagePct : 2,
       due,
       wedding,
+      ...(customerName?.trim() ? { customerName: customerName.trim() } : {}),
+      ...(customerPhone?.trim() ? { customerPhone: customerPhone.trim() } : {}),
     }
-    set((s) => ({ orders: [...s.orders, order] }))
+    if (hasWeight) {
+      const entry: LedgerEntry = {
+        no: (ledger.at(-1)?.no ?? 0) + 1,
+        karigarId,
+        orderNo: order.no,
+        kind: 'goldOut',
+        grams: weightGrams,
+        at: now(),
+        proof: 'owner',
+        manualWeight: true,
+      }
+      set((s) => ({ orders: [...s.orders, order], ledger: [...s.ledger, entry] }))
+      void sealEntry(entry.no)
+    } else {
+      set((s) => ({ orders: [...s.orders, order] }))
+    }
     return order
   },
 
@@ -321,30 +370,38 @@ export const useAppStore = create<AppState>()(
   },
 
   approveStatement: (karigarId, period) => {
+    const st = get().settlements.find((x) => x.karigarId === karigarId && x.period === period)
+    if (st?.otpVerified) {
+      set((s) => ({
+        settlements: upsertSettlement(s.settlements, karigarId, period, {
+          status: 'approved',
+          ownerApprovedAt: now(),
+          karigarApprovedAt: st.karigarApprovedAt ?? now(),
+        }),
+      }))
+      return
+    }
     set((s) => ({
       settlements: upsertSettlement(s.settlements, karigarId, period, { status: 'ownerApproved', ownerApprovedAt: now() }),
     }))
-    setTimeout(() => {
-      const st = get().settlements.find((x) => x.karigarId === karigarId && x.period === period)
-      if (st?.status !== 'ownerApproved') return
-      set((s) => ({
-        settlements: upsertSettlement(s.settlements, karigarId, period, { status: 'approved', karigarApprovedAt: now() }),
-      }))
-    }, KARIGAR_APPROVAL_MS)
   },
 
   approveAndPay: (karigarId, period) => {
+    const st = get().settlements.find((x) => x.karigarId === karigarId && x.period === period)
+    if (st?.otpVerified) {
+      set((s) => ({
+        settlements: upsertSettlement(s.settlements, karigarId, period, {
+          status: 'approved',
+          ownerApprovedAt: st.ownerApprovedAt ?? now(),
+          karigarApprovedAt: st.karigarApprovedAt ?? now(),
+        }),
+      }))
+      get().markPaid(karigarId, period)
+      return
+    }
     set((s) => ({
       settlements: upsertSettlement(s.settlements, karigarId, period, { status: 'ownerApproved', ownerApprovedAt: now() }),
     }))
-    setTimeout(() => {
-      const st = get().settlements.find((x) => x.karigarId === karigarId && x.period === period)
-      if (st?.status !== 'ownerApproved') return
-      set((s) => ({
-        settlements: upsertSettlement(s.settlements, karigarId, period, { status: 'approved', karigarApprovedAt: now() }),
-      }))
-      get().markPaid(karigarId, period)
-    }, KARIGAR_APPROVAL_MS)
   },
 
   raiseQuestion: (karigarId, period, text) =>
@@ -381,14 +438,51 @@ export const useAppStore = create<AppState>()(
   },
 }),
     {
-      // Only the shop profile is kept across reloads (who signed up, shop name, city, plan).
       name: 'karigarkhata-shop',
       storage: createJSONStorage(() => localStorage),
-      partialize: (s) => ({ shop: s.shop }),
-      merge: (persisted, current) => ({
-        ...current,
-        shop: { ...current.shop, ...((persisted as Partial<AppState> | undefined)?.shop ?? {}) },
+      partialize: (s) => ({
+        shop: s.shop,
+        karigars: s.karigars,
+        orders: s.orders,
+        ledger: s.ledger,
+        settlements: s.settlements,
+        events: s.events,
       }),
+      merge: (persisted, current) => {
+        const p = (persisted as Partial<AppState> | undefined) ?? {}
+        const toDate = (v: unknown) => (v instanceof Date ? v : v ? new Date(String(v)) : undefined)
+        return {
+          ...current,
+          shop: { ...current.shop, ...(p.shop ?? {}) },
+          karigars: Array.isArray(p.karigars) && p.karigars.length > 0 ? p.karigars : current.karigars,
+          orders: Array.isArray(p.orders) && p.orders.length > 0
+            ? p.orders.map((o) => ({
+                ...o,
+                due: toDate(o.due) ?? now(),
+                wedding: o.wedding ? (toDate(o.wedding) ?? null) : null,
+                pickup: o.pickup ? (toDate(o.pickup) ?? null) : o.pickup,
+              }))
+            : current.orders,
+          ledger: Array.isArray(p.ledger) && p.ledger.length > 0
+            ? p.ledger.map((e) => ({ ...e, at: toDate(e.at) ?? now() }))
+            : current.ledger,
+          settlements: Array.isArray(p.settlements)
+            ? p.settlements.map((st) => ({
+                ...st,
+                ownerApprovedAt: toDate(st.ownerApprovedAt),
+                karigarApprovedAt: toDate(st.karigarApprovedAt),
+                paidAt: toDate(st.paidAt),
+              }))
+            : current.settlements,
+          events: Array.isArray(p.events)
+            ? p.events.map((ev) => ({
+                ...ev,
+                at: toDate(ev.at) ?? now(),
+                ...('date' in ev && ev.date ? { date: toDate(ev.date) ?? now() } : {}),
+              })) as OrderEvent[]
+            : current.events,
+        }
+      },
     },
   ),
 )

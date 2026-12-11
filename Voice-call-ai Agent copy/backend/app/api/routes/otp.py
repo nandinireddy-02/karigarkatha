@@ -12,7 +12,7 @@ router = APIRouter(prefix="/otp", tags=["SMS OTP"])
 
 class OtpSendRequest(BaseModel):
     phone: str
-    purpose: Literal["gold_handover", "settlement", "login", "test"]
+    purpose: Literal["gold_handover", "settlement", "login", "test", "work_record_consent"]
     karigar_name: Optional[str] = None
     gold_grams: Optional[float] = None
     language: Optional[str] = "English"

@@ -26,6 +26,7 @@ const PURPOSE_LABELS: Record<OtpPurpose, string> = {
   settlement: 'Month-End Settlement Approval',
   login: 'Owner Login Verification',
   test: 'Live SMS Gateway Test',
+  work_record_consent: 'Work Record Sharing Consent',
 }
 
 function formatTimer(seconds: number): string {

@@ -19,6 +19,7 @@ export const paths = {
   settings: '/app/settings',
   ownerProfile: '/app/owner-profile',
   voiceAi: '/app/voice-ai',
+  opsAgent: '/app/ops-agent',
   handover: '/app/handover',
   handoverGive: '/app/handover/give',
   handoverReceive: '/app/handover/receive',

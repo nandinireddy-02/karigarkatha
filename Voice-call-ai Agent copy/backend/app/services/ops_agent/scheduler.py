@@ -1,0 +1,159 @@
+from __future__ import annotations
+
+import asyncio
+import logging
+import os
+from datetime import date, datetime
+from typing import Any, Dict, List, Optional
+
+from app.services.ops_agent.agent import karigar_ops_agent
+from app.services.ops_agent.audit_store import scheduler_jobs_store
+
+logger = logging.getLogger(__name__)
+
+
+def _parse_date(val: Optional[str]) -> Optional[date]:
+    if not val:
+        return None
+    try:
+        return datetime.strptime(str(val).strip()[:10], "%Y-%m-%d").date()
+    except ValueError:
+        return None
+
+
+class OpsDailyScheduler:
+    """Lightweight asyncio daily deadline check loop for the standalone Ops Agent."""
+
+    def __init__(self) -> None:
+        self._task: Optional[asyncio.Task] = None
+        self._running = False
+
+    def status(self) -> Dict[str, Any]:
+        state = scheduler_jobs_store.read_state()
+        return {
+            "running": self._running,
+            "lead_days": state.get("lead_days", 3),
+            "tracked_jobs_count": len(state.get("jobs", [])),
+            "last_run_at": state.get("last_run_at"),
+            "last_run_summary": state.get("last_run_summary"),
+            "jobs": state.get("jobs", []),
+        }
+
+    def sync_jobs(self, jobs: List[Dict[str, Any]], lead_days: Optional[int] = None) -> Dict[str, Any]:
+        state = scheduler_jobs_store.save_jobs(jobs, lead_days=lead_days)
+        return {
+            "tracked_jobs_count": len(state.get("jobs", [])),
+            "lead_days": state.get("lead_days", 3),
+            "jobs": state.get("jobs", []),
+        }
+
+    async def run_now(
+        self,
+        *,
+        send_real_sms: bool = False,
+        lead_days: Optional[int] = None,
+        reference_date: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        state = scheduler_jobs_store.read_state()
+        effective_lead = lead_days if lead_days is not None else int(state.get("lead_days", 3))
+        today_d = _parse_date(reference_date) or date.today()
+        jobs: List[Dict[str, Any]] = state.get("jobs", [])
+
+        due_soon_alerts: List[Dict[str, Any]] = []
+        wedding_risk_alerts: List[Dict[str, Any]] = []
+        dispatched: List[Dict[str, Any]] = []
+
+        for job in jobs:
+            if str(job.get("status", "inProgress")) == "returned":
+                continue
+            due_d = _parse_date(job.get("due_date"))
+            if not due_d:
+                continue
+            days_until_due = (due_d - today_d).days
+            wedding_d = _parse_date(job.get("wedding_date"))
+            wedding_risk = bool(wedding_d and (wedding_d - due_d).days <= 2)
+
+            if wedding_risk:
+                wedding_risk_alerts.append(
+                    {
+                        "order_no": job.get("order_no"),
+                        "karigar_name": job.get("karigar_name"),
+                        "due_date": due_d.isoformat(),
+                        "wedding_date": wedding_d.isoformat() if wedding_d else None,
+                    }
+                )
+
+            if days_until_due <= effective_lead:
+                due_soon_alerts.append(
+                    {
+                        "order_no": job.get("order_no"),
+                        "karigar_name": job.get("karigar_name"),
+                        "days_until_due": days_until_due,
+                        "wedding_risk": wedding_risk,
+                    }
+                )
+                res = await karigar_ops_agent.run_task(
+                    "karigar_deadline_reminder",
+                    {
+                        "order_no": job.get("order_no"),
+                        "karigar_name": job.get("karigar_name"),
+                        "karigar_phone": job.get("karigar_phone"),
+                        "karigar_language": job.get("karigar_language", "English"),
+                        "item_name": job.get("item_name", "Jewellery piece"),
+                        "gold_grams": job.get("gold_grams", 0.0),
+                        "due_date": due_d.isoformat(),
+                        "send_real_sms": send_real_sms,
+                    },
+                    event_type="daily_check",
+                )
+                dispatched.append(
+                    {
+                        "order_no": job.get("order_no"),
+                        "delivery_status": res.get("delivery", {}).get("status"),
+                        "sms_preview": res.get("sms_text"),
+                    }
+                )
+
+        summary = {
+            "reference_date": today_d.isoformat(),
+            "lead_days": effective_lead,
+            "send_real_sms": send_real_sms,
+            "jobs_checked": len(jobs),
+            "due_soon_count": len(due_soon_alerts),
+            "wedding_risk_count": len(wedding_risk_alerts),
+            "due_soon_alerts": due_soon_alerts,
+            "wedding_risk_alerts": wedding_risk_alerts,
+            "dispatched": dispatched,
+        }
+        scheduler_jobs_store.record_run(summary, lead_days=effective_lead)
+        return summary
+
+    async def _loop(self) -> None:
+        while self._running:
+            try:
+                await asyncio.sleep(6 * 60 * 60)  # Check every 6 hours
+                if self._running:
+                    await self.run_now(send_real_sms=False)
+            except asyncio.CancelledError:
+                break
+            except Exception:
+                logger.exception("OpsDailyScheduler background iteration failed")
+
+    async def start(self) -> None:
+        if os.getenv("PYTEST_CURRENT_TEST") or self._running:
+            return
+        self._running = True
+        self._task = asyncio.create_task(self._loop(), name="karigar-ops-daily-scheduler")
+
+    async def stop(self) -> None:
+        self._running = False
+        if self._task:
+            self._task.cancel()
+            try:
+                await self._task
+            except asyncio.CancelledError:
+                pass
+            self._task = None
+
+
+ops_daily_scheduler = OpsDailyScheduler()
