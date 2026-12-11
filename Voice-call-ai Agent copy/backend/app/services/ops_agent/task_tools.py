@@ -239,14 +239,14 @@ def _build_karigar_reminder_sms(
     g = _fmt_grams(gold_grams)
     due = _fmt_date(due_date_str)
     templates = {
-        "English": f"KarigarKhata: Namaste {first}, order {order_no} ({item_name}, {g}) is due on {due}. Reply 1 if on time, or 2 with extra days needed.",
-        "Telugu": f"KarigarKhata: నమస్తే {first} గారు, ఆర్డర్ {order_no} ({item_name}, {g}) గడువు {due}. సమయానికి సిద్ధమైతే 1, మరికొన్ని రోజులు కావాలంటే 2 అని రిప్లై ఇవ్వండి.",
-        "Hindi": f"KarigarKhata: नमस्ते {first} जी, ऑर्डर {order_no} ({item_name}, {g}) की तारीख {due} है। समय पर हो तो 1 भेजें, या और दिन चाहिए तो 2 लिखकर भेजें।",
-        "Bengali": f"KarigarKhata: নমস্কার {first}, অর্ডার {order_no} ({item_name}, {g}) জমার তারিখ {due}। ঠিক সময়ে হলে 1 লিখুন, আরও দিন লাগলে 2 লিখে জানান।",
-        "Tamil": f"KarigarKhata: வணக்கம் {first}, ஆர்டர் {order_no} ({item_name}, {g}) கடைசி தேதி {due}. சரியான நேரத்தில் முடிந்தால் 1, கூடுதல் நாட்கள் தேவைப்பட்டால் 2 என பதிலளிக்கவும்.",
-        "Marathi": f"KarigarKhata: नमस्कार {first}, ऑर्डर {order_no} ({item_name}, {g}) देण्याची तारीख {due} आहे. वेळेवर होणार असल्यास 1 पाठवा, किंवा जादा दिवस हवे असल्यास 2 कळवा.",
-        "Gujarati": f"KarigarKhata: નમસ્તે {first}, ઓર્ડર {order_no} ({item_name}, {g}) ની તારીખ {due} છે. સમયસર હોય તો 1 મોકલો, વધુ દિવસ જોઈએ તો 2 લખીને જણાવો.",
-        "Kannada": f"KarigarKhata: ನಮಸ್ಕಾರ {first}, ಆರ್ಡರ್ {order_no} ({item_name}, {g}) ಕೊನೆಯ ದಿನಾಂಕ {due}. ಸಮಯಕ್ಕೆ ಸಿದ್ಧವಾದರೆ 1, ಹೆಚ್ಚುವರಿ ದಿನ ಬೇಕಾದರೆ 2 ಎಂದು ಕಳುಹಿಸಿ.",
+        "English": f"✨ *KarigarKhata — Karigar Work Update*\n\nNamaste {first}, order *{order_no}* ({item_name}, {g}) is due on *{due}*. Reply 1 if on time, or 2 with extra days needed.\n\n_— KarigarKhata Desk_",
+        "Telugu": f"✨ *KarigarKhata — Karigar Work Update*\n\nనమస్తే {first} గారు, ఆర్డర్ *{order_no}* ({item_name}, {g}) గడువు *{due}*. సమయానికి సిద్ధమైతే 1, మరికొన్ని రోజులు కావాలంటే 2 అని రిప్లై ఇవ్వండి.\n\n_— KarigarKhata Desk_",
+        "Hindi": f"✨ *KarigarKhata — Karigar Work Update*\n\nनमस्ते {first} जी, ऑर्डर *{order_no}* ({item_name}, {g}) की तारीख *{due}* है। समय पर हो तो 1 भेजें, या और दिन चाहिए तो 2 लिखकर भेजें।\n\n_— KarigarKhata Desk_",
+        "Bengali": f"✨ *KarigarKhata — Karigar Work Update*\n\nনমস্কার {first}, অর্ডার *{order_no}* ({item_name}, {g}) জমার তারিখ *{due}*। ঠিক সময়ে হলে 1 লিখুন, আরও দিন লাগলে 2 লিখে জানান।\n\n_— KarigarKhata Desk_",
+        "Tamil": f"✨ *KarigarKhata — Karigar Work Update*\n\nவணக்கம் {first}, ஆர்டர் *{order_no}* ({item_name}, {g}) கடைசி தேதி *{due}*. சரியான நேரத்தில் முடிந்தால் 1, கூடுதல் நாட்கள் தேவைப்பட்டால் 2 என பதிலளிக்கவும்.\n\n_— KarigarKhata Desk_",
+        "Marathi": f"✨ *KarigarKhata — Karigar Work Update*\n\nनमस्कार {first}, ऑर्डर *{order_no}* ({item_name}, {g}) देण्याची तारीख *{due}* आहे. वेळेवर होणार असल्यास 1 पाठवा, किंवा जादा दिवस हवे असल्यास 2 कळवा.\n\n_— KarigarKhata Desk_",
+        "Gujarati": f"✨ *KarigarKhata — Karigar Work Update*\n\nનમસ્તે {first}, ઓર્ડર *{order_no}* ({item_name}, {g}) ની તારીખ *{due}* છે. સમયસર હોય તો 1 મોકલો, વધુ દિવસ જોઈએ તો 2 લખીને જણાવો.\n\n_— KarigarKhata Desk_",
+        "Kannada": f"✨ *KarigarKhata — Karigar Work Update*\n\nನಮಸ್ಕಾರ {first}, ಆರ್ಡರ್ *{order_no}* ({item_name}, {g}) ಕೊನೆಯ ದಿನಾಂಕ *{due}*. ಸಮಯಕ್ಕೆ ಸಿದ್ಧವಾದರೆ 1, ಹೆಚ್ಚುವರಿ ದಿನ ಬೇಕಾದರೆ 2 ಎಂದು ಕಳುಹಿಸಿ.\n\n_— KarigarKhata Desk_",
     }
     return templates.get(lang, templates["English"])
 
@@ -262,7 +262,7 @@ async def run_karigar_deadline_reminder(payload: Dict[str, Any]) -> Dict[str, An
     channel = str(payload.get("channel") or "sms")
     send_live = _is_live(payload)
 
-    sms_text = _build_karigar_reminder_sms(
+    sms_text = str(payload.get("custom_message") or "").strip() or _build_karigar_reminder_sms(
         lang=lang,
         karigar_name=karigar_name,
         order_no=order_no,
@@ -296,22 +296,42 @@ def _build_customer_update_text(
     expected_date_str: Optional[str],
     wedding_date_str: Optional[str],
 ) -> str:
-    cust = (customer_name or "Valued Customer").strip()
+    cust = (customer_name or "").strip()
+    greeting = (
+        "Namaste 🙏,"
+        if not cust or cust.lower() in ("bridal customer", "valued customer", "customer")
+        else f"Namaste {cust} garu 🙏,"
+    )
     due_fmt = _fmt_date(expected_date_str)
     wedding_note = f" (for wedding on {_fmt_date(wedding_date_str)})" if wedding_date_str else ""
     if update_type == "ready_for_pickup":
         return (
-            f"{shop_name} via KarigarKhata: Namaste {cust}, your {item_name} "
-            f"(Order {order_no}){wedding_note} is ready for pickup! Please visit the shop at your convenience."
+            f"✨ *KarigarKhata — Order Ready for Pickup*\n\n"
+            f"{greeting}\n"
+            f"Great news! Our artisan has completed your *{item_name}* · Order *{order_no}*{wedding_note}.\n\n"
+            f"🔨 *Current Stage:* Ready for Showroom Pickup (100% complete)\n"
+            f"📅 *Expected Ready:* *{due_fmt}*\n\n"
+            f"Please visit our showroom at your convenience.\n\n"
+            f"_— Team KarigarKhata_"
         )
     if update_type == "deadline_update":
         return (
-            f"{shop_name} via KarigarKhata: Namaste {cust}, your {item_name} "
-            f"(Order {order_no}){wedding_note} is being crafted. Updated expected ready date: {due_fmt}."
+            f"✨ *KarigarKhata — Delivery Schedule Update*\n\n"
+            f"{greeting}\n"
+            f"We just checked in with our artisan on your *{item_name}* · Order *{order_no}*{wedding_note}.\n\n"
+            f"🔨 *Current Stage:* Careful Handcrafting in Progress\n"
+            f"📅 *Expected Ready:* *{due_fmt}*\n\n"
+            f"Thank you for your patience — we'll notify you as soon as it is ready.\n\n"
+            f"_— Team KarigarKhata_"
         )
     return (
-        f"{shop_name} via KarigarKhata: Namaste {cust}, your {item_name} "
-        f"(Order {order_no}){wedding_note} is in progress. Expected ready date: {due_fmt}."
+        f"✨ *KarigarKhata — Live Craftsmanship Update*\n\n"
+        f"{greeting}\n"
+        f"We just checked in with our artisan on your *{item_name}* · Order *{order_no}*{wedding_note}.\n\n"
+        f"🔨 *Current Stage:* Crafting in Progress\n"
+        f"📅 *Expected Ready:* *{due_fmt}*\n\n"
+        f"We'll send your next update once final finishing is complete.\n\n"
+        f"_— Team KarigarKhata_"
     )
 
 
@@ -327,7 +347,7 @@ async def run_customer_work_update(payload: Dict[str, Any]) -> Dict[str, Any]:
     channel = str(payload.get("channel") or "sms")
     send_live = _is_live(payload)
 
-    message_text = _build_customer_update_text(
+    message_text = str(payload.get("custom_message") or "").strip() or _build_customer_update_text(
         shop_name=shop_name,
         customer_name=customer_name,
         order_no=order_no,
@@ -360,14 +380,19 @@ async def run_customer_work_update(payload: Dict[str, Any]) -> Dict[str, Any]:
 # Task 3: sync_deadline_notify_both (Priority Dual-Notify Task)
 # ---------------------------------------------------------------------------
 async def run_sync_deadline_notify_both(payload: Dict[str, Any]) -> Dict[str, Any]:
-    karigar_res = await run_karigar_deadline_reminder(payload)
-    customer_res = await run_customer_work_update(
-        {
-            **payload,
-            "update_type": payload.get("update_type") or "deadline_update",
-            "expected_date": payload.get("expected_date") or payload.get("due_date"),
-        }
-    )
+    k_payload = {**payload}
+    if payload.get("karigar_custom_message"):
+        k_payload["custom_message"] = payload["karigar_custom_message"]
+    karigar_res = await run_karigar_deadline_reminder(k_payload)
+
+    c_payload = {
+        **payload,
+        "update_type": payload.get("update_type") or "deadline_update",
+        "expected_date": payload.get("expected_date") or payload.get("due_date"),
+    }
+    if payload.get("customer_custom_message"):
+        c_payload["custom_message"] = payload["customer_custom_message"]
+    customer_res = await run_customer_work_update(c_payload)
     return {
         "task_type": "sync_deadline_notify_both",
         "order_no": karigar_res["order_no"],

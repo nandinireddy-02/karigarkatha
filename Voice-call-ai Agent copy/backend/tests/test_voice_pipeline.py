@@ -233,3 +233,145 @@ def test_multilingual_greetings_voice_map_and_unicode_guards():
         )
         is not None
     )
+
+
+@pytest.mark.asyncio
+async def test_pin_to_pin_gold_record_tts_speed_and_auto_hangup(tmp_path, monkeypatch):
+    from app.integrations.telephony import asterisk_ari_listener, rtp_bridge
+    from app.services.speech.call_history_store import CallHistoryStore
+    from app.services.speech.lyzr_voice_pipeline import LocalPiperTts, lyzr_voice_pipeline
+
+    # 1. Verify faster 1.18x female TTS speed setting
+    assert LocalPiperTts._EDGE_RATE == "+18%"
+
+    # 2. Verify pin-to-pin greeting & LLM prompt include exact gold_weight_grams, item, order_id, due_date
+    order_record = {
+        "order_id": "#A-118",
+        "item": "Bridal Necklace",
+        "gold_weight_grams": 32.5,
+        "due_date": "2026-12-15",
+    }
+    greeting_te = CreditSafeLyzrBrain.build_greeting("Suresh Das", "Telugu", order_record=order_record)
+    assert "32.5g" in greeting_te
+    assert "Bridal Necklace" in greeting_te
+    assert "#A-118" in greeting_te
+    assert "2026-12-15" in greeting_te
+
+    brain = CreditSafeLyzrBrain()
+    monkeypatch.setattr(settings, "LYZR_API_KEY", "test-key")
+    monkeypatch.setattr(settings, "LYZR_AGENT_ID", "6b157282906b7e7b383facfb")
+
+    captured_prompts = []
+
+    async def fake_turn(**kwargs):
+        captured_prompts.append(kwargs["base_prompt"])
+        return LyzrChatResponse(
+            success=True,
+            response_text="Thank you, noted for tomorrow evening. Goodbye! [END_CALL]",
+        )
+
+    with patch("app.services.speech.lyzr_voice_pipeline.lyzr_voice_service.run_conversation_turn", new=fake_turn):
+        reply = await brain.generate_reply(
+            call_id="c-pin",
+            user_text="Polishing 80% done, ready tomorrow evening.",
+            contact_name="Suresh Das",
+            language="English",
+            order_record=order_record,
+        )
+
+    assert "32.50g" in captured_prompts[0]
+    assert "Bridal Necklace" in captured_prompts[0]
+    assert "#A-118" in captured_prompts[0]
+    assert "2026-12-15" in captured_prompts[0]
+    # [END_CALL] stripped cleanly before TTS, and last_should_end_call flagged
+    assert reply == "Thank you, noted for tomorrow evening. Goodbye!"
+    assert "[END_CALL]" not in reply
+    assert brain.last_should_end_call is True
+
+    # 3. Verify _speak_text(end_call_after=True) triggers ARI hangup & saves status="completed"
+    test_history = CallHistoryStore(path=tmp_path / "call_logs.json")
+    monkeypatch.setattr(rtp_bridge, "call_history_store", test_history)
+    monkeypatch.setattr(
+        lyzr_voice_pipeline.tts,
+        "synthesize_ulaw_async",
+        AsyncMock(return_value=b"\x7f" * 320),
+    )
+    mock_hangup = AsyncMock(return_value=1)
+    monkeypatch.setattr(asterisk_ari_listener.ari_event_manager, "hangup_active_calls", mock_hangup)
+
+    srv = RtpEchoBridgeServer()
+    srv.configure_session(
+        mode="ai_voice",
+        call_id="call-auto-end",
+        contact_name="Suresh Das",
+        language="English",
+        order_record=order_record,
+    )
+    srv.call_turns.append({"role": "ai", "text": reply, "timestamp": "2026-12-11T18:30:00Z"})
+
+    await srv._speak_text(reply, language="English", end_call_after=True)
+
+    assert mock_hangup.await_count == 1
+    assert srv.call_state == "idle"
+    saved = test_history.list_call_logs()
+    assert len(saved) == 1
+    assert saved[0]["call_id"] == "call-auto-end"
+    assert saved[0]["status"] == "completed"
+
+
+
+@pytest.mark.asyncio
+async def test_kokoro_tts_voice_selection_conversion_and_fallback(monkeypatch):
+    import numpy as np
+    from app.services.speech.kokoro_tts import KokoroTtsEngine, _float32_to_pcm16_bytes
+    from app.services.speech.lyzr_voice_pipeline import LocalPiperTts
+
+    engine = KokoroTtsEngine()
+
+    # 1. Voice selection: English & Teluglish -> af_heart/en-us; Hindi -> hf_alpha/hi; Telugu script -> None
+    assert engine.select_voice_and_lang("Hello Suresh, how is the necklace?", "English") == (
+        "af_heart",
+        "en-us",
+    )
+    assert engine.select_voice_and_lang("Namaste Ramesh garu, work entha varaku ayyindi?", "Telugu") == (
+        "af_heart",
+        "en-us",
+    )
+    assert engine.select_voice_and_lang("नमस्ते जी, आपका काम कहाँ तक पहुँचा?", "Hindi") == (
+        "hf_alpha",
+        "hi",
+    )
+    assert engine.select_voice_and_lang("హలో సురేష్ గారు, వర్క్ ఎంతవరకు వచ్చింది?", "Telugu") is None
+
+    # 2. Silence trimming & 24kHz float32 -> 8kHz u-law conversion
+    silence = np.zeros(4800, dtype=np.float32)  # 200ms leading/trailing silence at 24kHz
+    t = np.linspace(0, 0.2, 4800, endpoint=False)
+    tone = (0.3 * np.sin(2 * np.pi * 440.0 * t)).astype(np.float32)
+    samples_24k = np.concatenate([silence, tone, silence])
+    pcm16_24k = _float32_to_pcm16_bytes(samples_24k)
+    assert len(pcm16_24k) == len(samples_24k) * 2
+
+    class FakeKokoro:
+        def create(self, text, voice, speed, lang):
+            assert speed == 1.15
+            return samples_24k, 24000
+
+    monkeypatch.setattr(engine, "_ensure_loaded", lambda: FakeKokoro())
+    ulaw = engine.synthesize_ulaw("Work update please.", language="English")
+    assert ulaw is not None
+    # Trimmed 200ms tone at 8kHz (~1600 bytes + small 20ms pads) < full 600ms (4800 bytes)
+    assert 1200 < len(ulaw) < 2500
+
+    # 3. LocalPiperTts falls back cleanly to Edge-TTS when Kokoro returns None (e.g., Telugu script)
+    monkeypatch.setenv("TTS_PROVIDER", "kokoro")
+    tts = LocalPiperTts()
+    fallback_called = []
+
+    async def fake_edge(text, voice_name=None):
+        fallback_called.append((text, voice_name))
+        return b"\x7f" * 160
+
+    monkeypatch.setattr(tts, "_synthesize_edge_tts_ulaw_async", fake_edge)
+    out = await tts.synthesize_ulaw_async("హలో సురేష్ గారు", language="Telugu")
+    assert out == b"\x7f" * 160
+    assert fallback_called == [("హలో సురేష్ గారు", "te-IN-ShrutiNeural")]

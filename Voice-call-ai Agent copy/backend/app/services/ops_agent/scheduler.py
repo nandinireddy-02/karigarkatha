@@ -8,6 +8,11 @@ from typing import Any, Dict, List, Optional
 
 from app.services.ops_agent.agent import karigar_ops_agent
 from app.services.ops_agent.audit_store import scheduler_jobs_store
+from app.services.ops_agent.autonomous_loop import (
+    analyze_and_notify,
+    get_autopilot_state,
+    trigger_deadline_followup,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -62,6 +67,7 @@ class OpsDailyScheduler:
         due_soon_alerts: List[Dict[str, Any]] = []
         wedding_risk_alerts: List[Dict[str, Any]] = []
         dispatched: List[Dict[str, Any]] = []
+        autopilot_actions: List[Dict[str, Any]] = []
 
         for job in jobs:
             if str(job.get("status", "inProgress")) == "returned":
@@ -82,6 +88,51 @@ class OpsDailyScheduler:
                         "wedding_date": wedding_d.isoformat() if wedding_d else None,
                     }
                 )
+
+            order_no = str(job.get("order_no") or "")
+            ap_state = get_autopilot_state(order_no)
+            ap_status = ap_state.get("stage_status", "idle")
+
+            # Stage 1 (T-2 / T-1 before deadline): auto-run pre_deadline analysis & customer notify
+            if 1 <= days_until_due <= 2 and ap_status == "idle":
+                ap_res = await analyze_and_notify(
+                    {
+                        "order_id": order_no,
+                        "item": job.get("item_name", "Jewellery piece"),
+                        "weight_grams": job.get("gold_grams", 0.0),
+                        "due_date": due_d.isoformat(),
+                        "wedding_date": wedding_d.isoformat() if wedding_d else None,
+                        "karigar_name": job.get("karigar_name", "Karigar"),
+                        "karigar_phone": job.get("karigar_phone"),
+                        "karigar_language": job.get("karigar_language", "English"),
+                        "customer_name": job.get("customer_name") or "Valued Customer",
+                        "customer_phone": job.get("customer_phone"),
+                        "stage": "pre_deadline",
+                        "channel": "whatsapp",
+                        "auto_send": send_real_sms,
+                    }
+                )
+                autopilot_actions.append({"order_no": order_no, "stage": "pre_deadline", "status": ap_res.get("stage_status")})
+
+            # Stage 2 (On deadline): auto-trigger follow-up call if not already triggered
+            if days_until_due == 0 and ap_status not in ("followup_call_in_progress", "final_customer_update_sent"):
+                fu_res = await trigger_deadline_followup(
+                    {
+                        "order_id": order_no,
+                        "item": job.get("item_name", "Jewellery piece"),
+                        "weight_grams": job.get("gold_grams", 0.0),
+                        "due_date": due_d.isoformat(),
+                        "wedding_date": wedding_d.isoformat() if wedding_d else None,
+                        "karigar_name": job.get("karigar_name", "Karigar"),
+                        "karigar_phone": job.get("karigar_phone"),
+                        "karigar_language": job.get("karigar_language", "English"),
+                        "customer_name": job.get("customer_name") or "Valued Customer",
+                        "customer_phone": job.get("customer_phone"),
+                        "channel": "whatsapp",
+                        "auto_send": send_real_sms,
+                    }
+                )
+                autopilot_actions.append({"order_no": order_no, "stage": "on_deadline", "status": fu_res.get("stage_status")})
 
             if days_until_due <= effective_lead:
                 due_soon_alerts.append(
@@ -124,6 +175,7 @@ class OpsDailyScheduler:
             "due_soon_alerts": due_soon_alerts,
             "wedding_risk_alerts": wedding_risk_alerts,
             "dispatched": dispatched,
+            "autopilot_actions": autopilot_actions,
         }
         scheduler_jobs_store.record_run(summary, lead_days=effective_lead)
         return summary

@@ -1,0 +1,177 @@
+{
+  "#A-201": {
+    "order_id": "#A-201",
+    "stage_status": "pre_deadline_sent",
+    "latest_stage": "pre_deadline",
+    "latest_analysis": {
+      "work_stage": "setting",
+      "completion_pct": 65,
+      "on_track_for_deadline": true,
+      "expected_ready_date": "2026-12-13",
+      "wedding_date_risk": false,
+      "owner_private_summary": "[PRE DEADLINE] Order #A-201 (Bridal Bangles, 18.2g) is at 'setting' (65% complete). On track: Yes (Expected 13 Dec 2026).",
+      "customer_whatsapp_message": "*KarigarKhata Jewellers* · Crafting Update\nNamaste Valued Customer,\nYour *Bridal Bangles* (18.2g) (Order *#A-201*) is progressing smoothly in *setting*.\nExpected ready date: *13 Dec 2026*."
+    },
+    "owner_private_summary": "[PRE DEADLINE] Order #A-201 (Bridal Bangles, 18.2g) is at 'setting' (65% complete). On track: Yes (Expected 13 Dec 2026).",
+    "customer_whatsapp_message": "*KarigarKhata Jewellers* · Crafting Update\nNamaste Valued Customer,\nYour *Bridal Bangles* (18.2g) (Order *#A-201*) is progressing smoothly in *setting*.\nExpected ready date: *13 Dec 2026*.",
+    "delivery": {
+      "sent": false,
+      "channel": "whatsapp",
+      "delivery_mode": "preview",
+      "status": "preview",
+      "masked_phone": "preview-only",
+      "gateway_message_id": null,
+      "message_id": null,
+      "needs_24h_unlock": false,
+      "sms_result": null,
+      "whatsapp_result": null,
+      "error": null
+    },
+    "call_id": "1796620907.3",
+    "transcript_source": "call_logs",
+    "updated_at": "2026-12-11T18:02:18.908427+00:00"
+  },
+  "#A-118": {
+    "order_id": "#A-118",
+    "stage_status": "pre_deadline_sent",
+    "latest_stage": "pre_deadline",
+    "latest_analysis": {
+      "work_stage": "in_progress",
+      "completion_pct": null,
+      "on_track_for_deadline": true,
+      "expected_ready_date": "2026-11-30",
+      "date_confirmed_in_call": false,
+      "wedding_date_risk": false,
+      "extracted_work_facts": "yeah my work is going good, what about you? Hello. Hello. Huh? Hello. Yeah, it's your buddy.",
+      "missing_details": [
+        "specific work stage",
+        "completion %",
+        "confirmed ready date"
+      ],
+      "owner_private_summary": "[PRE DEADLINE] Order #A-118 (Necklace, 32.5g) — Stage: 'in_progress' (% not stated in call). Scheduled due: 30 Nov 2026 (not reconfirmed in call). Karigar said: \"yeah my work is going good, what about you? Hello. Hello. Huh? Hello. Yeah, it's your buddy.\".",
+      "customer_whatsapp_message": "✨ *KarigarKhata — Live Craftsmanship Update*\nNamaste Nandini garu 🙏,\nWe just checked in with our artisan on your *Necklace* (32.5g) · Order *#A-118*.\n🔨 *Work Status:* Progressing well (confirmed by our artisan)\n📅 *Scheduled Due Date:* *30 Nov 2026*\nWe'll share another update as soon as your piece moves to final finishing.\n_— Team KarigarKhata_"
+    },
+    "owner_private_summary": "[PRE DEADLINE] Order #A-118 (Necklace, 32.5g) — Stage: 'in_progress' (% not stated in call). Scheduled due: 30 Nov 2026 (not reconfirmed in call). Karigar said: \"yeah my work is going good, what about you? Hello. Hello. Huh? Hello. Yeah, it's your buddy.\".",
+    "customer_whatsapp_message": "✨ *KarigarKhata — Live Craftsmanship Update*\nNamaste Nandini garu 🙏,\nWe just checked in with our artisan on your *Necklace* (32.5g) · Order *#A-118*.\n🔨 *Work Status:* Progressing well (confirmed by our artisan)\n📅 *Scheduled Due Date:* *30 Nov 2026*\nWe'll share another update as soon as your piece moves to final finishing.\n_— Team KarigarKhata_",
+    "delivery": {
+      "sent": true,
+      "channel": "whatsapp",
+      "delivery_mode": "meta_whatsapp_cloud",
+      "status": "sent",
+      "masked_phone": "+91 ******8895",
+      "gateway_message_id": null,
+      "message_id": "wamid.HBgMOTE3ODkzMDg4ODk1FQIAERgSMEMzNkVERjZGMTg4M0ZFMzNDAA==",
+      "needs_24h_unlock": false,
+      "sms_result": null,
+      "whatsapp_result": {
+        "ok": true,
+        "provider": "meta_whatsapp_cloud",
+        "message_id": "wamid.HBgMOTE3ODkzMDg4ODk1FQIAERgSMEMzNkVERjZGMTg4M0ZFMzNDAA==",
+        "error_code": null,
+        "error": null,
+        "needs_24h_unlock": false
+      },
+      "error": null
+    },
+    "call_id": "sample-override",
+    "transcript_source": "sample_transcript",
+    "updated_at": "2026-12-11T21:45:16.043712+00:00",
+    "auto_dispatched": false,
+    "sent_at": "2026-12-11T21:45:16.043018+00:00"
+  },
+  "processed_call_ids": [
+    "1797016993.8",
+    "1797014865.4",
+    "1797013993.0",
+    "1796908133.0",
+    "1796748675.1",
+    "1796623155.15",
+    "1796622940.11",
+    "1796622319.7",
+    "1796620907.3",
+    "1797021417.0",
+    "1797021502.4",
+    "1797025329.0",
+    "1797025526.4"
+  ],
+  "watch_configs": {
+    "#A-118": {
+      "order_id": "#A-118",
+      "item": "Necklace",
+      "weight_grams": 32.45,
+      "due_date": "2026-11-30",
+      "wedding_date": "2026-12-02",
+      "karigar_name": "Suresh Das",
+      "karigar_phone": null,
+      "customer_name": "Nandini",
+      "customer_phone": "+91 7893088895",
+      "channel": "whatsapp",
+      "auto_send": true,
+      "stage": "pre_deadline",
+      "updated_at": "2026-12-11T21:43:35.312959+00:00"
+    },
+    "#A-109": {
+      "order_id": "#A-109",
+      "item": "Bangles (pair)",
+      "weight_grams": 50.0,
+      "due_date": "2026-11-24",
+      "wedding_date": null,
+      "karigar_name": "Anil P.",
+      "karigar_phone": null,
+      "customer_name": "Nandini",
+      "customer_phone": "+91 7893088895",
+      "channel": "whatsapp",
+      "auto_send": true,
+      "stage": "on_deadline",
+      "updated_at": "2026-12-11T21:45:27.019672+00:00"
+    }
+  },
+  "#A-109": {
+    "order_id": "#A-109",
+    "stage_status": "final_customer_update_sent",
+    "latest_stage": "on_deadline",
+    "latest_analysis": {
+      "work_stage": "not_specified",
+      "completion_pct": null,
+      "on_track_for_deadline": true,
+      "expected_ready_date": "2026-11-24",
+      "date_confirmed_in_call": false,
+      "wedding_date_risk": false,
+      "extracted_work_facts": "Yeah, my work is too bad. I need to work more on that. I didn't need at least one one at a time. I hope by the next month. End of the next month.",
+      "missing_details": [
+        "specific work stage",
+        "completion %",
+        "confirmed ready date"
+      ],
+      "owner_private_summary": "[ON DEADLINE] Order #A-109 (Bangles (pair), 50.0g) — Stage: 'not_specified' (% not stated in call). Scheduled due: 24 Nov 2026 (not reconfirmed in call). Karigar said: \"Yeah, my work is too bad. I need to work more on that. I didn't need at least one one at a time. I hope by the next month. End of the next month.\".",
+      "customer_whatsapp_message": "✨ *KarigarKhata — Live Craftsmanship Update*\nNamaste Nandini garu 🙏,\nYour *Bangles (pair)* (50.0g) · Order *#A-109* is active with our workshop.\n🔨 *Work Status:* Order active — a detailed progress update will follow shortly\n📅 *Scheduled Due Date:* *24 Nov 2026*\nThank you for your patience; we'll confirm the exact stage after our next artisan check-in.\n_— Team KarigarKhata_"
+    },
+    "owner_private_summary": "[ON DEADLINE] Order #A-109 (Bangles (pair), 50.0g) — Stage: 'not_specified' (% not stated in call). Scheduled due: 24 Nov 2026 (not reconfirmed in call). Karigar said: \"Yeah, my work is too bad. I need to work more on that. I didn't need at least one one at a time. I hope by the next month. End of the next month.\".",
+    "customer_whatsapp_message": "✨ *KarigarKhata — Live Craftsmanship Update*\nNamaste Nandini garu 🙏,\nYour *Bangles (pair)* (50.0g) · Order *#A-109* is active with our workshop.\n🔨 *Work Status:* Order active — a detailed progress update will follow shortly\n📅 *Scheduled Due Date:* *24 Nov 2026*\nThank you for your patience; we'll confirm the exact stage after our next artisan check-in.\n_— Team KarigarKhata_",
+    "delivery": {
+      "sent": true,
+      "channel": "whatsapp",
+      "delivery_mode": "meta_whatsapp_cloud",
+      "status": "sent",
+      "masked_phone": "+91 ******8895",
+      "gateway_message_id": null,
+      "message_id": "wamid.HBgMOTE3ODkzMDg4ODk1FQIAERgSRDdCRDZDREJBQzAxNUEyRDA2AA==",
+      "needs_24h_unlock": false,
+      "sms_result": null,
+      "whatsapp_result": {
+        "ok": true,
+        "provider": "meta_whatsapp_cloud",
+        "message_id": "wamid.HBgMOTE3ODkzMDg4ODk1FQIAERgSRDdCRDZDREJBQzAxNUEyRDA2AA==",
+        "error_code": null,
+        "error": null,
+        "needs_24h_unlock": false
+      },
+      "error": null
+    },
+    "call_id": "1797025526.4",
+    "transcript_source": "call_logs",
+    "updated_at": "2026-12-11T21:46:33.679908+00:00",
+    "auto_dispatched": false,
+    "sent_at": "2026-12-11T21:46:33.679127+00:00"
+  }
+}

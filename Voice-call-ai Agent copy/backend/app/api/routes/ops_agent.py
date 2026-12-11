@@ -1,12 +1,24 @@
 from __future__ import annotations
 
+from typing import Optional
 from fastapi import APIRouter, HTTPException
 
 from app.services.ops_agent.agent import karigar_ops_agent
 from app.services.ops_agent.audit_store import ops_audit_store
+from app.services.ops_agent.autonomous_loop import (
+    analyze_and_notify,
+    fetch_latest_karigar_transcript,
+    get_autopilot_state,
+    get_watch_configs,
+    save_watch_config,
+    trigger_deadline_followup,
+)
 from app.services.ops_agent.models import (
     SUPPORTED_EVENTS,
     SUPPORTED_TASKS,
+    AutopilotAnalyzeNotifyRequest,
+    AutopilotDeadlineFollowupRequest,
+    AutopilotWatchConfigRequest,
     OpsEventRequest,
     OpsRunRequest,
     SchedulerJobsSyncRequest,
@@ -32,6 +44,7 @@ def get_ops_agent_status() -> dict:
         "supported_tasks": SUPPORTED_TASKS,
         "supported_events": SUPPORTED_EVENTS,
         "whatsapp_configured": whatsapp_client.is_configured(),
+        "whatsapp_api_version": whatsapp_client._api_version(),
         "sms_gateway_configured": sms_gateway_client.is_configured(),
         "scheduler_running": sched["running"],
         "tracked_jobs_count": sched["tracked_jobs_count"],
@@ -151,3 +164,48 @@ async def send_whatsapp_test_template(payload: WhatsAppTestTemplateRequest) -> d
         message_id=res.get("message_id"),
     )
     return {**res, "audit": audit}
+
+
+@router.post("/autopilot/analyze-and-notify")
+async def autopilot_analyze_and_notify(payload: AutopilotAnalyzeNotifyRequest) -> dict:
+    """Stage 1 / Stage 2: Analyze latest Karigar call transcript and send customer-safe WhatsApp/SMS update."""
+    return await analyze_and_notify(payload.model_dump())
+
+
+@router.post("/autopilot/deadline-followup")
+async def autopilot_deadline_followup(payload: AutopilotDeadlineFollowupRequest) -> dict:
+    """Stage 2: Trigger outbound follow-up call via Voice Call Agent HTTP API and watch for completion."""
+    return await trigger_deadline_followup(payload.model_dump())
+
+
+@router.get("/autopilot/latest-call")
+def autopilot_latest_call(
+    karigar_phone: Optional[str] = None,
+    karigar_name: Optional[str] = None,
+    order_id: Optional[str] = None,
+) -> dict:
+    """Read-only lookup of a Karigar's latest voice call from backend/data/call_logs.json."""
+    return fetch_latest_karigar_transcript(
+        karigar_name=karigar_name,
+        karigar_phone=karigar_phone,
+        order_id=order_id,
+    )
+
+
+@router.get("/autopilot/state/{order_id}")
+def autopilot_get_state(order_id: str) -> dict:
+    """Return current 2-stage Auto-Pilot status, analysis, and delivery receipts for an order."""
+    return get_autopilot_state(order_id)
+
+
+@router.post("/autopilot/watch-config")
+def autopilot_save_watch_config(payload: AutopilotWatchConfigRequest) -> dict:
+    """Save active order/recipient Auto-Send watch rule for background call-completion dispatch."""
+    saved = save_watch_config(payload.model_dump())
+    return {"watch_config": saved}
+
+
+@router.get("/autopilot/watch-config")
+def autopilot_list_watch_configs() -> dict:
+    """List persisted Auto-Send watch configurations keyed by order_id."""
+    return {"watch_configs": get_watch_configs()}

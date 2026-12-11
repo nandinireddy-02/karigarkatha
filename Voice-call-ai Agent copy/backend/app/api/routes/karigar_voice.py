@@ -1,3 +1,4 @@
+import asyncio
 from pathlib import Path
 import re
 from typing import Any, Dict, List, Optional
@@ -20,6 +21,13 @@ class KarigarLocalCallRequest(BaseModel):
     contact_name: Optional[str] = None
     context: Optional[str] = None
     language: str = "English"
+    order_id: Optional[str] = None
+    item: Optional[str] = None
+    gold_weight_grams: Optional[float] = None
+    due_date: Optional[str] = None
+    wedding_date: Optional[str] = None
+    current_stage: Optional[str] = None
+    active_orders: Optional[List[Dict[str, Any]]] = None
 
 
 class CallLogUpsertRequest(BaseModel):
@@ -47,13 +55,38 @@ async def trigger_karigar_local_call(payload: KarigarLocalCallRequest) -> dict:
     External numbers are rejected by AsteriskTelephonyProvider.originate_local_extension.
     """
     if payload.mode == "ai_voice":
+        order_record = None
+        if any(
+            v is not None
+            for v in (
+                payload.order_id,
+                payload.item,
+                payload.gold_weight_grams,
+                payload.due_date,
+                payload.wedding_date,
+                payload.current_stage,
+                payload.active_orders,
+            )
+        ):
+            order_record = {
+                "order_id": payload.order_id,
+                "item": payload.item,
+                "gold_weight_grams": payload.gold_weight_grams,
+                "due_date": payload.due_date,
+                "wedding_date": payload.wedding_date,
+                "current_stage": payload.current_stage,
+                "active_orders": payload.active_orders,
+            }
         rtp_echo_server.configure_session(
             mode=payload.mode,
             contact_name=payload.contact_name,
             context=payload.context,
             extension=payload.extension,
             language=payload.language,
+            order_record=order_record,
         )
+        if payload.mode == "ai_voice":
+            asyncio.create_task(rtp_echo_server.prewarm_greeting())
     try:
         result = await AsteriskTelephonyProvider().originate_local_extension(
             payload.extension,

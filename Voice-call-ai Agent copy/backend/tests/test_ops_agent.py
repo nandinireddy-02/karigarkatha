@@ -79,6 +79,8 @@ def test_sync_deadline_notify_both_and_audit(isolated_ops_env):
     assert data["both_dispatched"] is True
     assert data["karigar_notification"]["delivery"]["status"] == "sent"
     assert data["customer_notification"]["delivery"]["status"] == "sent"
+    assert "✨ *KarigarKhata — Karigar Work Update*" in data["karigar_notification"]["sms_text"]
+    assert "_— KarigarKhata Desk_" in data["karigar_notification"]["sms_text"]
     assert "12.50g" in data["karigar_notification"]["sms_text"]
     assert mock_send.await_count == 2
     assert test_audit.count() == 2
@@ -315,6 +317,8 @@ async def test_whatsapp_send_text_success_and_131047(monkeypatch: pytest.MonkeyP
             captured_payloads.append((url, json, headers))
             if json["type"] == "text" and json["text"]["body"] == "trigger_131047":
                 return FakeResponse(400, {"error": {"code": 131047, "message": "Re-engagement message"}})
+            if json["type"] == "text" and json["text"]["body"] == "trigger_190":
+                return FakeResponse(401, {"error": {"code": 190, "message": "Invalid OAuth access token"}})
             return FakeResponse(200, {"messages": [{"id": "wamid.HBgMOTE5ODc2NTQzMjEw"}]})
 
     monkeypatch.setattr(httpx, "AsyncClient", FakeAsyncClient)
@@ -328,6 +332,11 @@ async def test_whatsapp_send_text_success_and_131047(monkeypatch: pytest.MonkeyP
     assert err_res["ok"] is False
     assert err_res["error_code"] == 131047
     assert err_res["needs_24h_unlock"] is True
+
+    exp_res = await client.send_text("9876543210", "trigger_190")
+    assert exp_res["ok"] is False
+    assert exp_res["error_code"] == 190
+    assert "expired" in (exp_res["error"] or "").lower()
 
     tpl_res = await client.send_template("9876543210", template_name="hello_world")
     assert tpl_res["ok"] is True
@@ -406,3 +415,446 @@ def test_sync_deadline_notify_both_whatsapp_and_both_channels(isolated_ops_env, 
     assert mock_wa.await_count == 4
     assert mock_sms.await_count == 2
     assert test_audit.count() == 4
+
+
+def test_custom_message_verbatim_newlines_and_bold(isolated_ops_env, monkeypatch: pytest.MonkeyPatch):
+    client, _, _ = isolated_ops_env
+    from app.services.ops_agent import whatsapp_client as wa_mod
+
+    sent_bodies = []
+
+    async def fake_send(to_phone: str, body: str):
+        sent_bodies.append(body)
+        return {
+            "ok": True,
+            "provider": "meta_whatsapp_cloud",
+            "message_id": "wamid.CUSTOM",
+            "error_code": None,
+            "error": None,
+            "needs_24h_unlock": False,
+        }
+
+    monkeypatch.setattr(wa_mod.whatsapp_client, "send_text", fake_send)
+    custom = "Namaste *Priya*,\nYour *Bridal Necklace* (42.5g) is ready!\nVisit today."
+    resp = client.post(
+        "/api/ops-agent/run",
+        json={
+            "task_type": "customer_work_update",
+            "payload": {
+                "order_no": "#A-401",
+                "customer_name": "Priya",
+                "customer_phone": "9876543210",
+                "channel": "whatsapp",
+                "send_live": True,
+                "custom_message": custom,
+            },
+        },
+    )
+    assert resp.status_code == 200
+    assert sent_bodies[0] == custom
+    assert resp.json()["sms_text"] == custom
+
+
+@pytest.mark.asyncio
+async def test_call_analyzer_redaction_and_wedding_risk():
+    from app.services.ops_agent.call_analyzer import analyze_karigar_call
+
+    transcript = (
+        "Supplier fault and karigar excuse: labour charge ₹500 and wastage 3.5% caused an argument. "
+        "Need 3 extra days to finish polishing."
+    )
+    ctx = {
+        "order_id": "#A-501",
+        "item": "Bridal Haram",
+        "weight_grams": 42.5,
+        "due_date": "2026-12-15",
+        "wedding_date": "2026-12-17",
+        "customer_name": "Kavya",
+        "shop_name": "KarigarKhata",
+    }
+    res = await analyze_karigar_call(transcript, ctx, stage="on_deadline")
+    assert res["on_track_for_deadline"] is False
+    assert res["expected_ready_date"] == "2026-12-18"
+    assert res["wedding_date_risk"] is True
+    msg = res["customer_whatsapp_message"]
+    assert "✨ *KarigarKhata — Delivery Schedule Update*" in msg
+    assert "Namaste Kavya garu 🙏," in msg
+    assert "🔨 *Current Stage:* Careful Handcrafting in Progress" in msg
+    assert "📅 *Expected Ready:* *18 Dec 2026*" in msg
+    assert "_— Team KarigarKhata_" in msg
+    assert "42.5g" in msg
+    # Customer-safe redaction: internal excuses, labour, wastage %, supplier fault must NOT leak
+    c_low = msg.lower()
+    for forbidden in ("excuse", "wastage", "labour", "₹500", "3.5%", "supplier fault", "argument"):
+        assert forbidden not in c_low
+    assert "ALERT" in res["owner_private_summary"]
+
+
+def test_autopilot_analyze_and_followup_endpoints(isolated_ops_env, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    client, _, _ = isolated_ops_env
+    from app.services.ops_agent import autonomous_loop, whatsapp_client as wa_mod
+    import httpx
+
+    monkeypatch.setattr(autonomous_loop, "AUTOPILOT_STATE_FILE", tmp_path / "ops_autopilot_state.json")
+    monkeypatch.setattr(autonomous_loop, "ops_audit_store", isolated_ops_env[1])
+
+    monkeypatch.setattr(
+        wa_mod.whatsapp_client,
+        "send_text",
+        AsyncMock(
+            return_value={
+                "ok": True,
+                "provider": "meta_whatsapp_cloud",
+                "message_id": "wamid.AP_1",
+                "error_code": None,
+                "error": None,
+                "needs_24h_unlock": False,
+            }
+        ),
+    )
+
+    r1 = client.post(
+        "/api/ops-agent/autopilot/analyze-and-notify",
+        json={
+            "order_id": "#A-601",
+            "item": "Gold Bangles",
+            "weight_grams": 28.0,
+            "due_date": "2026-12-18",
+            "karigar_name": "Suresh Das",
+            "customer_name": "Meera",
+            "customer_phone": "9876543210",
+            "stage": "pre_deadline",
+            "channel": "whatsapp",
+            "auto_send": True,
+            "call_transcript": "Polishing is 80% done, 28g bangles will be ready on time.",
+        },
+    )
+    assert r1.status_code == 200
+    d1 = r1.json()
+    assert d1["stage_status"] == "pre_deadline_sent"
+    assert d1["delivery"]["sent"] is True
+    assert d1["delivery"]["message_id"] == "wamid.AP_1"
+    assert "✨ *KarigarKhata — Live Craftsmanship Update*" in d1["analysis"]["customer_whatsapp_message"]
+    assert "Fine Polishing & Buffing (80% complete)" in d1["analysis"]["customer_whatsapp_message"]
+    assert "_— Team KarigarKhata_" in d1["analysis"]["customer_whatsapp_message"]
+
+    st = client.get("/api/ops-agent/autopilot/state/%23A-601")
+    assert st.status_code == 200
+    assert st.json()["stage_status"] == "pre_deadline_sent"
+
+    # Mock outbound HTTP call to Voice Call Agent (zero direct imports)
+    posted_urls = []
+
+    class FakeVoiceResp:
+        status_code = 200
+
+        def json(self):
+            return {"initiated": True, "call_id": "voice_call_99"}
+
+    class FakeVoiceClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def post(self, url, json=None):
+            posted_urls.append((url, json))
+            return FakeVoiceResp()
+
+    monkeypatch.setattr(httpx, "AsyncClient", FakeVoiceClient)
+
+    r2 = client.post(
+        "/api/ops-agent/autopilot/deadline-followup",
+        json={
+            "order_id": "#A-601",
+            "item": "Gold Bangles",
+            "weight_grams": 28.0,
+            "due_date": "2026-12-18",
+            "karigar_name": "Suresh Das",
+            "karigar_language": "Bengali",
+            "customer_name": "Meera",
+            "customer_phone": "9876543210",
+            "channel": "whatsapp",
+            "auto_send": True,
+        },
+    )
+    assert r2.status_code == 200
+    d2 = r2.json()
+    assert d2["call_initiated"] is True
+    assert d2["stage_status"] == "followup_call_in_progress"
+    assert posted_urls[0][0].endswith("/api/karigar-voice/local-call")
+
+
+def test_autopilot_latest_call_and_preview_no_send(isolated_ops_env, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    import json
+    client, _, mock_sms = isolated_ops_env
+    from app.services.ops_agent import autonomous_loop, whatsapp_client as wa_mod
+
+    fake_calls_file = tmp_path / "call_logs.json"
+    fake_calls_file.write_text(
+        json.dumps(
+            [
+                {
+                    "call_id": "call_phone_1",
+                    "contact_name": "Chandu",
+                    "karigar_phone": "+91 98765 43210",
+                    "context": "Order #A-777",
+                    "ended_at": "2026-12-11T18:00:00Z",
+                    "duration_seconds": 45,
+                    "status": "Completed",
+                    "turns": [
+                        {"role": "caller", "text": "Polishing is 80% done, necklace will be ready tomorrow."}
+                    ],
+                },
+                {
+                    "call_id": "call_name_2",
+                    "contact_name": "Suresh Das",
+                    "context": "Order #A-118",
+                    "ended_at": "2026-12-11T18:10:00Z",
+                    "duration_seconds": 30,
+                    "status": "Completed",
+                    "turns": [
+                        {"role": "caller", "text": "Bangles finishing is at 90%, ready on time."}
+                    ],
+                },
+            ]
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(autonomous_loop, "CALL_LOGS_FILE", fake_calls_file)
+    monkeypatch.setattr(autonomous_loop, "AUTOPILOT_STATE_FILE", tmp_path / "ops_autopilot_state.json")
+
+    # 1. Match by 10-digit phone
+    r_phone = client.get("/api/ops-agent/autopilot/latest-call?karigar_phone=9876543210")
+    assert r_phone.status_code == 200
+    d_phone = r_phone.json()
+    assert d_phone["found"] is True
+    assert d_phone["call_id"] == "call_phone_1"
+    assert "Polishing is 80% done" in d_phone["transcript"]
+
+    # 2. Match by karigar_name fallback
+    r_name = client.get("/api/ops-agent/autopilot/latest-call?karigar_name=Suresh%20Das")
+    assert r_name.status_code == 200
+    d_name = r_name.json()
+    assert d_name["found"] is True
+    assert d_name["call_id"] == "call_name_2"
+
+    # 3. No match returns found=False cleanly
+    r_none = client.get("/api/ops-agent/autopilot/latest-call?karigar_name=UnknownKarigar")
+    assert r_none.status_code == 200
+    assert r_none.json()["found"] is False
+
+    # 4. auto_send=False preview returns branded message without calling WhatsApp/SMS
+    mock_wa = AsyncMock()
+    monkeypatch.setattr(wa_mod.whatsapp_client, "send_text", mock_wa)
+    r_prev = client.post(
+        "/api/ops-agent/autopilot/analyze-and-notify",
+        json={
+            "order_id": "#A-777",
+            "item": "Bridal Necklace",
+            "weight_grams": 32.0,
+            "due_date": "2026-12-15",
+            "karigar_name": "Chandu",
+            "karigar_phone": "9876543210",
+            "customer_name": "Priya",
+            "customer_phone": "9123456789",
+            "stage": "pre_deadline",
+            "channel": "whatsapp",
+            "auto_send": False,
+        },
+    )
+    assert r_prev.status_code == 200
+    prev = r_prev.json()
+    assert prev["delivery"] is None
+    assert "✨ *KarigarKhata — Live Craftsmanship Update*" in prev["customer_message"]
+    assert "_— Team KarigarKhata_" in prev["customer_message"]
+    assert mock_wa.await_count == 0
+    assert mock_sms.await_count == 0
+
+
+
+@pytest.mark.asyncio
+async def test_call_analyzer_strict_zero_hallucination():
+    from app.services.ops_agent.call_analyzer import analyze_karigar_call
+
+    order_ctx = {
+        "order_id": "#A-118",
+        "item": "Bridal Necklace",
+        "weight_grams": 32.5,
+        "due_date": "2026-12-15",
+        "customer_name": "Priya",
+    }
+
+    # 1. Vague transcript: must NEVER invent "setting", "65%", or "date_confirmed_in_call=True"
+    vague_res = await analyze_karigar_call(
+        "Coordinator: How is your work coming along?\nKarigar: yeah my work is going good",
+        order_ctx,
+        stage="pre_deadline",
+    )
+    assert vague_res["work_stage"] == "in_progress"
+    assert vague_res["completion_pct"] is None
+    assert vague_res["date_confirmed_in_call"] is False
+    assert "setting" not in vague_res["customer_whatsapp_message"].lower()
+    assert "65%" not in vague_res["customer_whatsapp_message"]
+    assert "specific work stage" in vague_res["missing_details"]
+    assert "completion %" in vague_res["missing_details"]
+    assert "confirmed ready date" in vague_res["missing_details"]
+    assert "32.5g" in vague_res["customer_whatsapp_message"]
+
+    # 2. Explicit transcript: must capture spoken stage, %, and date accurately
+    explicit_res = await analyze_karigar_call(
+        "Coordinator: Status?\nKarigar: Polishing is 80% done, will be ready by tomorrow.",
+        order_ctx,
+        stage="pre_deadline",
+    )
+    assert explicit_res["work_stage"] == "polishing"
+    assert explicit_res["completion_pct"] == 80
+    assert explicit_res["date_confirmed_in_call"] is True
+    assert "Polishing" in explicit_res["customer_whatsapp_message"]
+    assert "80%" in explicit_res["customer_whatsapp_message"]
+    assert "32.5g" in explicit_res["customer_whatsapp_message"]
+
+
+
+@pytest.mark.asyncio
+async def test_call_completion_watcher_auto_dispatches_once_and_respects_auto_send_flag(
+    isolated_ops_env, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    import json
+    from unittest.mock import AsyncMock
+    import app.services.ops_agent.autonomous_loop as auto_mod
+    import app.services.ops_agent.whatsapp_client as wa_mod
+
+    client, _, _ = isolated_ops_env
+    fake_logs = tmp_path / "call_logs.json"
+    fake_logs.write_text(
+        json.dumps(
+            {
+                "calls": [
+                    {
+                        "call_id": "hist_1",
+                        "contact_name": "Suresh Das",
+                        "status": "completed",
+                        "turns": [{"role": "caller", "text": "Old historical call"}],
+                    }
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(auto_mod, "CALL_LOGS_FILE", fake_logs)
+    monkeypatch.setattr(auto_mod, "AUTOPILOT_STATE_FILE", tmp_path / "ops_autopilot_state.json")
+
+    # Seed historical call IDs on startup so hist_1 is NOT re-sent
+    seeded_count = auto_mod.seed_processed_call_ids_if_needed()
+    assert seeded_count == 1
+
+    mock_wa = AsyncMock(
+        return_value={
+            "ok": True,
+            "provider": "meta_whatsapp_cloud",
+            "message_id": "wamid.AUTO_1",
+            "error_code": None,
+            "error": None,
+            "needs_24h_unlock": False,
+        }
+    )
+    monkeypatch.setattr(wa_mod.whatsapp_client, "send_text", mock_wa)
+
+    # 1. Save watch-config with auto_send=True
+    wc_resp = client.post(
+        "/api/ops-agent/autopilot/watch-config",
+        json={
+            "order_id": "#A-901",
+            "item": "Kundan Choker",
+            "weight_grams": 40.0,
+            "due_date": "2026-12-20",
+            "karigar_name": "Suresh Das",
+            "karigar_phone": "9876543210",
+            "customer_name": "Ananya",
+            "customer_phone": "9123456789",
+            "channel": "whatsapp",
+            "auto_send": True,
+            "stage": "pre_deadline",
+        },
+    )
+    assert wc_resp.status_code == 200
+    assert wc_resp.json()["watch_config"]["auto_send"] is True
+
+    # 2. Append a newly completed call -> watcher tick auto-dispatches ONCE
+    fake_logs.write_text(
+        json.dumps(
+            {
+                "calls": [
+                    {
+                        "call_id": "hist_1",
+                        "contact_name": "Suresh Das",
+                        "status": "completed",
+                        "turns": [{"role": "caller", "text": "Old historical call"}],
+                    },
+                    {
+                        "call_id": "new_call_101",
+                        "contact_name": "Suresh Das",
+                        "karigar_phone": "+919876543210",
+                        "status": "completed",
+                        "turns": [
+                            {"role": "ai", "text": "How is the Kundan Choker progressing?"},
+                            {"role": "caller", "text": "Polishing is 80% done, ready tomorrow."},
+                        ],
+                    },
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    dispatched_1 = await auto_mod.process_new_completed_calls()
+    assert len(dispatched_1) == 1
+    assert dispatched_1[0]["delivery"]["sent"] is True
+    assert dispatched_1[0]["state"]["auto_dispatched"] is True
+    assert mock_wa.await_count == 1
+
+    # 3. Second tick on same call_id must NOT duplicate
+    dispatched_2 = await auto_mod.process_new_completed_calls()
+    assert len(dispatched_2) == 0
+    assert mock_wa.await_count == 1
+
+    # 4. Disable auto_send=False -> new completed call must NOT auto-send
+    client.post(
+        "/api/ops-agent/autopilot/watch-config",
+        json={
+            "order_id": "#A-901",
+            "item": "Kundan Choker",
+            "weight_grams": 40.0,
+            "due_date": "2026-12-20",
+            "karigar_name": "Suresh Das",
+            "karigar_phone": "9876543210",
+            "customer_name": "Ananya",
+            "customer_phone": "9123456789",
+            "channel": "whatsapp",
+            "auto_send": False,
+            "stage": "pre_deadline",
+        },
+    )
+    fake_logs.write_text(
+        json.dumps(
+            {
+                "calls": [
+                    {
+                        "call_id": "new_call_102",
+                        "contact_name": "Suresh Das",
+                        "status": "completed",
+                        "turns": [{"role": "caller", "text": "Polishing 90% done."}],
+                    }
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+    dispatched_3 = await auto_mod.process_new_completed_calls()
+    assert len(dispatched_3) == 0
+    assert mock_wa.await_count == 1

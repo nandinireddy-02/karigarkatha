@@ -1,0 +1,16 @@
+{
+  "ramesh": {
+    "karigar_id": "ramesh",
+    "karigar_name": "Ramesh M.",
+    "jobs_done": 4,
+    "on_time_pct": 75.0,
+    "avg_wastage_pct": 1.5909722222222267,
+    "flags": 0,
+    "notes": "",
+    "consent_granted": false,
+    "consent_verified_at": null,
+    "consent_token": null,
+    "consent_masked_phone": null,
+    "updated_at": "2026-12-11T18:35:59.754048+00:00"
+  }
+}

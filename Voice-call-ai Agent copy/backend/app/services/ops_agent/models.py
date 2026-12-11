@@ -100,3 +100,53 @@ class WhatsAppTestTemplateRequest(BaseModel):
     phone: str
     template_name: str = "hello_world"
     language_code: str = "en_US"
+
+
+class AutopilotAnalyzeNotifyRequest(BaseModel):
+    order_id: str
+    item: str = "Jewellery piece"
+    weight_grams: float = 0.0
+    due_date: str = ""
+    wedding_date: Optional[str] = None
+    karigar_name: str = "Karigar"
+    karigar_phone: Optional[str] = None
+    karigar_language: str = "English"
+    customer_name: str = "Valued Customer"
+    customer_phone: Optional[str] = None
+    shop_name: str = "KarigarKhata Jewellers"
+    stage: Literal["pre_deadline", "on_deadline"] = "pre_deadline"
+    channel: Literal["whatsapp", "sms", "both"] = "whatsapp"
+    auto_send: bool = True
+    call_transcript: Optional[str] = None
+
+
+class AutopilotDeadlineFollowupRequest(BaseModel):
+    order_id: str
+    item: str = "Jewellery piece"
+    weight_grams: float = 0.0
+    due_date: str = ""
+    wedding_date: Optional[str] = None
+    karigar_name: str = "Karigar"
+    karigar_phone: Optional[str] = None
+    karigar_language: str = "English"
+    customer_name: str = "Valued Customer"
+    customer_phone: Optional[str] = None
+    shop_name: str = "KarigarKhata Jewellers"
+    channel: Literal["whatsapp", "sms", "both"] = "whatsapp"
+    auto_send: bool = True
+    extension: str = "1002"
+
+
+class AutopilotWatchConfigRequest(BaseModel):
+    order_id: str
+    item: str = "Jewellery piece"
+    weight_grams: float = 0.0
+    due_date: str = ""
+    wedding_date: Optional[str] = None
+    karigar_name: str = "Karigar"
+    karigar_phone: Optional[str] = None
+    customer_name: str = "Valued Customer"
+    customer_phone: Optional[str] = None
+    channel: Literal["whatsapp", "sms", "both"] = "whatsapp"
+    auto_send: bool = True
+    stage: Literal["pre_deadline", "on_deadline"] = "pre_deadline"

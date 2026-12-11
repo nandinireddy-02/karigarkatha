@@ -189,5 +189,26 @@ class AsteriskAriEventManager:
                 pass
         logger.info("Cleaned up ARI bridge %s and externalMedia %s", bridge_id, ext_channel_id)
 
+    async def hangup_active_calls(self) -> int:
+        """Hang up all active primary PJSIP channels via Asterisk ARI DELETE /channels/{id}."""
+        channel_ids = list(self.active_bridges.keys())
+        if not channel_ids:
+            return 0
+        ari_url = (settings.ASTERISK_ARI_URL or "").strip().rstrip("/")
+        if not ari_url:
+            return 0
+        hung_up = 0
+        async with httpx.AsyncClient(timeout=8.0) as client:
+            for cid in channel_ids:
+                try:
+                    resp = await client.delete(f"{ari_url}/channels/{cid}", auth=self._auth())
+                    if resp.status_code in (200, 204, 404):
+                        hung_up += 1
+                except Exception as exc:
+                    logger.warning("Failed to hang up ARI channel %s: %s", cid, exc)
+                await self._cleanup_bridge(cid)
+        logger.info("Auto-hangup completed for %d ARI channel(s)", hung_up)
+        return hung_up
+
 
 ari_event_manager = AsteriskAriEventManager()

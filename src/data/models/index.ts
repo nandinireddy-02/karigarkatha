@@ -35,6 +35,13 @@ export type Karigar = {
   labourPerGram?: number
 }
 
+export type SavedContact = {
+  id: string
+  label: string
+  phone: string
+  role: 'customer' | 'karigar' | 'other'
+}
+
 export type OrderStatus = 'new' | 'inProgress' | 'returned'
 
 export type Order = {

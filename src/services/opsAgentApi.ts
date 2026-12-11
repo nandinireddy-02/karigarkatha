@@ -25,6 +25,7 @@ export interface OpsAgentStatus {
   supported_tasks: string[]
   supported_events: string[]
   whatsapp_configured: boolean
+  whatsapp_api_version?: string
   sms_gateway_configured: boolean
   scheduler_running: boolean
   tracked_jobs_count: number
@@ -272,4 +273,155 @@ export async function sendWhatsAppTestTemplate(payload: {
     error?: string | null
     needs_24h_unlock?: boolean
   }
+}
+
+export interface AutopilotAnalysis {
+  work_stage: string
+  completion_pct: number | null
+  on_track_for_deadline: boolean
+  expected_ready_date: string
+  date_confirmed_in_call?: boolean
+  wedding_date_risk: boolean
+  extracted_work_facts?: string
+  missing_details?: string[]
+  owner_private_summary: string
+  customer_whatsapp_message: string
+}
+
+export interface AutopilotState {
+  order_id: string
+  stage_status: 'idle' | 'pre_deadline_sent' | 'followup_call_in_progress' | 'final_customer_update_sent' | string
+  latest_stage: 'pre_deadline' | 'on_deadline' | null
+  latest_analysis: AutopilotAnalysis | null
+  owner_private_summary: string | null
+  customer_whatsapp_message: string | null
+  delivery: OpsSmsDelivery | null
+  call_id: string | null
+  transcript_source: string | null
+  auto_dispatched?: boolean
+  sent_at?: string | null
+  updated_at: string | null
+}
+
+export interface LatestCallResponse {
+  found: boolean
+  call_id: string | null
+  timestamp: string | null
+  karigar_name: string | null
+  karigar_phone: string | null
+  status: string | null
+  duration_sec: number | null
+  transcript: string | null
+  summary: string | null
+  confirmed_deadline?: string
+}
+
+export async function fetchLatestKarigarCall(params: {
+  karigar_phone?: string | null
+  karigar_name?: string | null
+  order_id?: string | null
+}): Promise<LatestCallResponse> {
+  const qs = new URLSearchParams()
+  if (params.karigar_phone) qs.set('karigar_phone', params.karigar_phone)
+  if (params.karigar_name) qs.set('karigar_name', params.karigar_name)
+  if (params.order_id) qs.set('order_id', params.order_id)
+  const res = await fetch(`/api/ops-agent/autopilot/latest-call?${qs.toString()}`)
+  if (!res.ok) throw new Error(`Failed to fetch latest call (${res.status})`)
+  return (await res.json()) as LatestCallResponse
+}
+
+export async function fetchAutopilotState(orderId: string): Promise<AutopilotState> {
+  const res = await fetch(`/api/ops-agent/autopilot/state/${encodeURIComponent(orderId)}`)
+  if (!res.ok) throw new Error(`Failed to fetch autopilot state (${res.status})`)
+  return (await res.json()) as AutopilotState
+}
+
+export async function analyzeAndNotifyAutopilot(payload: {
+  order_id: string
+  item: string
+  weight_grams: number
+  due_date: string
+  wedding_date?: string | null
+  karigar_name: string
+  karigar_phone?: string | null
+  karigar_language?: string
+  customer_name: string
+  customer_phone?: string | null
+  shop_name?: string
+  stage: 'pre_deadline' | 'on_deadline'
+  channel: OpsChannel
+  auto_send: boolean
+  call_transcript?: string
+}): Promise<{
+  order_id: string
+  stage: string
+  stage_status: string
+  analysis: AutopilotAnalysis
+  delivery: OpsSmsDelivery
+  state: AutopilotState
+}> {
+  const res = await fetch('/api/ops-agent/autopilot/analyze-and-notify', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) throw new Error(data.detail || `Auto-Pilot failed (${res.status})`)
+  return data
+}
+
+export async function triggerDeadlineFollowup(payload: {
+  order_id: string
+  item: string
+  weight_grams: number
+  due_date: string
+  wedding_date?: string | null
+  karigar_name: string
+  karigar_phone?: string | null
+  karigar_language?: string
+  customer_name: string
+  customer_phone?: string | null
+  shop_name?: string
+  channel: OpsChannel
+  auto_send: boolean
+  extension?: string
+}): Promise<{
+  order_id: string
+  stage_status: string
+  call_initiated: boolean
+  call_error?: string | null
+  state: AutopilotState
+}> {
+  const res = await fetch('/api/ops-agent/autopilot/deadline-followup', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) throw new Error(data.detail || `Follow-up call trigger failed (${res.status})`)
+  return data
+}
+
+export async function saveWatchConfig(payload: {
+  order_id: string
+  item: string
+  weight_grams: number
+  due_date: string
+  wedding_date?: string | null
+  karigar_name: string
+  karigar_phone?: string | null
+  customer_name: string
+  customer_phone?: string | null
+  channel: OpsChannel
+  auto_send: boolean
+  stage: 'pre_deadline' | 'on_deadline'
+}): Promise<{ watch_config: Record<string, unknown> }> {
+  const res = await fetch('/api/ops-agent/autopilot/watch-config', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) throw new Error(data.detail || `Failed to save watch config (${res.status})`)
+  return data
 }

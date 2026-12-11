@@ -12,6 +12,7 @@ import type {
   OrderEvent,
   ReceiveDraft,
   ReceiveResult,
+  SavedContact,
   Settlement,
   Shop,
 } from './models'
@@ -30,6 +31,7 @@ type AppState = {
   ledger: LedgerEntry[]
   settlements: Settlement[]
   events: OrderEvent[]
+  savedContacts: SavedContact[]
   issue: IssueDraft | null
   lastIssue: IssueResult | null
   receive: ReceiveDraft | null
@@ -51,6 +53,7 @@ type AppState = {
   addKarigar: (k: Omit<Karigar, 'id'>) => Karigar
   updateKarigarPhone: (karigarId: string, phone: string | null, language?: string | null) => void
   updateOrderCustomer: (orderNo: string, patch: { customerName?: string; customerPhone?: string }) => void
+  addSavedContact: (c: { label: string; phone: string; role?: SavedContact['role'] }) => SavedContact
   markLedgerOtpVerified: (
     entryNo: number,
     meta: { otpVerifiedAt: string; verificationToken: string; otpMaskedPhone: string },
@@ -105,6 +108,53 @@ function upsertSettlement(list: Settlement[], karigarId: string, period: string,
   return list.map((x) => (x.karigarId === karigarId && x.period === period ? { ...x, ...patch } : x))
 }
 
+const last10Digits = (phone: string | null | undefined): string => {
+  const digits = (phone ?? '').replace(/\D+/g, '')
+  return digits.length >= 10 ? digits.slice(-10) : ''
+}
+
+function upsertContactList(
+  list: SavedContact[],
+  entry: { label: string; phone: string; role?: SavedContact['role'] },
+): { list: SavedContact[]; saved: SavedContact } {
+  const key = last10Digits(entry.phone)
+  const cleanPhone = entry.phone.trim()
+  const cleanLabel = entry.label.trim() || cleanPhone
+  const role: SavedContact['role'] = entry.role ?? 'customer'
+  if (key) {
+    const idx = list.findIndex((c) => last10Digits(c.phone) === key)
+    if (idx >= 0) {
+      const updated: SavedContact = {
+        ...list[idx],
+        label: entry.label.trim() ? cleanLabel : list[idx].label,
+        phone: cleanPhone,
+      }
+      const next = [...list]
+      next[idx] = updated
+      return { list: next, saved: updated }
+    }
+  }
+  const saved: SavedContact = {
+    id: `contact-${key || Date.now()}`,
+    label: cleanLabel,
+    phone: cleanPhone,
+    role,
+  }
+  return { list: [...list, saved], saved }
+}
+
+function seedSavedContacts(): SavedContact[] {
+  let list: SavedContact[] = [
+    { id: 'meta-arun', label: 'Arun (Meta Verified)', phone: '+91 7893088895', role: 'customer' },
+  ]
+  for (const k of seedKarigars) {
+    if (last10Digits(k.phone)) {
+      list = upsertContactList(list, { label: k.name, phone: k.phone!, role: 'karigar' }).list
+    }
+  }
+  return list
+}
+
 const sampleData = () => ({
   shop: seedShop,
   karigars: seedKarigars,
@@ -112,6 +162,7 @@ const sampleData = () => ({
   ledger: seedLedger,
   settlements: seedSettlements,
   events: seedEvents,
+  savedContacts: seedSavedContacts(),
   issue: null,
   lastIssue: null,
   receive: null,
@@ -142,27 +193,54 @@ export const useAppStore = create<AppState>()(
     let id = base
     for (let i = 2; taken.has(id); i++) id = `${base}-${i}`
     const karigar: Karigar = { labourPerGram: LABOUR_PER_GRAM, ...k, id }
-    set((s) => ({ karigars: [...s.karigars, karigar] }))
+    set((s) => ({
+      karigars: [...s.karigars, karigar],
+      savedContacts: last10Digits(karigar.phone)
+        ? upsertContactList(s.savedContacts, { label: karigar.name, phone: karigar.phone!, role: 'karigar' }).list
+        : s.savedContacts,
+    }))
     return karigar
   },
 
   updateKarigarPhone: (karigarId, phone, language) =>
-    set((s) => ({
-      karigars: s.karigars.map((k) =>
-        k.id === karigarId
-          ? {
-              ...k,
-              phone: phone?.trim() || null,
-              ...(language !== undefined ? { language } : {}),
-            }
-          : k,
-      ),
-    })),
+    set((s) => {
+      const target = s.karigars.find((k) => k.id === karigarId)
+      const clean = phone?.trim() || null
+      return {
+        karigars: s.karigars.map((k) =>
+          k.id === karigarId
+            ? {
+                ...k,
+                phone: clean,
+                ...(language !== undefined ? { language } : {}),
+              }
+            : k,
+        ),
+        savedContacts:
+          target && last10Digits(clean)
+            ? upsertContactList(s.savedContacts, { label: target.name, phone: clean!, role: 'karigar' }).list
+            : s.savedContacts,
+      }
+    }),
 
   updateOrderCustomer: (orderNo, patch) =>
-    set((s) => ({
-      orders: s.orders.map((o) => (o.no === orderNo ? { ...o, ...patch } : o)),
-    })),
+    set((s) => {
+      const target = s.orders.find((o) => o.no === orderNo)
+      const phone = patch.customerPhone ?? target?.customerPhone
+      const label = patch.customerName ?? target?.customerName ?? `Order ${orderNo}`
+      return {
+        orders: s.orders.map((o) => (o.no === orderNo ? { ...o, ...patch } : o)),
+        savedContacts: last10Digits(phone)
+          ? upsertContactList(s.savedContacts, { label, phone: phone!, role: 'customer' }).list
+          : s.savedContacts,
+      }
+    }),
+
+  addSavedContact: (c) => {
+    const res = upsertContactList(get().savedContacts, c)
+    set({ savedContacts: res.list })
+    return res.saved
+  },
 
   markLedgerOtpVerified: (entryNo, meta) =>
     set((s) => ({
@@ -226,10 +304,29 @@ export const useAppStore = create<AppState>()(
         proof: 'owner',
         manualWeight: true,
       }
-      set((s) => ({ orders: [...s.orders, order], ledger: [...s.ledger, entry] }))
+      set((s) => ({
+        orders: [...s.orders, order],
+        ledger: [...s.ledger, entry],
+        savedContacts: last10Digits(customerPhone)
+          ? upsertContactList(s.savedContacts, {
+              label: customerName?.trim() || `Order ${order.no}`,
+              phone: customerPhone!.trim(),
+              role: 'customer',
+            }).list
+          : s.savedContacts,
+      }))
       void sealEntry(entry.no)
     } else {
-      set((s) => ({ orders: [...s.orders, order] }))
+      set((s) => ({
+        orders: [...s.orders, order],
+        savedContacts: last10Digits(customerPhone)
+          ? upsertContactList(s.savedContacts, {
+              label: customerName?.trim() || `Order ${order.no}`,
+              phone: customerPhone!.trim(),
+              role: 'customer',
+            }).list
+          : s.savedContacts,
+      }))
     }
     return order
   },
@@ -447,6 +544,7 @@ export const useAppStore = create<AppState>()(
         ledger: s.ledger,
         settlements: s.settlements,
         events: s.events,
+        savedContacts: s.savedContacts,
       }),
       merge: (persisted, current) => {
         const p = (persisted as Partial<AppState> | undefined) ?? {}
@@ -455,6 +553,7 @@ export const useAppStore = create<AppState>()(
           ...current,
           shop: { ...current.shop, ...(p.shop ?? {}) },
           karigars: Array.isArray(p.karigars) && p.karigars.length > 0 ? p.karigars : current.karigars,
+          savedContacts: Array.isArray(p.savedContacts) && p.savedContacts.length > 0 ? p.savedContacts : current.savedContacts,
           orders: Array.isArray(p.orders) && p.orders.length > 0
             ? p.orders.map((o) => ({
                 ...o,

@@ -41,7 +41,7 @@ class MetaWhatsAppClient:
         return (os.getenv("WHATSAPP_PHONE_NUMBER_ID") or settings.WHATSAPP_PHONE_NUMBER_ID or "").strip()
 
     def _api_version(self) -> str:
-        return (os.getenv("WHATSAPP_API_VERSION") or settings.WHATSAPP_API_VERSION or "v21.0").strip()
+        return (os.getenv("WHATSAPP_API_VERSION") or settings.WHATSAPP_API_VERSION or "v25.0").strip()
 
     def default_template(self) -> str:
         return (os.getenv("WHATSAPP_DEFAULT_TEMPLATE") or settings.WHATSAPP_DEFAULT_TEMPLATE or "hello_world").strip()

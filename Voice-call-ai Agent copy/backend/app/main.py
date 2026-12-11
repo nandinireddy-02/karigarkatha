@@ -1,3 +1,4 @@
+import asyncio
 from contextlib import asynccontextmanager
 import logging
 import os
@@ -13,6 +14,10 @@ from app.core.logging import setup_logging
 from app.database.session import SessionLocal
 from app.integrations.telephony.asterisk_ari_listener import ari_event_manager
 from app.integrations.telephony.rtp_bridge import rtp_echo_server
+from app.services.ops_agent.autonomous_loop import (
+    start_call_completion_watcher,
+    stop_call_completion_watcher,
+)
 from app.services.ops_agent.scheduler import ops_daily_scheduler
 from app.services.seed_service import ensure_default_admin_and_agent
 
@@ -31,18 +36,35 @@ async def lifespan(app: FastAPI):
         db.close()
 
     if not os.getenv("PYTEST_CURRENT_TEST"):
+        tts_provider = os.getenv("TTS_PROVIDER", "edge").strip().lower()
+        if tts_provider == "kokoro":
+            try:
+                from app.services.speech.kokoro_tts import kokoro_tts_engine
+
+                await asyncio.to_thread(kokoro_tts_engine.preload)
+            except Exception:
+                logger.exception("Failed to preload Kokoro-82M TTS engine")
+        else:
+            try:
+                from app.services.speech.lyzr_voice_pipeline import lyzr_voice_pipeline
+
+                await lyzr_voice_pipeline.tts.prewarm_phrase_cache()
+            except Exception:
+                logger.warning("Edge-TTS phrase pre-warm skipped/failed")
         try:
             rtp_echo_server.listen_host = settings.ASTERISK_RTP_LISTEN_HOST
             rtp_echo_server.listen_port = settings.ASTERISK_RTP_LISTEN_PORT
             await rtp_echo_server.start()
             await ari_event_manager.start()
             await ops_daily_scheduler.start()
+            start_call_completion_watcher()
         except Exception:
             logger.exception("Failed to start local RTP echo server / ARI listener")
 
     yield
 
     if not os.getenv("PYTEST_CURRENT_TEST"):
+        stop_call_completion_watcher()
         await ops_daily_scheduler.stop()
         await ari_event_manager.stop()
         rtp_echo_server.stop()

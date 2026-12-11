@@ -72,6 +72,12 @@ export async function triggerKarigarAiCall(params: {
   contactName: string
   context: string
   language?: string | null
+  orderId?: string
+  item?: string
+  goldWeightGrams?: number
+  dueDate?: string
+  weddingDate?: string
+  currentStage?: string
 }): Promise<LocalCallResponse> {
   const res = await fetch('/api/karigar-voice/local-call', {
     method: 'POST',
@@ -82,6 +88,12 @@ export async function triggerKarigarAiCall(params: {
       contact_name: params.contactName,
       context: params.context,
       language: params.language || 'English',
+      ...(params.orderId ? { order_id: params.orderId } : {}),
+      ...(params.item ? { item: params.item } : {}),
+      ...(params.goldWeightGrams !== undefined ? { gold_weight_grams: params.goldWeightGrams } : {}),
+      ...(params.dueDate ? { due_date: params.dueDate } : {}),
+      ...(params.weddingDate ? { wedding_date: params.weddingDate } : {}),
+      ...(params.currentStage ? { current_stage: params.currentStage } : {}),
     }),
   })
   const data = await res.json().catch(() => ({}))
