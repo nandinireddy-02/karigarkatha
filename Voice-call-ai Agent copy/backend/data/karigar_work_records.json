@@ -12,5 +12,19 @@
     "consent_token": null,
     "consent_masked_phone": null,
     "updated_at": "2026-12-11T18:35:59.754048+00:00"
+  },
+  "suresh": {
+    "karigar_id": "suresh",
+    "karigar_name": "Suresh Das",
+    "jobs_done": 6,
+    "on_time_pct": 83.33333333333334,
+    "avg_wastage_pct": 1.338888888888892,
+    "flags": 0,
+    "notes": "",
+    "consent_granted": false,
+    "consent_verified_at": null,
+    "consent_token": null,
+    "consent_masked_phone": null,
+    "updated_at": "2026-12-12T06:20:07.512188+00:00"
   }
 }

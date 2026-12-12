@@ -15,6 +15,7 @@ import { Screen44ReceiveResult } from '../features/flow4-receive/Screen44Receive
 import { KarigarView } from '../features/flow6-karigar-view/KarigarView'
 import { SettingsScreen } from '../features/settings/SettingsScreen'
 import { AccountsPage } from '../accounts/AccountsPage'
+import { SettlementDetailPage } from '../accounts/SettlementDetailPage'
 import { OwnerProfilePage } from '../features/owner/OwnerProfilePage'
 import { OpsAgentPage } from '../features/ops-agent/OpsAgentPage'
 import { VoiceAiAgentPage } from '../features/voice/VoiceAiAgentPage'
@@ -56,6 +57,7 @@ export const router = createBrowserRouter([
       { path: 'people', element: <PeoplePage /> },
       { path: 'deadlines', element: <DeadlinesPage /> },
       { path: 'accounts', element: <AccountsPage /> },
+      { path: 'accounts/:karigarId', element: <SettlementDetailPage /> },
       { path: 'orders', element: <Navigate to="/app/deadlines" replace /> },
       { path: 'orders/:orderId', element: <Screen32OrderDetail /> },
       { path: 'orders/:orderId/risk', element: <Screen33OrderRisk /> },

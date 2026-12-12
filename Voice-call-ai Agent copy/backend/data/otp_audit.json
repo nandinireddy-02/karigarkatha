@@ -1,5 +1,19 @@
 [
   {
+    "otp_id": "otp_YbGrLvTc6IgJIe0L",
+    "masked_phone": "+91 ******8895",
+    "purpose": "login",
+    "karigar_name": "Shop Owner",
+    "gold_grams": null,
+    "language": "English",
+    "delivery_mode": "android_sms_gateway",
+    "gateway_message_id": "8j4umV9JjfC0KxecPQGyV",
+    "status": "verified",
+    "created_at": "2026-12-12T04:48:09.857581+00:00",
+    "verified_at": "2026-12-12T04:48:49.968066+00:00",
+    "verification_token": "r2BtnAb_9R0gAHcB_rIaNmxwzNcK2LZK"
+  },
+  {
     "otp_id": "otp_5WXkidqOZ2d-BRly",
     "masked_phone": "+91 ******8895",
     "purpose": "login",

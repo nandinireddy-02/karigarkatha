@@ -2,7 +2,7 @@ import { ChevronRight, Send, ShieldCheck } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 
-import { karigarPaths } from '../app/paths'
+import { paths } from '../app/paths'
 import { KarigarAvatar } from '../components/KarigarCard'
 import { OtpVerificationModal } from '../components/OtpVerificationModal'
 import type { Karigar, Settlement } from '../data/models'
@@ -64,8 +64,8 @@ export function AccountsPage() {
           </p>
         </div>
 
-        <div className="overflow-hidden rounded-2xl border border-[#E4E4E7] bg-white">
-          <div className={cn(cols, 'hidden border-b border-[#E4E4E7] bg-[#FAFAFA] px-6 py-3 text-[11px] font-semibold uppercase tracking-wider text-[#71717A]')}>
+        <div className="overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_1px_2px_rgba(0,0,0,0.03),0_4px_12px_rgba(0,0,0,0.02)]">
+          <div className={cn(cols, 'hidden border-b border-line bg-canvas px-6 py-3 text-[11px] font-medium uppercase tracking-[0.06em] text-muted')}>
             <span>Karigar</span>
             <span>Pieces returned</span>
             <span className="text-right">Amount to pay</span>
@@ -76,7 +76,7 @@ export function AccountsPage() {
             {rows.map(({ k, statement, bill, settlement: st, status: s }) => (
               <li key={k.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-line last:border-b-0">
                 <Link
-                  to={`${karigarPaths.account(k.id)}#bill`}
+                  to={`${paths.accounts}/${encodeURIComponent(k.id)}`}
                   className={cn(cols, 'group flex min-w-0 flex-1 items-center gap-4 px-5 py-4 text-ink no-underline transition-colors hover:bg-canvas hover:text-ink sm:px-6')}
                 >
                   <span className="flex min-w-0 flex-1 items-center gap-3.5">

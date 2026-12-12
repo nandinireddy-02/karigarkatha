@@ -8,8 +8,15 @@ from typing import Any, Dict, List, Literal, Optional
 
 import httpx
 
+from app.core.config import settings
+
 _INTERNAL_LEAK_PATTERNS = re.compile(
-    r"\b(?:excuse|argument|dispute|wastage|labour|labor|making\s*charge|shortage|panic|karigar\s*blamed|supplier\s*fault|delayed\s*because\s*of\s*karigar|extra\s*loss)\b",
+    r"\b(?:excuse|argument|dispute|wastage|labour|labor|making\s*charge|shortage|panic|karigar\s*blamed|supplier\s*fault|delayed\s*because\s*of\s*karigar|extra\s*loss|power\s*cut|worker\s*absent)\b",
+    re.IGNORECASE,
+)
+
+_STT_NOISE_PATTERNS = re.compile(
+    r"\b(?:hello+|hi+|hey+|huh|can you hear me|hear me|are you there|it'?s your buddy|you'?re my buddy|testing|one two three|what about you)\b[?.!,]*",
     re.IGNORECASE,
 )
 
@@ -79,6 +86,14 @@ def _extract_karigar_speech(transcript: str) -> str:
     return (transcript or "").strip()
 
 
+def _clean_stt_noise(text: str) -> str:
+    """Strip meaningless audio-check crosstalk like 'Hello. Hello. Huh?' or 'it's your buddy'."""
+    cleaned = _STT_NOISE_PATTERNS.sub(" ", text or "")
+    cleaned = re.sub(r"[?.!,]{2,}", ".", cleaned)
+    cleaned = re.sub(r"\s+", " ", cleaned).strip(" .,-")
+    return cleaned
+
+
 def _extract_explicit_pct(lower: str) -> Optional[int]:
     pct_match = re.search(r"\b(\d{1,3})\s*(?:%|percent\b|per\s*cent\b)", lower)
     if pct_match:
@@ -106,7 +121,6 @@ def _sanitize_customer_message(
     for line in (msg or "").splitlines():
         if _INTERNAL_LEAK_PATTERNS.search(line):
             continue
-        # Strip rupee amounts or non-progress percentages (e.g. wastage %), while keeping "*Current Stage:*" / "*Work Status:*" completion %
         if re.search(r"₹\s*[\d,]+", line):
             continue
         if (
@@ -129,12 +143,32 @@ def _sanitize_customer_message(
             f"_— Team KarigarKhata_"
         )
 
-    # Digit-safety guard: ensure the exact gold weight and date appear if weight > 0
     if weight_grams > 0 and f"{weight_grams:.1f}" not in cleaned and f"{weight_grams:.2f}" not in cleaned:
         cleaned = f"{cleaned}\nGold weight: *{weight_grams:.1f}g*"
     if ready_fmt and ready_fmt not in cleaned:
         cleaned = f"{cleaned}\n📅 *{date_label}:* *{ready_fmt}*"
     return cleaned
+
+
+def _build_customer_safe_summary(
+    work_stage: str,
+    completion_pct: Optional[int],
+    date_confirmed_in_call: bool,
+    ready_fmt: str,
+) -> str:
+    stage_text = _STAGE_LABELS.get(work_stage)
+    if stage_text:
+        base = f"{stage_text} ({completion_pct}% complete)" if completion_pct is not None else stage_text
+    elif work_stage == "in_progress":
+        base = (
+            f"Work progressing well ({completion_pct}% complete)"
+            if completion_pct is not None
+            else "Work progressing well (confirmed by artisan)"
+        )
+    else:
+        base = "Order active with workshop"
+    date_part = f"Expected ready {ready_fmt}" if date_confirmed_in_call else f"Scheduled due {ready_fmt}"
+    return f"{base} · {date_part}"
 
 
 def _deterministic_analyze(
@@ -143,8 +177,9 @@ def _deterministic_analyze(
     stage: Literal["pre_deadline", "on_deadline"],
 ) -> Dict[str, Any]:
     text = (transcript or "").strip()
-    karigar_text = _extract_karigar_speech(text)
-    lower = (karigar_text or text).lower()
+    karigar_raw = _extract_karigar_speech(text)
+    karigar_clean = _clean_stt_noise(karigar_raw)
+    lower = (karigar_clean or karigar_raw or text).lower()
 
     order_id = str(order_context.get("order_id") or order_context.get("order_no") or "#A-100")
     item = str(order_context.get("item") or order_context.get("item_name") or "Jewellery piece")
@@ -154,10 +189,8 @@ def _deterministic_analyze(
     wedding_d = _parse_date(wedding_str) if wedding_str else None
     customer_name = str(order_context.get("customer_name") or "Valued Customer").strip()
 
-    # Strict grounding: ONLY extract percentage if explicitly spoken
     completion_pct: Optional[int] = _extract_explicit_pct(lower)
 
-    # Strict grounding: ONLY assign a specific stage if explicitly mentioned
     is_actually_ready = (
         (completion_pct == 100)
         or any(
@@ -177,7 +210,7 @@ def _deterministic_analyze(
 
     if is_actually_ready:
         work_stage = "ready_for_pickup"
-    elif any(k in lower for k in ("delay", "late", "problem", "shortage", "extra day", "more day", "supplier", "fever", "sick")):
+    elif any(k in lower for k in ("delay", "late", "problem", "shortage", "extra day", "more day", "supplier", "fever", "sick", "power cut")):
         work_stage = "delayed"
     elif any(k in lower for k in ("polish", "polishing", "buff", "పాలిష్", "पॉलिश")):
         work_stage = "polishing"
@@ -211,7 +244,6 @@ def _deterministic_analyze(
     else:
         work_stage = "not_specified"
 
-    # Expected ready date & whether Karigar actually confirmed a date in the call
     expected_d = due_d
     on_track = True
     date_confirmed_in_call = False
@@ -231,7 +263,7 @@ def _deterministic_analyze(
         expected_d = date.today()
         on_track = expected_d <= due_d
         date_confirmed_in_call = True
-    elif any(k in lower for k in ("delay", "late", "next week", "more time")):
+    elif any(k in lower for k in ("delay", "late", "next week", "next month", "more time")):
         expected_d = due_d + timedelta(days=2)
         on_track = False
         date_confirmed_in_call = True
@@ -247,9 +279,12 @@ def _deterministic_analyze(
     wedding_risk = bool(wedding_d and expected_d >= wedding_d)
 
     extracted_work_facts = (
-        karigar_text[:220]
-        if karigar_text
-        else (text[:220] if text else "No specific work update was spoken in the call.")
+        karigar_clean[:220]
+        if karigar_clean
+        else (karigar_raw[:220] if karigar_raw else "No specific work update was spoken in the call.")
+    )
+    customer_safe_work_summary = _build_customer_safe_summary(
+        work_stage, completion_pct, date_confirmed_in_call, ready_fmt
     )
 
     missing_details: List[str] = []
@@ -260,7 +295,6 @@ def _deterministic_analyze(
     if not date_confirmed_in_call:
         missing_details.append("confirmed ready date")
 
-    # Owner private summary (strictly factual, retains internal notes)
     excuse_note = ""
     if any(k in lower for k in ("supplier", "stone", "sick", "fever", "shortage", "power", "argument")):
         excuse_note = f' Workshop note from call: "{text[:140]}".'
@@ -274,10 +308,9 @@ def _deterministic_analyze(
     owner_private_summary = (
         f"[{stage.replace('_', ' ').upper()}] Order {order_id} ({item}, {weight_grams:.1f}g) — "
         f"Stage: '{work_stage}' ({pct_summary}). {date_summary}. "
-        f"Karigar said: \"{extracted_work_facts}\".{excuse_note}{risk_note}"
+        f"Spoken work update: \"{extracted_work_facts}\".{excuse_note}{risk_note}"
     )
 
-    # Strictly grounded, warm KarigarKhata WhatsApp message (ZERO fabricated stage or %)
     weight_str = f" ({weight_grams:.1f}g)" if weight_grams > 0 else ""
     greeting = _customer_greeting(customer_name)
     date_label = "Expected Ready" if date_confirmed_in_call else "Scheduled Due Date"
@@ -353,16 +386,37 @@ def _deterministic_analyze(
         "date_confirmed_in_call": date_confirmed_in_call,
         "wedding_date_risk": wedding_risk,
         "extracted_work_facts": extracted_work_facts,
+        "customer_safe_work_summary": customer_safe_work_summary,
         "missing_details": missing_details,
         "owner_private_summary": owner_private_summary,
         "customer_whatsapp_message": customer_msg,
     }
 
 
+def _extract_json_block(raw_text: str) -> Optional[Dict[str, Any]]:
+    text = (raw_text or "").strip()
+    if text.startswith("```"):
+        text = re.sub(r"^```(?:json)?\s*", "", text)
+        text = re.sub(r"\s*```$", "", text)
+    try:
+        parsed = json.loads(text)
+        return parsed if isinstance(parsed, dict) else None
+    except Exception:
+        m = re.search(r"\{[\s\S]*\}", text)
+        if m:
+            try:
+                parsed = json.loads(m.group(0))
+                return parsed if isinstance(parsed, dict) else None
+            except Exception:
+                return None
+    return None
+
+
 def _normalize_llm_result(
     parsed: Dict[str, Any],
     transcript: str,
     order_context: Dict[str, Any],
+    llm_provider: str,
 ) -> Dict[str, Any]:
     """Post-validate LLM JSON so even an LLM cannot hallucinate unstated %, stage, or date."""
     order_id = str(order_context.get("order_id") or order_context.get("order_no") or "#A-100")
@@ -386,8 +440,13 @@ def _normalize_llm_result(
 
     date_confirmed = bool(parsed.get("date_confirmed_in_call", False))
     parsed["date_confirmed_in_call"] = date_confirmed
-    if not parsed.get("extracted_work_facts"):
-        parsed["extracted_work_facts"] = _extract_karigar_speech(transcript)[:220]
+
+    raw_facts = str(parsed.get("extracted_work_facts") or _extract_karigar_speech(transcript))
+    parsed["extracted_work_facts"] = _clean_stt_noise(raw_facts)[:220] or "No specific work update was spoken in the call."
+    parsed["customer_safe_work_summary"] = str(
+        parsed.get("customer_safe_work_summary")
+        or _build_customer_safe_summary(ws, parsed["completion_pct"], date_confirmed, ready_fmt)
+    )
     if not isinstance(parsed.get("missing_details"), list):
         missing: List[str] = []
         if ws in ("in_progress", "not_specified"):
@@ -398,6 +457,7 @@ def _normalize_llm_result(
             missing.append("confirmed ready date")
         parsed["missing_details"] = missing
 
+    parsed["llm_provider"] = llm_provider
     parsed["customer_whatsapp_message"] = _sanitize_customer_message(
         str(parsed["customer_whatsapp_message"]),
         item,
@@ -409,29 +469,44 @@ def _normalize_llm_result(
     return parsed
 
 
+def get_active_llm_provider() -> str:
+    if (os.getenv("OPENAI_API_KEY") or getattr(settings, "OPENAI_API_KEY", "") or "").strip():
+        return "openai"
+    if (os.getenv("GEMINI_API_KEY") or getattr(settings, "GEMINI_API_KEY", "") or "").strip():
+        return "gemini"
+    if (os.getenv("LYZR_API_KEY") or getattr(settings, "LYZR_API_KEY", "") or "").strip() and (
+        os.getenv("LYZR_AGENT_ID") or getattr(settings, "LYZR_AGENT_ID", "") or ""
+    ).strip():
+        return "lyzr"
+    return "deterministic"
+
+
 async def _try_llm_analyze(
     transcript: str,
     order_context: Dict[str, Any],
     stage: Literal["pre_deadline", "on_deadline"],
 ) -> Optional[Dict[str, Any]]:
-    """Optional OpenAI/Gemini analysis when configured and not running under pytest."""
+    """Invoke active LLM (OpenAI, Gemini, or Lyzr) in strict JSON mode when not under pytest."""
     if os.getenv("PYTEST_CURRENT_TEST"):
         return None
 
-    openai_key = (os.getenv("OPENAI_API_KEY") or "").strip()
-    gemini_key = (os.getenv("GEMINI_API_KEY") or "").strip()
-    if not openai_key and not gemini_key:
+    openai_key = (os.getenv("OPENAI_API_KEY") or getattr(settings, "OPENAI_API_KEY", "") or "").strip()
+    gemini_key = (os.getenv("GEMINI_API_KEY") or getattr(settings, "GEMINI_API_KEY", "") or "").strip()
+    lyzr_key = (os.getenv("LYZR_API_KEY") or getattr(settings, "LYZR_API_KEY", "") or "").strip()
+    lyzr_agent_id = (os.getenv("LYZR_AGENT_ID") or getattr(settings, "LYZR_AGENT_ID", "") or "").strip()
+    if not openai_key and not gemini_key and not (lyzr_key and lyzr_agent_id):
         return None
 
     prompt = (
-        "Analyze this jewellery workshop Karigar call transcript and return STRICT JSON with keys:\n"
+        "Analyze this jewellery workshop Karigar call transcript and return STRICT JSON ONLY (no markdown) with keys:\n"
         "- work_stage: one of casting|setting|polishing|finishing|ready_for_pickup|delayed|in_progress|not_specified\n"
         "- completion_pct: integer 0-100 OR null\n"
         "- date_confirmed_in_call: bool\n"
         "- on_track_for_deadline: bool\n"
         "- expected_ready_date: YYYY-MM-DD\n"
         "- wedding_date_risk: bool\n"
-        "- extracted_work_facts: concise literal summary of ONLY what the Karigar said\n"
+        "- extracted_work_facts: concise literal summary of ONLY what the Karigar said about the work (strip audio-check crosstalk like 'Hello. Hello. Huh?')\n"
+        "- customer_safe_work_summary: 1-line customer-safe status summary for a jewellery receipt (zero internal excuses)\n"
         "- missing_details: list of strings not mentioned (e.g. 'specific work stage', 'completion %', 'confirmed ready date')\n"
         "- owner_private_summary: factual string with internal notes\n"
         "- customer_whatsapp_message: warm KarigarKhata WhatsApp update starting with '✨ *KarigarKhata — Live Craftsmanship Update*' "
@@ -459,9 +534,9 @@ async def _try_llm_analyze(
                     },
                 )
             if resp.status_code == 200:
-                parsed = json.loads(resp.json()["choices"][0]["message"]["content"])
-                if isinstance(parsed, dict) and "customer_whatsapp_message" in parsed:
-                    return _normalize_llm_result(parsed, transcript, order_context)
+                parsed = _extract_json_block(resp.json()["choices"][0]["message"]["content"])
+                if parsed and "customer_whatsapp_message" in parsed:
+                    return _normalize_llm_result(parsed, transcript, order_context, "openai")
 
         if gemini_key:
             async with httpx.AsyncClient(timeout=12.0) as client:
@@ -474,9 +549,30 @@ async def _try_llm_analyze(
                 )
             if resp.status_code == 200:
                 text = resp.json()["candidates"][0]["content"]["parts"][0]["text"]
-                parsed = json.loads(text)
-                if isinstance(parsed, dict) and "customer_whatsapp_message" in parsed:
-                    return _normalize_llm_result(parsed, transcript, order_context)
+                parsed = _extract_json_block(text)
+                if parsed and "customer_whatsapp_message" in parsed:
+                    return _normalize_llm_result(parsed, transcript, order_context, "gemini")
+
+        if lyzr_key and lyzr_agent_id:
+            lyzr_url = f"{settings.LYZR_BASE_URL.rstrip('/')}/v3/inference/chat/"
+            user_id = settings.LYZR_USER_ID or settings.DEFAULT_ADMIN_EMAIL
+            async with httpx.AsyncClient(timeout=14.0) as client:
+                resp = await client.post(
+                    lyzr_url,
+                    headers={"Content-Type": "application/json", "x-api-key": lyzr_key},
+                    json={
+                        "user_id": user_id,
+                        "agent_id": lyzr_agent_id,
+                        "session_id": f"ops_analyze_{order_context.get('order_id', 'order')}",
+                        "message": prompt,
+                    },
+                )
+            if resp.status_code == 200:
+                data = resp.json()
+                raw_resp = data.get("response") or data.get("message") or ""
+                parsed = _extract_json_block(str(raw_resp))
+                if parsed and "customer_whatsapp_message" in parsed:
+                    return _normalize_llm_result(parsed, transcript, order_context, "lyzr")
     except Exception:
         return None
     return None
@@ -491,4 +587,6 @@ async def analyze_karigar_call(
     llm_res = await _try_llm_analyze(transcript, order_context, stage)
     if llm_res:
         return llm_res
-    return _deterministic_analyze(transcript, order_context, stage)
+    res = _deterministic_analyze(transcript, order_context, stage)
+    res["llm_provider"] = "deterministic"
+    return res

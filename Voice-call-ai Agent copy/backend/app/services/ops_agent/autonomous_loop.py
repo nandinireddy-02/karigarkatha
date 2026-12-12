@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 import logging
 import os
@@ -22,13 +23,17 @@ AUTOPILOT_STATE_FILE = _DATA_DIR / "ops_autopilot_state.json"
 CALL_LOGS_FILE = _DATA_DIR / "call_logs.json"
 
 _state_store = AtomicJsonStore()
+_watcher_task: Optional[asyncio.Task] = None
+
+_FINISHED_STATUSES = {"completed", "ended", "finished", "hangup"}
+_ACTIVE_STATUSES = {"in_progress", "ringing", "dialing", "active"}
 
 
 def _utc_now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
-def _read_all_states() -> Dict[str, Dict[str, Any]]:
+def _read_all_states() -> Dict[str, Any]:
     data = _state_store.read_json(AUTOPILOT_STATE_FILE, {})
     return data if isinstance(data, dict) else {}
 
@@ -45,8 +50,11 @@ def get_autopilot_state(order_id: str) -> Dict[str, Any]:
             "owner_private_summary": None,
             "customer_whatsapp_message": None,
             "delivery": None,
+            "last_dispatch_error": None,
             "call_id": None,
             "transcript_source": None,
+            "auto_dispatched": False,
+            "sent_at": None,
             "updated_at": None,
         },
     )
@@ -61,10 +69,20 @@ def _save_autopilot_state(order_id: str, patch: Dict[str, Any]) -> Dict[str, Any
     return updated
 
 
-def _format_turns_to_transcript(turns: List[Dict[str, Any]]) -> str:
+def _format_turns_to_transcript(turns: Any) -> str:
+    if isinstance(turns, str):
+        return turns.strip()
+    if not isinstance(turns, list):
+        return ""
     lines: List[str] = []
     for t in turns:
-        role = str(t.get("role") or t.get("speaker") or "speaker")
+        if isinstance(t, str):
+            if t.strip():
+                lines.append(t.strip())
+            continue
+        if not isinstance(t, dict):
+            continue
+        role = str(t.get("role") or t.get("speaker") or "speaker").lower()
         text = str(t.get("text") or "").strip()
         if text:
             label = "Karigar" if role in ("caller", "karigar", "user") else "Coordinator"
@@ -72,9 +90,63 @@ def _format_turns_to_transcript(turns: List[Dict[str, Any]]) -> str:
     return "\n".join(lines)
 
 
+def _extract_transcript(call: Dict[str, Any]) -> str:
+    raw_tr = call.get("transcript")
+    if isinstance(raw_tr, str) and raw_tr.strip():
+        return raw_tr.strip()
+    if isinstance(raw_tr, list) and raw_tr:
+        formatted = _format_turns_to_transcript(raw_tr)
+        if formatted:
+            return formatted
+    turns = call.get("turns")
+    formatted = _format_turns_to_transcript(turns)
+    if formatted:
+        return formatted
+    return str(call.get("summary") or "").strip()
+
+
+def _call_timestamp(call: Dict[str, Any]) -> str:
+    return str(call.get("ended_at") or call.get("started_at") or call.get("timestamp") or "")
+
+
+def _sorted_calls_desc(calls: List[Any]) -> List[Dict[str, Any]]:
+    valid = [c for c in calls if isinstance(c, dict)]
+    return sorted(valid, key=_call_timestamp, reverse=True)
+
+
+def _extract_call_id(call: Dict[str, Any], transcript: str) -> str:
+    cid = str(call.get("call_id") or call.get("id") or "").strip()
+    if cid:
+        return cid
+    seed = f"{_call_timestamp(call)}|{call.get('contact_name') or call.get('karigar_name') or ''}|{transcript[:40]}"
+    return f"call_{hashlib.sha1(seed.encode('utf-8')).hexdigest()[:12]}"
+
+
+def _is_call_finished(call: Dict[str, Any], transcript: str) -> bool:
+    status_lower = str(call.get("status") or "").strip().lower()
+    if status_lower in _FINISHED_STATUSES:
+        return True
+    if bool(call.get("ended_at")):
+        return True
+    if transcript and status_lower not in _ACTIVE_STATUSES:
+        return True
+    return False
+
+
 def _last10(phone: Optional[str]) -> str:
     digits = "".join(ch for ch in (phone or "") if ch.isdigit())
     return digits[-10:] if len(digits) >= 10 else ""
+
+
+def _read_call_logs_raw() -> List[Dict[str, Any]]:
+    if not CALL_LOGS_FILE.exists():
+        return []
+    try:
+        raw = json.loads(CALL_LOGS_FILE.read_text(encoding="utf-8"))
+        calls = raw if isinstance(raw, list) else raw.get("calls", [])
+        return [c for c in calls if isinstance(c, dict)]
+    except Exception:
+        return []
 
 
 def fetch_latest_karigar_transcript(
@@ -83,9 +155,8 @@ def fetch_latest_karigar_transcript(
     order_id: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
-    Read-only lookup of the latest Karigar call transcript from `backend/data/call_logs.json`.
-    Matches by last-10 phone digits first, then case-insensitive karigar_name, then order_id.
-    Zero imports from any Voice Call Agent module.
+    Read-only lookup of the genuinely newest Karigar call transcript from `backend/data/call_logs.json`.
+    Sorted by timestamp descending; matches by last-10 phone digits, karigar_name, or order_id.
     """
     empty = {
         "found": False,
@@ -99,13 +170,8 @@ def fetch_latest_karigar_transcript(
         "summary": None,
         "confirmed_deadline": "",
     }
-    if not CALL_LOGS_FILE.exists():
-        return empty
-
-    try:
-        raw = json.loads(CALL_LOGS_FILE.read_text(encoding="utf-8"))
-        calls = raw if isinstance(raw, list) else raw.get("calls", [])
-    except Exception:
+    calls = _sorted_calls_desc(_read_call_logs_raw())
+    if not calls:
         return empty
 
     target_digits = _last10(karigar_phone)
@@ -116,9 +182,7 @@ def fetch_latest_karigar_transcript(
 
     # 1. Match by last 10 digits of phone number (newest first)
     if target_digits:
-        for call in reversed(calls):
-            if not isinstance(call, dict):
-                continue
+        for call in calls:
             candidates = [
                 str(call.get("karigar_phone") or ""),
                 str(call.get("phone") or ""),
@@ -129,39 +193,36 @@ def fetch_latest_karigar_transcript(
                 matched = call
                 break
 
-    # 2. Fallback: case-insensitive match on karigar_name
+    # 2. Match by case-insensitive karigar_name / contact_name (newest first)
     if not matched and target_name:
-        for call in reversed(calls):
-            if not isinstance(call, dict):
-                continue
-            c_name = str(call.get("contact_name") or "").strip().lower()
+        for call in calls:
+            c_name = str(call.get("contact_name") or call.get("karigar_name") or "").strip().lower()
             if c_name and (target_name == c_name or target_name in c_name or c_name in target_name):
                 matched = call
                 break
 
-    # 3. Fallback: match on order_id in context (only if neither phone nor name was provided, or as last resort)
+    # 3. Match by order_id in call order_id/context (only if neither phone nor name was provided)
     if not matched and target_order and not target_name and not target_digits:
-        for call in reversed(calls):
-            if not isinstance(call, dict):
-                continue
+        for call in calls:
+            c_oid = str(call.get("order_id") or "").strip().lower()
             c_ctx = str(call.get("context") or "").strip().lower()
-            if target_order in c_ctx:
+            if (c_oid and c_oid == target_order) or target_order in c_ctx:
                 matched = call
                 break
 
     if not matched:
         return empty
 
-    turns = matched.get("turns") or []
-    transcript = _format_turns_to_transcript(turns)
+    transcript = _extract_transcript(matched)
     if not transcript:
-        transcript = str(matched.get("summary") or "").strip()
+        return empty
 
+    cid = _extract_call_id(matched, transcript)
     return {
         "found": True,
-        "call_id": matched.get("call_id"),
-        "timestamp": matched.get("ended_at") or matched.get("started_at"),
-        "karigar_name": matched.get("contact_name"),
+        "call_id": cid,
+        "timestamp": _call_timestamp(matched),
+        "karigar_name": matched.get("contact_name") or matched.get("karigar_name"),
         "karigar_phone": matched.get("karigar_phone") or matched.get("phone") or karigar_phone,
         "status": matched.get("status") or "Completed",
         "duration_sec": matched.get("duration_seconds"),
@@ -173,9 +234,8 @@ def fetch_latest_karigar_transcript(
 
 async def analyze_and_notify(payload: Dict[str, Any]) -> Dict[str, Any]:
     """
-    Stage 1 / Stage 2 Analysis & Customer Dispatch:
-    Resolves latest Karigar call transcript (or provided override), runs AI analyzer with
-    strict customer-safe redaction, and dispatches via WhatsApp / SMS / Both.
+    Analyze a real Karigar call transcript (zero sample/dummy fallbacks) and optionally
+    dispatch the customer-safe WhatsApp / SMS update.
     """
     order_id = str(payload.get("order_id") or payload.get("order_no") or "#A-100")
     stage: Literal["pre_deadline", "on_deadline"] = (
@@ -188,19 +248,33 @@ async def analyze_and_notify(payload: Dict[str, Any]) -> Dict[str, Any]:
     override_transcript = str(payload.get("call_transcript") or "").strip()
     if override_transcript:
         transcript = override_transcript
-        call_id = payload.get("call_id_override") or "sample-override"
-        transcript_source = payload.get("transcript_source_override") or "sample_transcript"
+        call_id = payload.get("call_id_override") or "call-direct"
+        transcript_source = payload.get("transcript_source_override") or "call_logs"
     else:
         resolved = fetch_latest_karigar_transcript(
             karigar_name=payload.get("karigar_name"),
             karigar_phone=payload.get("karigar_phone"),
             order_id=order_id,
         )
-        transcript = resolved.get("transcript") or (
-            f"Karigar {payload.get('karigar_name') or 'craftsman'} confirmed order {order_id} is progressing."
-        )
+        if not resolved.get("found") or not resolved.get("transcript"):
+            current_state = get_autopilot_state(order_id)
+            return {
+                "order_id": order_id,
+                "stage": stage,
+                "no_call_found": True,
+                "stage_status": current_state.get("stage_status", "idle"),
+                "transcript_source": None,
+                "call_id": None,
+                "analysis": None,
+                "owner_private_summary": "",
+                "customer_message": "",
+                "delivery": None,
+                "state": current_state,
+                "audit": None,
+            }
+        transcript = str(resolved["transcript"])
         call_id = resolved.get("call_id")
-        transcript_source = "call_logs" if resolved.get("found") else "order_context_fallback"
+        transcript_source = "call_logs"
 
     order_context = {
         "order_id": order_id,
@@ -221,6 +295,7 @@ async def analyze_and_notify(payload: Dict[str, Any]) -> Dict[str, Any]:
         return {
             "order_id": order_id,
             "stage": stage,
+            "no_call_found": False,
             "stage_status": current_state.get("stage_status", "idle"),
             "transcript_source": transcript_source,
             "call_id": call_id,
@@ -249,6 +324,8 @@ async def analyze_and_notify(payload: Dict[str, Any]) -> Dict[str, Any]:
     stage_status = "final_customer_update_sent" if stage == "on_deadline" else "pre_deadline_sent"
     auto_dispatched = bool(payload.get("auto_dispatched", False))
     sent_at = _utc_now_iso() if delivery.get("sent") else None
+    last_dispatch_error = None if delivery.get("sent") else (delivery.get("error") or "Delivery failed")
+
     state = _save_autopilot_state(
         order_id,
         {
@@ -258,6 +335,7 @@ async def analyze_and_notify(payload: Dict[str, Any]) -> Dict[str, Any]:
             "owner_private_summary": analysis["owner_private_summary"],
             "customer_whatsapp_message": customer_msg,
             "delivery": delivery,
+            "last_dispatch_error": last_dispatch_error,
             "call_id": call_id,
             "transcript_source": transcript_source,
             "auto_dispatched": auto_dispatched,
@@ -281,6 +359,7 @@ async def analyze_and_notify(payload: Dict[str, Any]) -> Dict[str, Any]:
     return {
         "order_id": order_id,
         "stage": stage,
+        "no_call_found": False,
         "stage_status": stage_status,
         "transcript_source": transcript_source,
         "call_id": call_id,
@@ -294,69 +373,55 @@ async def analyze_and_notify(payload: Dict[str, Any]) -> Dict[str, Any]:
 
 
 async def _watch_call_and_notify(payload: Dict[str, Any], initial_call_count: int) -> None:
-    """
-    Lightweight background watcher (up to 5 min) polling read-only Voice Call Agent status/logs.
-    Once the follow-up call finishes, runs Stage 2 `analyze_and_notify(stage="on_deadline")`.
-    """
-    order_id = str(payload.get("order_id") or payload.get("order_no") or "#A-100")
+    """Fallback per-call watcher when Stage 2 follow-up call is initiated."""
     try:
-        for _ in range(60):  # 60 * 5s = 5 minutes max
-            await asyncio.sleep(5)
-            # Check call_logs.json count or rtp-stats
-            try:
-                async with httpx.AsyncClient(timeout=4.0) as client:
-                    r = await client.get("http://127.0.0.1:8000/api/karigar-voice/rtp-stats")
-                    if r.status_code == 200:
-                        rtp = r.json().get("rtp", {})
-                        if rtp.get("call_state") == "idle" and rtp.get("turns_completed", 0) > 0:
-                            await analyze_and_notify({**payload, "stage": "on_deadline"})
-                            return
-            except Exception:
-                pass
-
-            if CALL_LOGS_FILE.exists():
-                try:
-                    raw = json.loads(CALL_LOGS_FILE.read_text(encoding="utf-8"))
-                    calls = raw if isinstance(raw, list) else raw.get("calls", [])
-                    if len(calls) > initial_call_count:
-                        await analyze_and_notify({**payload, "stage": "on_deadline"})
-                        return
-                except Exception:
-                    pass
+        for _ in range(60):
+            await asyncio.sleep(3)
+            calls = _read_call_logs_raw()
+            if len(calls) > initial_call_count:
+                await analyze_and_notify({**payload, "stage": "on_deadline", "auto_dispatched": True})
+                return
     except asyncio.CancelledError:
         return
-    except Exception:
-        logger.exception("Auto-Pilot call watcher failed for %s", order_id)
 
 
 async def trigger_deadline_followup(payload: Dict[str, Any]) -> Dict[str, Any]:
     """
-    Stage 2: Triggers a follow-up call to the Karigar via the Voice Call Agent's HTTP API
-    (zero direct imports or edits to voice agent code) and starts a background watcher.
+    Stage 2 Trigger: Initiates an outbound follow-up call to the Karigar via the existing
+    Voice Call Agent HTTP endpoint (`POST /api/karigar-voice/local-call`), then lets the
+    call-completion watcher analyze the resulting transcript & notify the Customer.
     """
     order_id = str(payload.get("order_id") or payload.get("order_no") or "#A-100")
     karigar_name = str(payload.get("karigar_name") or "Karigar")
-    item = str(payload.get("item") or payload.get("item_name") or "Jewellery piece")
-    weight_grams = float(payload.get("weight_grams") or payload.get("gold_grams") or 0.0)
-    due_date = str(payload.get("due_date") or "")
-    language = str(payload.get("karigar_language") or payload.get("language") or "English")
+    karigar_lang = str(payload.get("karigar_language") or "English")
     extension = str(payload.get("extension") or "1002")
+    item = str(payload.get("item") or "Jewellery piece")
+    weight_grams = float(payload.get("weight_grams") or 0.0)
+    due_date = str(payload.get("due_date") or "")
 
-    voice_api_url = str(payload.get("voice_api_url") or "http://127.0.0.1:8000/api/karigar-voice/local-call")
-    call_body = {
+    voice_payload = {
         "extension": extension,
         "mode": "ai_voice",
         "contact_name": karigar_name,
-        "context": f"Deadline follow-up for Order {order_id}: {item} ({weight_grams:.1f}g), due {due_date}.",
-        "language": language,
+        "language": karigar_lang,
+        "order_id": order_id,
+        "item": item,
+        "gold_weight_grams": weight_grams,
+        "due_date": due_date,
+        "wedding_date": payload.get("wedding_date") or None,
+        "context": (
+            f"Deadline follow-up for Order {order_id} ({item}, {weight_grams:.2f}g, due {due_date}). "
+            f"Ask for exact work stage and ready date/time."
+        ),
     }
 
-    call_response: Dict[str, Any] = {}
     call_initiated = False
+    call_response: Dict[str, Any] = {}
     call_error: Optional[str] = None
+
     try:
         async with httpx.AsyncClient(timeout=10.0) as client:
-            resp = await client.post(voice_api_url, json=call_body)
+            resp = await client.post("http://127.0.0.1:8000/api/karigar-voice/local-call", json=voice_payload)
             if 200 <= resp.status_code < 300:
                 call_response = resp.json()
                 call_initiated = bool(call_response.get("initiated", True))
@@ -386,15 +451,8 @@ async def trigger_deadline_followup(payload: Dict[str, Any]) -> Dict[str, Any]:
         output_preview=call_error or f"Outbound AI call triggered on extension {extension}",
     )
 
-    # Spawn background watcher outside pytest
     if call_initiated and not os.getenv("PYTEST_CURRENT_TEST"):
-        initial_count = 0
-        if CALL_LOGS_FILE.exists():
-            try:
-                raw = json.loads(CALL_LOGS_FILE.read_text(encoding="utf-8"))
-                initial_count = len(raw if isinstance(raw, list) else raw.get("calls", []))
-            except Exception:
-                initial_count = 0
+        initial_count = len(_read_call_logs_raw())
         asyncio.create_task(_watch_call_and_notify(payload, initial_count), name=f"autopilot-watch-{order_id}")
 
     return {
@@ -407,10 +465,6 @@ async def trigger_deadline_followup(payload: Dict[str, Any]) -> Dict[str, Any]:
         "state": state,
         "audit": audit,
     }
-
-
-
-_watcher_task: Optional[asyncio.Task] = None
 
 
 def save_watch_config(config: Dict[str, Any]) -> Dict[str, Any]:
@@ -454,17 +508,11 @@ def seed_processed_call_ids_if_needed() -> int:
         return len(states["processed_call_ids"])
 
     seeded: List[str] = []
-    if CALL_LOGS_FILE.exists():
-        try:
-            raw = json.loads(CALL_LOGS_FILE.read_text(encoding="utf-8"))
-            calls = raw if isinstance(raw, list) else raw.get("calls", [])
-            for call in calls:
-                if isinstance(call, dict):
-                    cid = str(call.get("call_id") or "").strip()
-                    if cid and cid not in seeded:
-                        seeded.append(cid)
-        except Exception as exc:
-            logger.warning("Failed seeding processed_call_ids: %s", exc)
+    for call in _read_call_logs_raw():
+        transcript = _extract_transcript(call)
+        cid = _extract_call_id(call, transcript)
+        if cid and cid not in seeded:
+            seeded.append(cid)
 
     states["processed_call_ids"] = seeded[-500:]
     _state_store.write_json(AUTOPILOT_STATE_FILE, states)
@@ -483,34 +531,44 @@ def _match_watch_config_for_call(
     if not active:
         return None
 
+    # Sort active watch configs by updated_at descending so newest active order wins ties
+    active.sort(key=lambda c: str(c.get("updated_at") or ""), reverse=True)
+
+    call_oid = str(call.get("order_id") or "").strip().lower()
+    call_ctx = str(call.get("context") or "").strip().lower()
+    call_name = str(call.get("contact_name") or call.get("karigar_name") or "").strip().lower()
+    call_ext = str(call.get("extension") or call.get("sip_extension") or "").strip()
     call_phone_candidates = [
         str(call.get("karigar_phone") or ""),
         str(call.get("phone") or ""),
-        str(call.get("extension") or ""),
-        str(call.get("context") or ""),
+        call_ext,
+        call_ctx,
     ]
-    call_name = str(call.get("contact_name") or "").strip().lower()
-    call_ctx = str(call.get("context") or "").strip().lower()
 
-    # 1. Last-10 phone digits match
+    # 1. Order ID exact match (case-insensitive)
+    for cfg in active:
+        oid = str(cfg.get("order_id") or "").strip().lower()
+        if oid and ((call_oid and call_oid == oid) or (oid in call_ctx)):
+            return cfg
+
+    # 2. Last-10 phone digits match
     for cfg in active:
         cfg_digits = _last10(cfg.get("karigar_phone"))
         if cfg_digits and any(_last10(c) == cfg_digits for c in call_phone_candidates if c):
             return cfg
 
-    # 2. Case-insensitive karigar_name match
-    if call_name:
+    # 3. Case-insensitive karigar_name match
+    if call_name and call_name != "local caller":
         for cfg in active:
             cfg_name = str(cfg.get("karigar_name") or "").strip().lower()
             if cfg_name and (cfg_name == call_name or cfg_name in call_name or call_name in cfg_name):
                 return cfg
 
-    # 3. Order ID match in call context
-    if call_ctx:
-        for cfg in active:
-            oid = str(cfg.get("order_id") or "").strip().lower()
-            if oid and oid in call_ctx:
-                return cfg
+    # 4. Single-active-watcher fallback (or local SIP 1002 generic caller)
+    if len(active) == 1:
+        return active[0]
+    if call_ext == "1002" and call_name in ("", "local caller"):
+        return active[0]
 
     return None
 
@@ -521,13 +579,8 @@ async def process_new_completed_calls() -> List[Dict[str, Any]]:
     Detects newly completed calls not in processed_call_ids and auto-dispatches
     customer-safe WhatsApp/SMS updates for matching watch_configs with auto_send=True.
     """
-    if not CALL_LOGS_FILE.exists():
-        return []
-
-    try:
-        raw = json.loads(CALL_LOGS_FILE.read_text(encoding="utf-8"))
-        calls = raw if isinstance(raw, list) else raw.get("calls", [])
-    except Exception:
+    calls = _sorted_calls_desc(_read_call_logs_raw())
+    if not calls:
         return []
 
     states = _read_all_states()
@@ -538,24 +591,20 @@ async def process_new_completed_calls() -> List[Dict[str, Any]]:
     dispatched_results: List[Dict[str, Any]] = []
     state_dirty = False
 
-    for call in calls:
-        if not isinstance(call, dict):
-            continue
-        cid = str(call.get("call_id") or "").strip()
+    # Process oldest-new-call first among unseen finished calls
+    for call in reversed(calls):
+        transcript = _extract_transcript(call)
+        cid = _extract_call_id(call, transcript)
         if not cid or cid in processed_set:
             continue
-
-        turns = call.get("turns") or []
-        transcript = _format_turns_to_transcript(turns)
-        if not transcript:
-            transcript = str(call.get("summary") or "").strip()
-
-        status_lower = str(call.get("status") or "").strip().lower()
-        is_completed = (status_lower == "completed") or (bool(call.get("ended_at")) and bool(transcript))
-        if not is_completed:
+        if not _is_call_finished(call, transcript):
             continue
 
         cfg = _match_watch_config_for_call(call, watch_configs)
+        karigar_label = call.get("contact_name") or call.get("karigar_name") or "unknown"
+        matched_oid = cfg.get("order_id") if cfg else "none"
+        auto_flag = bool(cfg.get("auto_send")) if cfg else False
+
         if cfg and transcript:
             try:
                 res = await analyze_and_notify(
@@ -569,14 +618,32 @@ async def process_new_completed_calls() -> List[Dict[str, Any]]:
                     }
                 )
                 dispatched_results.append(res)
+                d_status = (res.get("delivery") or {}).get("status", "unknown")
                 logger.info(
-                    "Call-completion watcher auto-dispatched %s for call %s (order %s)",
-                    cfg.get("channel"),
+                    "[OPS_WATCHER] detected new call_id=%s karigar=%s matched_order=%s auto_send=%s dispatch_status=%s",
                     cid,
-                    cfg.get("order_id"),
+                    karigar_label,
+                    matched_oid,
+                    auto_flag,
+                    d_status,
                 )
             except Exception as exc:
-                logger.warning("Auto-dispatch failed for call %s: %s", cid, exc)
+                logger.warning(
+                    "[OPS_WATCHER] detected new call_id=%s karigar=%s matched_order=%s auto_send=%s dispatch_status=error:%s",
+                    cid,
+                    karigar_label,
+                    matched_oid,
+                    auto_flag,
+                    exc,
+                )
+        else:
+            logger.info(
+                "[OPS_WATCHER] detected new call_id=%s karigar=%s matched_order=%s auto_send=%s dispatch_status=skipped",
+                cid,
+                karigar_label,
+                matched_oid,
+                auto_flag,
+            )
 
         processed.append(cid)
         processed_set.add(cid)
@@ -597,8 +664,8 @@ async def _call_completion_watcher_loop() -> None:
         except asyncio.CancelledError:
             raise
         except Exception as exc:
-            logger.debug("Call-completion watcher tick error: %s", exc)
-        await asyncio.sleep(3)
+            logger.debug("[OPS_WATCHER] tick error: %s", exc)
+        await asyncio.sleep(2)
 
 
 def start_call_completion_watcher() -> None:
@@ -610,7 +677,7 @@ def start_call_completion_watcher() -> None:
         _call_completion_watcher_loop(),
         name="ops-agent-call-completion-watcher",
     )
-    logger.info("KarigarOps call-completion auto-dispatch watcher started (3s poll)")
+    logger.info("[OPS_WATCHER] KarigarOps call-completion auto-dispatch watcher started (2s poll)")
 
 
 def stop_call_completion_watcher() -> None:

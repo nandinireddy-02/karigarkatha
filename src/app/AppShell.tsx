@@ -13,9 +13,9 @@ export function AppShell() {
   const isFullScreenFlow = pathname.startsWith('/app/setup')
 
   return (
-    <div className="relative min-h-screen w-full bg-[#FAFAFA]">
+    <div className="relative min-h-dvh w-full bg-ground">
       {isFullScreenFlow ? (
-        <main className="relative min-h-screen w-full">
+        <main className="relative min-h-dvh w-full">
           <PageTransition fullScreen />
         </main>
       ) : (

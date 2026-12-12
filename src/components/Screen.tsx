@@ -27,7 +27,7 @@ export function Screen({
   return (
     <div
       className={cn(
-        'flex min-h-full flex-col font-body text-[16px] [line-height:normal] text-ink',
+        'flex min-h-full flex-1 flex-col font-body text-[16px] [line-height:normal] text-ink',
         background === 'whatsapp' ? 'bg-whatsapp-chat' : 'bg-surface',
         className,
       )}

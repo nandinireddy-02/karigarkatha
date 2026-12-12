@@ -648,9 +648,34 @@ def test_autopilot_latest_call_and_preview_no_send(isolated_ops_env, tmp_path: P
     assert r_none.status_code == 200
     assert r_none.json()["found"] is False
 
-    # 4. auto_send=False preview returns branded message without calling WhatsApp/SMS
+    # 4. No real call for Chandu -> returns no_call_found=True and empty customer_message (zero dummy fallback)
     mock_wa = AsyncMock()
     monkeypatch.setattr(wa_mod.whatsapp_client, "send_text", mock_wa)
+    r_empty = client.post(
+        "/api/ops-agent/autopilot/analyze-and-notify",
+        json={
+            "order_id": "#A-777",
+            "item": "Bridal Necklace",
+            "weight_grams": 32.0,
+            "due_date": "2026-12-15",
+            "karigar_name": "NoCallsKarigar",
+            "karigar_phone": "9999900000",
+            "customer_name": "Priya",
+            "customer_phone": "9123456789",
+            "stage": "pre_deadline",
+            "channel": "whatsapp",
+            "auto_send": True,
+        },
+    )
+    assert r_empty.status_code == 200
+    empty_res = r_empty.json()
+    assert empty_res["no_call_found"] is True
+    assert empty_res["customer_message"] == ""
+    assert empty_res["delivery"] is None
+    assert mock_wa.await_count == 0
+    assert mock_sms.await_count == 0
+
+    # 5. auto_send=False preview with real call for Suresh Das returns branded message without sending
     r_prev = client.post(
         "/api/ops-agent/autopilot/analyze-and-notify",
         json={
@@ -658,7 +683,7 @@ def test_autopilot_latest_call_and_preview_no_send(isolated_ops_env, tmp_path: P
             "item": "Bridal Necklace",
             "weight_grams": 32.0,
             "due_date": "2026-12-15",
-            "karigar_name": "Chandu",
+            "karigar_name": "Suresh Das",
             "karigar_phone": "9876543210",
             "customer_name": "Priya",
             "customer_phone": "9123456789",
@@ -669,6 +694,7 @@ def test_autopilot_latest_call_and_preview_no_send(isolated_ops_env, tmp_path: P
     )
     assert r_prev.status_code == 200
     prev = r_prev.json()
+    assert prev["no_call_found"] is False
     assert prev["delivery"] is None
     assert "✨ *KarigarKhata — Live Craftsmanship Update*" in prev["customer_message"]
     assert "_— Team KarigarKhata_" in prev["customer_message"]
@@ -858,3 +884,97 @@ async def test_call_completion_watcher_auto_dispatches_once_and_respects_auto_se
     dispatched_3 = await auto_mod.process_new_completed_calls()
     assert len(dispatched_3) == 0
     assert mock_wa.await_count == 1
+
+
+
+@pytest.mark.asyncio
+async def test_real_call_logs_newest_first_single_watcher_and_stt_noise_stripping(
+    isolated_ops_env, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    import json
+    from unittest.mock import AsyncMock
+    import app.services.ops_agent.autonomous_loop as auto_mod
+    import app.services.ops_agent.whatsapp_client as wa_mod
+    from app.services.ops_agent.call_analyzer import analyze_karigar_call
+
+    client, _, _ = isolated_ops_env
+    fake_logs = tmp_path / "call_logs.json"
+    # Newest call at index 0, older call at index 1 (matching real call_logs.json layout)
+    fake_logs.write_text(
+        json.dumps(
+            {
+                "calls": [
+                    {
+                        "call_id": "1797059999.1",
+                        "contact_name": "Local Caller",
+                        "extension": "1002",
+                        "status": "Completed",
+                        "ended_at": "2026-12-12T05:10:00+00:00",
+                        "turns": [
+                            {"role": "ai", "text": "Hello Suresh, how is your work coming along?"},
+                            {"role": "caller", "text": "Hello. Hello. Huh? Yeah, it's your buddy. Polishing is 85% done, ready tomorrow."},
+                        ],
+                    },
+                    {
+                        "call_id": "1796620907.3",
+                        "contact_name": "Suresh Das",
+                        "extension": "1002",
+                        "status": "Completed",
+                        "ended_at": "2026-12-07T05:22:38+00:00",
+                        "turns": [
+                            {"role": "caller", "text": "yeah my work is going good"},
+                        ],
+                    },
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(auto_mod, "CALL_LOGS_FILE", fake_logs)
+    monkeypatch.setattr(auto_mod, "AUTOPILOT_STATE_FILE", tmp_path / "ops_autopilot_state.json")
+
+    # 1. latest-call MUST return the genuinely newest Suresh Das call (2026-12-07) not fail, and newest overall if matched
+    latest = client.get("/api/ops-agent/autopilot/latest-call?karigar_name=Suresh%20Das")
+    assert latest.status_code == 200
+    assert latest.json()["call_id"] == "1796620907.3"
+
+    # 2. STT noise stripping removes "Hello. Hello. Huh?" and "it's your buddy"
+    clean_res = await analyze_karigar_call(
+        "Karigar: Hello. Hello. Huh? Yeah, it's your buddy. Polishing is 85% done, ready tomorrow.",
+        {"order_id": "#A-118", "item": "Necklace", "weight_grams": 32.45, "due_date": "2026-12-15", "customer_name": "Nandini"},
+    )
+    assert "huh" not in clean_res["extracted_work_facts"].lower()
+    assert "buddy" not in clean_res["extracted_work_facts"].lower()
+    assert "Polishing" in clean_res["customer_safe_work_summary"]
+    assert "85%" in clean_res["customer_safe_work_summary"]
+
+    # 3. Single-active-watcher fallback matches SIP 1002 "Local Caller" call and dispatches ONCE
+    mock_wa = AsyncMock(
+        return_value={
+            "ok": True,
+            "provider": "meta_whatsapp_cloud",
+            "message_id": "wamid.SIP_1",
+            "error_code": None,
+            "error": None,
+            "needs_24h_unlock": False,
+        }
+    )
+    monkeypatch.setattr(wa_mod.whatsapp_client, "send_text", mock_wa)
+    client.post(
+        "/api/ops-agent/autopilot/watch-config",
+        json={
+            "order_id": "#A-118",
+            "item": "Necklace",
+            "weight_grams": 32.45,
+            "due_date": "2026-12-15",
+            "karigar_name": "Suresh Das",
+            "customer_name": "Nandini",
+            "customer_phone": "+91 7893088895",
+            "channel": "whatsapp",
+            "auto_send": True,
+            "stage": "pre_deadline",
+        },
+    )
+    dispatched = await auto_mod.process_new_completed_calls()
+    assert len(dispatched) == 2  # both unseen completed calls processed once, newest Local Caller matched via SIP 1002 fallback
+    assert mock_wa.await_count == 2

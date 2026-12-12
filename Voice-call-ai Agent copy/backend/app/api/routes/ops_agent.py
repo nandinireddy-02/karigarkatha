@@ -5,6 +5,7 @@ from fastapi import APIRouter, HTTPException
 
 from app.services.ops_agent.agent import karigar_ops_agent
 from app.services.ops_agent.audit_store import ops_audit_store
+from app.services.ops_agent.call_analyzer import get_active_llm_provider
 from app.services.ops_agent.autonomous_loop import (
     analyze_and_notify,
     fetch_latest_karigar_transcript,
@@ -46,6 +47,7 @@ def get_ops_agent_status() -> dict:
         "whatsapp_configured": whatsapp_client.is_configured(),
         "whatsapp_api_version": whatsapp_client._api_version(),
         "sms_gateway_configured": sms_gateway_client.is_configured(),
+        "llm_provider": get_active_llm_provider(),
         "scheduler_running": sched["running"],
         "tracked_jobs_count": sched["tracked_jobs_count"],
         "last_scheduler_run_at": sched["last_run_at"],

@@ -14,7 +14,7 @@ export function PageTransition({ fullScreen = false }: { fullScreen?: boolean })
     <AnimatePresence mode="wait" initial={false}>
       <motion.div
         key={location.pathname}
-        className={fullScreen ? 'absolute inset-0 overflow-y-auto overscroll-contain' : 'w-full'}
+        className={fullScreen ? 'absolute inset-0 overflow-y-auto overscroll-contain' : 'flex w-full flex-1 flex-col'}
         initial={{ opacity: 0, y: 4 }}
         animate={{ opacity: 1, y: 0, transition: { duration: 0.18, ease: timing.easeStandard } }}
         exit={{ opacity: 0, transition: { duration: 0.08, ease: 'easeIn' } }}

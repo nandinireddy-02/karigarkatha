@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { Coins, PhoneCall, Search, UserPlus, Users, X } from 'lucide-react'
+import { Coins, MessageSquare, PhoneCall, Search, UserPlus, Users, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 
@@ -119,29 +119,29 @@ export function PeoplePage() {
     <div className="flex flex-col gap-6">
       {/* KPI Summary Strip */}
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <div className="rounded-2xl border border-[#E4E4E7] bg-white p-5">
-          <p className="flex items-center justify-between text-[12px] font-semibold uppercase tracking-wider text-[#71717A]">
-            Karigars <Users className="size-4 text-[#18181B]" />
+        <div className="rounded-2xl border border-line bg-surface p-5 transition-colors hover:border-primary/25">
+          <p className="flex items-center justify-between text-[12px] font-semibold uppercase tracking-wider text-muted">
+            Karigars <Users className="size-4 text-ink" />
           </p>
-          <p className="mt-2 font-heading text-[26px] font-bold tabular-nums text-[#18181B]">{karigars.length}</p>
+          <p className="mt-2 font-heading text-[26px] font-bold tabular-nums text-ink">{karigars.length}</p>
         </div>
-        <div className="rounded-2xl border border-[#E4E4E7] bg-white p-5">
-          <p className="flex items-center justify-between text-[12px] font-semibold uppercase tracking-wider text-[#71717A]">
-            Total Gold Out <Coins className="size-4 text-[#B45309]" />
+        <div className="rounded-2xl border border-line bg-surface p-5 transition-colors hover:border-primary/25">
+          <p className="flex items-center justify-between text-[12px] font-semibold uppercase tracking-wider text-muted">
+            Total Gold Out <Coins className="size-4 text-gold" />
           </p>
-          <p className="mt-2 font-heading text-[26px] font-bold tabular-nums text-[#B45309]">
+          <p className="mt-2 font-heading text-[26px] font-bold tabular-nums text-gold">
             {grams(totalGold)}
           </p>
         </div>
-        <div className="rounded-2xl border border-[#E4E4E7] bg-white p-5">
-          <p className="text-[12px] font-semibold uppercase tracking-wider text-[#71717A]">Open Jobs</p>
-          <p className="mt-2 font-heading text-[26px] font-bold tabular-nums text-[#18181B]">{totalOpenJobs}</p>
+        <div className="rounded-2xl border border-line bg-surface p-5 transition-colors hover:border-primary/25">
+          <p className="text-[12px] font-semibold uppercase tracking-wider text-muted">Open Jobs</p>
+          <p className="mt-2 font-heading text-[26px] font-bold tabular-nums text-ink">{totalOpenJobs}</p>
         </div>
-        <div className="rounded-2xl border border-[#E4E4E7] bg-white p-5">
-          <p className="flex items-center justify-between text-[12px] font-semibold uppercase tracking-wider text-[#71717A]">
-            AI Calls Logged <PhoneCall className="size-4 text-[#18181B]" />
+        <div className="rounded-2xl border border-line bg-surface p-5 transition-colors hover:border-primary/25">
+          <p className="flex items-center justify-between text-[12px] font-semibold uppercase tracking-wider text-muted">
+            AI Calls Logged <PhoneCall className="size-4 text-ink" />
           </p>
-          <p className="mt-2 font-heading text-[26px] font-bold tabular-nums text-[#18181B]">{calls.length}</p>
+          <p className="mt-2 font-heading text-[26px] font-bold tabular-nums text-ink">{calls.length}</p>
         </div>
       </section>
 
@@ -150,7 +150,7 @@ export function PeoplePage() {
         <label className="relative block w-full sm:max-w-[360px]">
           <span className="sr-only">Search karigars</span>
           <Search
-            className="pointer-events-none absolute top-1/2 left-4 size-[18px] -translate-y-1/2 text-[#71717A]"
+            className="pointer-events-none absolute top-1/2 left-4 size-[18px] -translate-y-1/2 text-muted"
             aria-hidden="true"
           />
           <input
@@ -158,13 +158,13 @@ export function PeoplePage() {
             placeholder="Search karigars by name or language…"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            className="w-full rounded-xl border border-[#E4E4E7] bg-white py-2.5 pr-4 pl-11 text-[14px] font-medium text-[#18181B] placeholder:text-[#71717A]/70 focus:border-[#18181B] focus:outline-none"
+            className="w-full rounded-xl border border-line bg-surface py-2.5 pr-4 pl-11 text-[14px] font-medium text-ink placeholder:text-muted/70 focus:border-primary focus:outline-none"
           />
         </label>
         <button
           type="button"
           onClick={() => setAdding(true)}
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#18181B] px-4 py-2.5 text-[14px] font-semibold !text-white transition-colors hover:bg-[#27272A]"
+          className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-[14px] font-semibold !text-white transition-colors hover:bg-primary-dark"
         >
           <UserPlus className="size-4 text-white" aria-hidden="true" />
           <span>Add Karigar</span>
@@ -257,8 +257,15 @@ export function PeoplePage() {
                         onClick={() => void handleAiCall(k, balance, openJobs)}
                       />
                       <Link
+                        to={`${karigarPaths.account(k.id)}#message-karigar`}
+                        className="inline-flex items-center gap-1 rounded-xl border border-line bg-surface px-3 py-1.5 text-[12px] font-semibold text-ink no-underline transition hover:bg-canvas"
+                      >
+                        <MessageSquare className="size-3.5 text-primary" />
+                        Message
+                      </Link>
+                      <Link
                         to={karigarPaths.account(k.id)}
-                        className="rounded-xl border border-[#E4E4E7] bg-white px-3 py-1.5 text-[12px] font-medium text-[#18181B] no-underline transition hover:bg-[#F4F4F5]"
+                        className="rounded-xl border border-line bg-surface px-3 py-1.5 text-[12px] font-medium text-ink no-underline transition hover:bg-canvas"
                       >
                         Open Khata
                       </Link>

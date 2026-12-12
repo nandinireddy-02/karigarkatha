@@ -283,6 +283,7 @@ export interface AutopilotAnalysis {
   date_confirmed_in_call?: boolean
   wedding_date_risk: boolean
   extracted_work_facts?: string
+  customer_safe_work_summary?: string
   missing_details?: string[]
   owner_private_summary: string
   customer_whatsapp_message: string
@@ -296,6 +297,7 @@ export interface AutopilotState {
   owner_private_summary: string | null
   customer_whatsapp_message: string | null
   delivery: OpsSmsDelivery | null
+  last_dispatch_error?: string | null
   call_id: string | null
   transcript_source: string | null
   auto_dispatched?: boolean
@@ -355,6 +357,7 @@ export async function analyzeAndNotifyAutopilot(payload: {
 }): Promise<{
   order_id: string
   stage: string
+  no_call_found?: boolean
   stage_status: string
   analysis: AutopilotAnalysis
   delivery: OpsSmsDelivery

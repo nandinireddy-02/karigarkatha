@@ -10,14 +10,10 @@ import {
   Menu,
   Moon,
   PhoneCall,
-  Radio,
-  ReceiptText,
   Settings,
   ShieldCheck,
   Sparkles,
   Sun,
-  Users,
-  Wallet,
   X,
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
@@ -33,16 +29,28 @@ import { cn } from '../lib/cn'
 import { initials } from '../lib/format'
 import type { KarigarRtpStatsResponse } from './KarigarVoiceCallPanel'
 
-const NAV_ITEMS = [
-  { label: 'Home Overview', to: paths.home, icon: House, exact: true },
-  { label: 'Orders & Jobs', to: paths.deadlines, icon: ReceiptText, exact: false },
-  { label: 'Karigar Directory', to: paths.people, icon: Users, exact: false },
-  { label: 'Voice AI Console', to: paths.voiceAi, icon: PhoneCall, exact: false },
-  { label: 'Multi-Task Ops', to: paths.opsAgent, icon: Bot, exact: false },
-  { label: 'Gold Settlement', to: paths.accounts, icon: Wallet, exact: false },
-  { label: 'Super Admin & Logs', to: paths.ownerProfile, icon: ShieldCheck, exact: false },
-  { label: 'Settings & Language', to: paths.settings, icon: Settings, exact: false },
-]
+const NAV_GROUPS = [
+  {
+    title: 'Core Operations',
+    items: [
+      { label: 'Home Overview', to: paths.home, icon: House, exact: true },
+    ],
+  },
+  {
+    title: 'AI & Automation',
+    items: [
+      { label: 'Voice AI Console', to: paths.voiceAi, icon: PhoneCall, exact: false },
+      { label: 'Multi-Task Ops', to: paths.opsAgent, icon: Bot, exact: false },
+    ],
+  },
+  {
+    title: 'Finance & Admin',
+    items: [
+      { label: 'Super Admin & Logs', to: paths.ownerProfile, icon: ShieldCheck, exact: false },
+      { label: 'Settings & Language', to: paths.settings, icon: Settings, exact: false },
+    ],
+  },
+] as const
 
 function getPageHeader(pathname: string): { title: string; subtitle: string } {
   if (pathname === '/app' || pathname === '/app/') {
@@ -52,7 +60,7 @@ function getPageHeader(pathname: string): { title: string; subtitle: string } {
     return { title: 'Voice AI Console', subtitle: 'Live Asterisk ARI + Lyzr AI calling studio & transcripts' }
   }
   if (pathname.startsWith('/app/ops-agent')) {
-    return { title: 'Multi-Task Ops Agent', subtitle: 'SMS reminders, customer updates, wastage checks, settlements & translation' }
+    return { title: 'Multi-Task Ops Agent', subtitle: 'Auto-Pilot call-to-WhatsApp updates, wastage checks & settlements' }
   }
   if (pathname.startsWith('/app/owner-profile')) {
     return { title: 'Super Admin & Call Logs', subtitle: 'Shop owner profile, quick call launcher, and global call history' }
@@ -176,117 +184,107 @@ export function SaaSLayout({ children }: { children: ReactNode }) {
         </Link>
 
         {/* Nav Links */}
-        <nav className="space-y-1 p-3" aria-label="Primary navigation">
-          {NAV_ITEMS.map((item) => {
-            const Icon = item.icon
-            const isKarigarSub =
-              item.to === paths.people &&
-              (location.pathname.startsWith('/app/karigars') || location.pathname.startsWith('/app/people'))
-            const isOrderSub =
-              item.to === paths.deadlines &&
-              (location.pathname.startsWith('/app/orders') || location.pathname.startsWith('/app/deadlines'))
-            const isSettleSub =
-              item.to === paths.accounts &&
-              (location.pathname.startsWith('/app/settle') || location.pathname.startsWith('/app/accounts'))
+        <nav className="space-y-4 p-3" aria-label="Primary navigation">
+          {NAV_GROUPS.map((group) => (
+            <div key={group.title} className="space-y-1">
+              <p className="px-3.5 pb-0.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">
+                {group.title}
+              </p>
+              {group.items.map((item) => {
+                const Icon = item.icon
+                const isHomeCoreSub =
+                  item.to === paths.home &&
+                  (location.pathname.startsWith('/app/karigars') ||
+                    location.pathname.startsWith('/app/people') ||
+                    location.pathname.startsWith('/app/orders') ||
+                    location.pathname.startsWith('/app/deadlines') ||
+                    location.pathname.startsWith('/app/handover') ||
+                    location.pathname.startsWith('/app/accounts') ||
+                    location.pathname.startsWith('/app/settle'))
 
-            return (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                end={item.exact}
-                onClick={() => setMobileOpen(false)}
-                className={({ isActive }) => {
-                  const active = isActive || isKarigarSub || isOrderSub || isSettleSub
-                  return cn(
-                    'flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium no-underline transition-colors',
-                    active
-                      ? 'bg-[#18181B] font-semibold !text-white shadow-sm'
-                      : 'text-[#52525B] hover:bg-[#F4F4F5] hover:text-[#18181B]',
-                  )
-                }}
-              >
-                {({ isActive }) => {
-                  const active = isActive || isKarigarSub || isOrderSub || isSettleSub
-                  return (
-                    <>
-                      <Icon className={cn('size-[18px] shrink-0', active ? 'text-white' : 'text-[#71717A]')} />
-                      <span className="truncate">{item.label}</span>
-                    </>
-                  )
-                }}
-              </NavLink>
-            )
-          })}
+                return (
+                  <NavLink
+                    key={item.to}
+                    to={item.to}
+                    end={item.exact}
+                    onClick={() => setMobileOpen(false)}
+                    className={({ isActive }) => {
+                      const active = isActive || isHomeCoreSub
+                      return cn(
+                        'flex w-full items-center gap-3 rounded-xl px-3.5 py-2 text-[13.5px] font-medium no-underline transition-colors',
+                        active
+                          ? 'bg-primary font-semibold !text-white shadow-sm'
+                          : 'text-muted hover:bg-canvas hover:text-ink',
+                      )
+                    }}
+                  >
+                    {({ isActive }) => {
+                      const active = isActive || isHomeCoreSub
+                      return (
+                        <>
+                          <Icon className={cn('size-[17px] shrink-0', active ? 'text-white' : 'text-muted')} />
+                          <span className="truncate">{item.label}</span>
+                        </>
+                      )
+                    }}
+                  </NavLink>
+                )
+              })}
+            </div>
+          ))}
         </nav>
       </div>
 
-      {/* Bottom System Telemetry Card */}
-      <div className="border-t border-[#E4E4E7] p-3">
-        <div className="rounded-xl border border-[#E4E4E7] bg-[#FAFAFA] p-3.5">
-          <div className="flex items-center justify-between">
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#71717A]">
-              <Radio className="size-3.5 text-[#18181B]" /> Telemetry
-            </span>
-            <span className="rounded-full border border-[#E4E4E7] bg-white px-2 py-0.5 text-[10px] font-semibold tabular-nums text-[#18181B]">
-              SIP 1002
-            </span>
-          </div>
-          <div className="mt-2.5 space-y-1.5 text-[12px]">
-            <div className="flex items-center justify-between">
-              <span className="text-[#71717A]">Asterisk ARI</span>
-              <span className="inline-flex items-center gap-1.5 font-semibold text-[#18181B]">
-                <span
-                  className={cn(
-                    'size-2 rounded-full',
-                    telemetry?.ari_ws_connected ? 'bg-[#22C55E]' : 'bg-[#F59E0B]',
-                  )}
-                />
-                {telemetry?.ari_ws_connected ? 'Connected' : 'Offline'}
-              </span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-[#71717A]">Lyzr AI</span>
-              <span className="inline-flex items-center gap-1.5 font-semibold text-[#18181B]">
-                <Sparkles className="size-3 text-[#18181B]" />
-                {telemetry?.rtp.lyzr_configured ? 'Ready' : 'Missing'}
-              </span>
-            </div>
-          </div>
+      {/* Bottom System Telemetry Strip (compact) */}
+      <div className="border-t border-line px-3 py-2.5">
+        <div className="flex items-center justify-between gap-2 rounded-lg border border-line bg-canvas px-2.5 py-1.5 text-[11px]">
+          <span className="inline-flex items-center gap-1.5 font-medium text-muted">
+            <span
+              className={cn(
+                'size-1.5 rounded-full',
+                telemetry?.ari_ws_connected ? 'bg-[#22C55E]' : 'bg-[#F59E0B]',
+              )}
+            />
+            ARI {telemetry?.ari_ws_connected ? 'On' : 'Off'}
+          </span>
+          <span className="text-muted">·</span>
+          <span className="inline-flex items-center gap-1 font-medium text-muted">
+            <Sparkles className="size-3 text-ink" />
+            {telemetry?.rtp.lyzr_configured ? 'Lyzr' : 'No Lyzr'}
+          </span>
+          <span className="ml-auto rounded bg-surface px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-ink border border-line">
+            1002
+          </span>
         </div>
       </div>
     </div>
   )
 
   return (
-    <div className="flex min-h-screen w-full overflow-x-hidden bg-[#FAFAFA] text-[#18181B]">
-      {/* Desktop Left Sidebar */}
-      <aside className="sticky top-0 z-30 hidden h-screen w-64 shrink-0 flex-col justify-between border-r border-[#E4E4E7] bg-white lg:flex">
-        {sidebarContent}
-      </aside>
-
-      {/* Mobile Drawer */}
+    <div className="flex min-h-dvh w-full overflow-x-hidden bg-ground text-ink">
+      {/* Collapsible Navigation Drawer (hidden by default on all screens) */}
       <AnimatePresence>
         {mobileOpen && (
-          <div className="fixed inset-0 z-50 flex lg:hidden">
+          <div className="fixed inset-0 z-50 flex">
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setMobileOpen(false)}
-              className="fixed inset-0 bg-black/50"
+              className="fixed inset-0 bg-black/40 backdrop-blur-[1px]"
             />
             <motion.aside
               initial={{ x: -260 }}
               animate={{ x: 0 }}
               exit={{ x: -260 }}
               transition={{ duration: 0.2 }}
-              className="relative z-10 h-full w-64 bg-[#111113] shadow-xl"
+              className="relative z-10 h-full w-64 border-r border-line bg-surface shadow-xl"
             >
               <button
                 type="button"
                 aria-label="Close navigation"
                 onClick={() => setMobileOpen(false)}
-                className="absolute top-4 right-3 rounded-lg p-1 text-white/80 hover:bg-white/10 hover:text-white"
+                className="absolute top-4 right-3 rounded-lg p-1 text-muted hover:bg-canvas hover:text-ink"
               >
                 <X className="size-5" />
               </button>
@@ -299,21 +297,21 @@ export function SaaSLayout({ children }: { children: ReactNode }) {
       {/* Right Main Area */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Single Clean Sticky Top Header Bar */}
-        <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-[#E4E4E7] bg-white/95 px-6 backdrop-blur-md lg:px-8">
+        <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-line bg-surface/95 px-6 backdrop-blur-md lg:px-8">
           <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
               aria-label="Open menu"
               onClick={() => setMobileOpen(true)}
-              className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-[#E4E4E7] bg-white text-[#18181B] hover:bg-[#F4F4F5] lg:hidden"
+              className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-line bg-surface text-ink hover:bg-canvas"
             >
               <Menu className="size-5" />
             </button>
             <div className="min-w-0">
-              <h1 className="truncate font-heading text-[17px] font-bold leading-tight text-[#18181B]">
+              <h1 className="truncate font-heading text-[16px] font-semibold leading-tight tracking-[-0.025em] text-ink">
                 {header.title}
               </h1>
-              <p className="hidden truncate text-[12px] text-[#71717A] sm:block">{header.subtitle}</p>
+              <p className="hidden truncate text-[12px] text-muted sm:block">{header.subtitle}</p>
             </div>
           </div>
 
@@ -391,14 +389,6 @@ export function SaaSLayout({ children }: { children: ReactNode }) {
                 )}
               </AnimatePresence>
             </div>
-
-            <Link
-              to={paths.voiceAi}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#18181B] px-4 py-2 text-[13px] font-semibold !text-white no-underline transition hover:bg-[#27272A]"
-            >
-              <PhoneCall className="size-3.5 text-white" />
-              <span>Quick AI Call</span>
-            </Link>
 
             {/* Alerts Bell */}
             <div ref={bell.ref} className="relative">
@@ -509,8 +499,8 @@ export function SaaSLayout({ children }: { children: ReactNode }) {
         </header>
 
         {/* Scrollable Workspace Content */}
-        <main className="min-w-0 flex-1 px-6 py-6 lg:px-8">
-          <div className="mx-auto w-full max-w-[1440px]">{children}</div>
+        <main className="flex min-w-0 flex-1 flex-col px-6 py-6 lg:px-8">
+          <div className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col">{children}</div>
         </main>
       </div>
     </div>

@@ -36,23 +36,25 @@
     "stage_status": "pre_deadline_sent",
     "latest_stage": "pre_deadline",
     "latest_analysis": {
-      "work_stage": "in_progress",
+      "work_stage": "not_specified",
       "completion_pct": null,
       "on_track_for_deadline": true,
       "expected_ready_date": "2026-11-30",
       "date_confirmed_in_call": false,
       "wedding_date_risk": false,
-      "extracted_work_facts": "yeah my work is going good, what about you? Hello. Hello. Huh? Hello. Yeah, it's your buddy.",
+      "extracted_work_facts": "No specific work update was spoken in the call.",
+      "customer_safe_work_summary": "Order active with workshop · Scheduled due 30 Nov 2026",
       "missing_details": [
         "specific work stage",
         "completion %",
         "confirmed ready date"
       ],
-      "owner_private_summary": "[PRE DEADLINE] Order #A-118 (Necklace, 32.5g) — Stage: 'in_progress' (% not stated in call). Scheduled due: 30 Nov 2026 (not reconfirmed in call). Karigar said: \"yeah my work is going good, what about you? Hello. Hello. Huh? Hello. Yeah, it's your buddy.\".",
-      "customer_whatsapp_message": "✨ *KarigarKhata — Live Craftsmanship Update*\nNamaste Nandini garu 🙏,\nWe just checked in with our artisan on your *Necklace* (32.5g) · Order *#A-118*.\n🔨 *Work Status:* Progressing well (confirmed by our artisan)\n📅 *Scheduled Due Date:* *30 Nov 2026*\nWe'll share another update as soon as your piece moves to final finishing.\n_— Team KarigarKhata_"
+      "owner_private_summary": "[PRE DEADLINE] Order #A-118 (Necklace, 32.5g) — Stage: 'not_specified' (% not stated in call). Scheduled due: 30 Nov 2026 (not reconfirmed in call). Spoken work update: \"No specific work update was spoken in the call.\".",
+      "customer_whatsapp_message": "✨ *KarigarKhata — Live Craftsmanship Update*\nNamaste Nandini garu 🙏,\nYour *Necklace* (32.5g) · Order *#A-118* is active with our workshop.\n🔨 *Work Status:* Order active — a detailed progress update will follow shortly\n📅 *Scheduled Due Date:* *30 Nov 2026*\nThank you for your patience; we'll confirm the exact stage after our next artisan check-in.\n_— Team KarigarKhata_",
+      "llm_provider": "deterministic"
     },
-    "owner_private_summary": "[PRE DEADLINE] Order #A-118 (Necklace, 32.5g) — Stage: 'in_progress' (% not stated in call). Scheduled due: 30 Nov 2026 (not reconfirmed in call). Karigar said: \"yeah my work is going good, what about you? Hello. Hello. Huh? Hello. Yeah, it's your buddy.\".",
-    "customer_whatsapp_message": "✨ *KarigarKhata — Live Craftsmanship Update*\nNamaste Nandini garu 🙏,\nWe just checked in with our artisan on your *Necklace* (32.5g) · Order *#A-118*.\n🔨 *Work Status:* Progressing well (confirmed by our artisan)\n📅 *Scheduled Due Date:* *30 Nov 2026*\nWe'll share another update as soon as your piece moves to final finishing.\n_— Team KarigarKhata_",
+    "owner_private_summary": "[PRE DEADLINE] Order #A-118 (Necklace, 32.5g) — Stage: 'not_specified' (% not stated in call). Scheduled due: 30 Nov 2026 (not reconfirmed in call). Spoken work update: \"No specific work update was spoken in the call.\".",
+    "customer_whatsapp_message": "✨ *KarigarKhata — Live Craftsmanship Update*\nNamaste Nandini garu 🙏,\nYour *Necklace* (32.5g) · Order *#A-118* is active with our workshop.\n🔨 *Work Status:* Order active — a detailed progress update will follow shortly\n📅 *Scheduled Due Date:* *30 Nov 2026*\nThank you for your patience; we'll confirm the exact stage after our next artisan check-in.\n_— Team KarigarKhata_",
     "delivery": {
       "sent": true,
       "channel": "whatsapp",
@@ -60,24 +62,25 @@
       "status": "sent",
       "masked_phone": "+91 ******8895",
       "gateway_message_id": null,
-      "message_id": "wamid.HBgMOTE3ODkzMDg4ODk1FQIAERgSMEMzNkVERjZGMTg4M0ZFMzNDAA==",
+      "message_id": "wamid.HBgMOTE3ODkzMDg4ODk1FQIAERgSQTk0QUJEMDlFQzJFQkUwMEFGAA==",
       "needs_24h_unlock": false,
       "sms_result": null,
       "whatsapp_result": {
         "ok": true,
         "provider": "meta_whatsapp_cloud",
-        "message_id": "wamid.HBgMOTE3ODkzMDg4ODk1FQIAERgSMEMzNkVERjZGMTg4M0ZFMzNDAA==",
+        "message_id": "wamid.HBgMOTE3ODkzMDg4ODk1FQIAERgSQTk0QUJEMDlFQzJFQkUwMEFGAA==",
         "error_code": null,
         "error": null,
         "needs_24h_unlock": false
       },
       "error": null
     },
-    "call_id": "sample-override",
-    "transcript_source": "sample_transcript",
-    "updated_at": "2026-12-11T21:45:16.043712+00:00",
+    "call_id": "call-direct",
+    "transcript_source": "call_logs",
+    "updated_at": "2026-12-12T06:07:35.932636+00:00",
     "auto_dispatched": false,
-    "sent_at": "2026-12-11T21:45:16.043018+00:00"
+    "sent_at": "2026-12-12T06:07:35.931630+00:00",
+    "last_dispatch_error": null
   },
   "processed_call_ids": [
     "1797016993.8",
@@ -92,7 +95,11 @@
     "1797021417.0",
     "1797021502.4",
     "1797025329.0",
-    "1797025526.4"
+    "1797025526.4",
+    "1797051074.0",
+    "1797051250.4",
+    "1797053471.8",
+    "1797054078.12"
   ],
   "watch_configs": {
     "#A-118": {
@@ -105,10 +112,10 @@
       "karigar_phone": null,
       "customer_name": "Nandini",
       "customer_phone": "+91 7893088895",
-      "channel": "whatsapp",
+      "channel": "sms",
       "auto_send": true,
       "stage": "pre_deadline",
-      "updated_at": "2026-12-11T21:43:35.312959+00:00"
+      "updated_at": "2026-12-12T06:08:23.169149+00:00"
     },
     "#A-109": {
       "order_id": "#A-109",
@@ -124,6 +131,36 @@
       "auto_send": true,
       "stage": "on_deadline",
       "updated_at": "2026-12-11T21:45:27.019672+00:00"
+    },
+    "#A-121": {
+      "order_id": "#A-121",
+      "item": "Bridal necklace",
+      "weight_grams": 12.5,
+      "due_date": "2026-12-10",
+      "wedding_date": "2026-12-14",
+      "karigar_name": "Suresh Das",
+      "karigar_phone": null,
+      "customer_name": "Nandini",
+      "customer_phone": "+91 7893088895",
+      "channel": "whatsapp",
+      "auto_send": true,
+      "stage": "pre_deadline",
+      "updated_at": "2026-12-11T21:53:30.201415+00:00"
+    },
+    "#A-115": {
+      "order_id": "#A-115",
+      "item": "Earrings",
+      "weight_grams": 18.45,
+      "due_date": "2026-12-01",
+      "wedding_date": null,
+      "karigar_name": "Ramesh M.",
+      "karigar_phone": null,
+      "customer_name": "Nandini",
+      "customer_phone": "+91 7893088895",
+      "channel": "whatsapp",
+      "auto_send": true,
+      "stage": "pre_deadline",
+      "updated_at": "2026-12-11T21:53:39.095024+00:00"
     }
   },
   "#A-109": {

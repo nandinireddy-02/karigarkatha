@@ -1,15 +1,13 @@
 import { motion } from 'framer-motion'
-import { ArrowDownLeft, ArrowLeft, ArrowUpRight, Check, Eye, History, Lock, Share2, ShieldCheck, Smartphone } from 'lucide-react'
+import { ArrowDownLeft, ArrowLeft, ArrowUpRight, Bot, Check, Eye, History, Loader2, Lock, Send, Share2, ShieldCheck, Smartphone } from 'lucide-react'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link, Navigate, useLocation, useParams } from 'react-router-dom'
 
 import { karigarPaths, paths } from '../app/paths'
 import {
-  KarigarAiCallButton,
   KarigarCallHistoryList,
   KarigarVoiceCallPanel,
   resolveKarigarExtension,
-  triggerKarigarAiCall,
 } from '../components/KarigarVoiceCallPanel'
 import { OtpVerificationModal } from '../components/OtpVerificationModal'
 import { useCallHistoryStore } from '../data/callHistory'
@@ -20,10 +18,14 @@ import { useAppStore } from '../data/store'
 import { useChainCheck } from '../data/useChainCheck'
 import {
   grantWorkRecordConsent,
+  runOpsTask,
   shareWorkRecord,
   upsertWorkRecord,
+  type OpsChannel,
+  type OpsSmsDelivery,
   type OpsWorkRecord,
 } from '../services/opsAgentApi'
+import { KarigarAutoPilotPanel } from './KarigarAutoPilotPanel'
 import { useRouteKarigar } from '../features/flow5-settle/useRouteKarigar'
 import { cn } from '../lib/cn'
 import { dateTime24, grams, gramsValue, initials, inr, shortDate } from '../lib/format'
@@ -39,7 +41,6 @@ export function KarigarProfile() {
   const orders = useAppStore((s) => s.orders)
   const karigars = useAppStore((s) => s.karigars)
   const allCalls = useCallHistoryStore((s) => s.calls)
-  const addCall = useCallHistoryStore((s) => s.addCall)
   const syncFromBackend = useCallHistoryStore((s) => s.syncFromBackend)
   const updateKarigarPhone = useAppStore((s) => s.updateKarigarPhone)
   const { hash } = useLocation()
@@ -49,13 +50,44 @@ export function KarigarProfile() {
   }, [karigars, syncFromBackend])
 
   const [activeCallId, setActiveCallId] = useState<string | null>(null)
-  const [calling, setCalling] = useState(false)
-  const [callError, setCallError] = useState<string | null>(null)
   const [editingPhone, setEditingPhone] = useState(false)
   const [phoneDraft, setPhoneDraft] = useState('')
+  const [msgChannel, setMsgChannel] = useState<OpsChannel>('whatsapp')
+  const [msgText, setMsgText] = useState('')
+  const [msgSending, setMsgSending] = useState(false)
+  const [msgStatus, setMsgStatus] = useState<{ ok: boolean; text: string } | null>(null)
+  const [activePanel, setActivePanel] = useState<'none' | 'history' | 'message' | 'autopilot'>(() =>
+    hash === '#message-karigar'
+      ? 'message'
+      : hash === '#call-history'
+        ? 'history'
+        : hash === '#karigar-autopilot'
+          ? 'autopilot'
+          : 'none',
+  )
 
   useEffect(() => {
-    if (hash) document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    if (!karigar) return
+    const kOrders = orders.filter((o) => o.karigarId === karigar.id && o.status !== 'returned')
+    const primaryOrder = kOrders[0]
+    const bal = balanceOf(ledger, karigar.id)
+    const dueStr = primaryOrder ? shortDate(primaryOrder.due) : 'this week'
+    const itemStr = primaryOrder?.item || 'current work'
+    setMsgText(
+      `Namaste ${firstName(karigar)}, calling/messaging from KarigarKhata regarding ${primaryOrder ? `Order ${primaryOrder.no} (${itemStr}, ` : ''}${bal.toFixed(2)}g${primaryOrder ? `, due ${dueStr})` : ''}. Please share your work progress & expected ready time.`,
+    )
+    setMsgStatus(null)
+  }, [karigar?.id])
+
+  useEffect(() => {
+    if (hash === '#message-karigar') setActivePanel('message')
+    else if (hash === '#call-history') setActivePanel('history')
+    else if (hash === '#karigar-autopilot') setActivePanel('autopilot')
+    if (hash) {
+      window.setTimeout(() => {
+        document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      }, 60)
+    }
   }, [hash])
 
   const karigarCalls = useMemo(
@@ -77,39 +109,46 @@ export function KarigarProfile() {
     karigar.language ? ` • Language: ${karigar.language}` : ''
   }`
 
-  const handleStartAiCall = async () => {
-    if (calling) return
-    const recordId = `call-${Date.now()}`
-    setCalling(true)
-    setCallError(null)
-    setActiveCallId(recordId)
-    addCall({
-      id: recordId,
-      karigarId: karigar.id,
-      karigarName: karigar.name,
-      extension,
-      startedAt: new Date().toISOString(),
-      context: contextSummary,
-      callerTranscript: '',
-      aiReply: '',
-      turns: 0,
-      creditsUsed: 0,
-      status: 'Ringing',
-    })
+  const handleSendKarigarMessage = async () => {
+    const cleanPhone = (karigar.phone || '').replace(/\D/g, '')
+    if (cleanPhone.length < 10) {
+      setMsgStatus({ ok: false, text: 'Add a valid 10-digit +91 mobile number above before sending.' })
+      return
+    }
+    if (!msgText.trim()) {
+      setMsgStatus({ ok: false, text: 'Enter a message to send.' })
+      return
+    }
+    setMsgSending(true)
+    setMsgStatus(null)
     try {
-      const res = await triggerKarigarAiCall({
-        extension,
-        contactName: karigar.name,
-        context: contextSummary,
-        language: karigar.language || 'English',
+      const kOrders = orders.filter((o) => o.karigarId === karigar.id && o.status !== 'returned')
+      const primaryOrder = kOrders[0]
+      const res = await runOpsTask('karigar_deadline_reminder', {
+        order_no: primaryOrder?.no || '#KHATA',
+        item_name: primaryOrder?.item || 'Jewellery work',
+        gold_grams: Number(balance.toFixed(2)),
+        due_date: primaryOrder ? primaryOrder.due.toISOString().slice(0, 10) : today().toISOString().slice(0, 10),
+        karigar_name: karigar.name,
+        karigar_phone: karigar.phone,
+        karigar_language: karigar.language || 'English',
+        channel: msgChannel,
+        send_live: true,
+        custom_message: msgText.trim(),
       })
-      if (!res.initiated) {
-        setCallError(res.detail || `Failed to ring SIP ${extension}`)
+      const del = res.delivery as OpsSmsDelivery | undefined
+      if (del?.sent) {
+        setMsgStatus({
+          ok: true,
+          text: `Sent via ${msgChannel === 'both' ? 'WhatsApp & SMS' : msgChannel.toUpperCase()} · ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`,
+        })
+      } else {
+        setMsgStatus({ ok: false, text: del?.error || 'Could not deliver message.' })
       }
     } catch (err) {
-      setCallError(err instanceof Error ? err.message : 'Unable to start AI call')
+      setMsgStatus({ ok: false, text: err instanceof Error ? err.message : 'Failed to send message.' })
     } finally {
-      setCalling(false)
+      setMsgSending(false)
     }
   }
 
@@ -195,16 +234,28 @@ export function KarigarProfile() {
                 )}
               </div>
               <div className="mt-1 flex flex-wrap items-center gap-3">
-                <KarigarAiCallButton
-                  calling={calling}
-                  active={Boolean(activeCallId)}
-                  label="AI Voice Call"
-                  onClick={() => void handleStartAiCall()}
-                />
                 <button
                   type="button"
-                  onClick={() => document.getElementById('call-history')?.scrollIntoView({ behavior: 'smooth' })}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E4E7] bg-[#FAFAFA] px-3 py-1.5 text-[12px] font-semibold text-[#18181B] hover:bg-[#F4F4F5]"
+                  onClick={() => setActivePanel((prev) => (prev === 'autopilot' ? 'none' : 'autopilot'))}
+                  className={cn(
+                    'inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-1.5 text-[12px] font-semibold transition-colors',
+                    activePanel === 'autopilot'
+                      ? 'border-primary bg-primary text-on-dark'
+                      : 'border-[#18181B] bg-[#18181B] text-white hover:bg-[#27272A]',
+                  )}
+                >
+                  <Bot className="size-3.5" aria-hidden="true" />
+                  Auto-Pilot
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActivePanel((prev) => (prev === 'history' ? 'none' : 'history'))}
+                  className={cn(
+                    'inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-[12px] font-semibold transition-colors',
+                    activePanel === 'history'
+                      ? 'border-primary bg-primary text-on-dark'
+                      : 'border-[#E4E4E7] bg-[#FAFAFA] text-[#18181B] hover:bg-[#F4F4F5]',
+                  )}
                 >
                   <History className="size-3.5" aria-hidden="true" />
                   Call History ({karigarCalls.length})
@@ -253,7 +304,7 @@ export function KarigarProfile() {
           karigar={karigar}
           extension={extension}
           contextSummary={contextSummary}
-          callError={callError}
+          callError={null}
           callRecordId={activeCallId}
           onClose={() => {
             setActiveCallId(null)
@@ -262,8 +313,9 @@ export function KarigarProfile() {
         />
       )}
 
-      {/* Step 3: Call History & Voice Recordings */}
-      <section id="call-history" className="rounded-2xl border border-[#E4E4E7] bg-white p-6">
+      {/* Step 3: Call History & Voice Recordings (shown only when Call History is clicked) */}
+      {activePanel === 'history' && (
+        <section id="call-history" className="rounded-2xl border border-[#E4E4E7] bg-white p-6">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <div>
             <p className="text-[11px] font-bold uppercase tracking-wider text-[#18181B]">
@@ -283,11 +335,89 @@ export function KarigarProfile() {
             </span>
           </div>
         </div>
-        <KarigarCallHistoryList
-          calls={karigarCalls}
-          emptyLabel={`No AI voice calls to ${firstName(karigar)} yet. Click "AI Voice Call" above to start.`}
+          <KarigarCallHistoryList
+            calls={karigarCalls}
+            emptyLabel={`No AI voice calls to ${firstName(karigar)} yet. Click "AI Voice Call" above to start.`}
+          />
+        </section>
+      )}
+
+      {/* Direct Message Karigar (shown only when Send Message is clicked) */}
+      {activePanel === 'message' && (
+        <section
+          id="message-karigar"
+          className="rounded-2xl border border-line bg-surface p-6 shadow-[0_1px_2px_rgba(0,0,0,0.03),0_4px_12px_rgba(0,0,0,0.02)]"
+        >
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">
+              Direct Messaging · WhatsApp &amp; SMS
+            </p>
+            <h3 className="font-heading text-[16px] font-bold text-ink">
+              Message {firstName(karigar)} ({karigar.language || 'English'})
+            </h3>
+          </div>
+          <div className="inline-flex rounded-lg border border-line bg-canvas p-0.5" role="group" aria-label="Message channel">
+            {(['whatsapp', 'sms', 'both'] as const).map((ch) => (
+              <button
+                key={ch}
+                type="button"
+                onClick={() => setMsgChannel(ch)}
+                className={cn(
+                  'rounded-md px-3 py-1 text-[11px] font-semibold transition-colors',
+                  msgChannel === ch ? 'bg-primary text-on-dark' : 'text-muted hover:text-ink',
+                )}
+              >
+                {ch === 'whatsapp' ? 'WhatsApp' : ch === 'sms' ? 'SMS' : 'Both'}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <textarea
+          rows={3}
+          value={msgText}
+          onChange={(e) => setMsgText(e.target.value)}
+          placeholder={`Write a message to ${firstName(karigar)}...`}
+          className="w-full rounded-xl border border-line bg-canvas p-3 text-[13px] leading-relaxed text-ink"
         />
-      </section>
+
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            {msgStatus ? (
+              <p
+                className={cn(
+                  'inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-semibold',
+                  msgStatus.ok ? 'bg-emerald-50 text-emerald-700' : 'bg-danger-tint text-danger',
+                )}
+              >
+                {msgStatus.ok && <Check className="size-3.5" />}
+                {msgStatus.text}
+              </p>
+            ) : (
+              <span className="text-[12px] text-muted tabular-nums">
+                Recipient: {karigar.phone || 'No mobile number saved yet (click "Add +91 Mobile" above)'}
+              </span>
+            )}
+          </div>
+
+          <button
+            type="button"
+            disabled={msgSending}
+            onClick={() => void handleSendKarigarMessage()}
+            className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-[13px] font-semibold text-on-dark hover:bg-primary-dark disabled:opacity-60"
+          >
+            {msgSending ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
+            Send via {msgChannel === 'both' ? 'WhatsApp & SMS' : msgChannel === 'whatsapp' ? 'WhatsApp' : 'SMS'}
+          </button>
+        </div>
+        </section>
+      )}
+
+      {/* Per-Karigar Auto-Pilot (shown only when Auto-Pilot is clicked) */}
+      {activePanel === 'autopilot' && (
+        <KarigarAutoPilotPanel karigar={karigar} balance={balance} />
+      )}
 
       {/* Step 4: Hash-Linked Gold Ledger & Settlement */}
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_400px]">
@@ -577,7 +707,7 @@ const howHeApproves: Record<Karigar['channel'], string> = {
   none: 'It prints on his slip; he approves by thumb at the counter box.',
 }
 
-function MonthBill({ karigar }: { karigar: Karigar }) {
+export function MonthBill({ karigar }: { karigar: Karigar }) {
   const ledger = useAppStore((s) => s.ledger)
   const orders = useAppStore((s) => s.orders)
   const statement = useMemo(() => monthStatement(ledger, orders, karigar.id, today()), [ledger, orders, karigar.id])

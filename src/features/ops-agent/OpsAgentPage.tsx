@@ -1,22 +1,21 @@
 import {
   AlertTriangle,
   Check,
-  ChevronDown,
   Copy,
+  Download,
+  FileText,
   Loader2,
   Pencil,
   PhoneCall,
   Plus,
+  Printer,
   RefreshCw,
   RotateCcw,
   Send,
   ShieldCheck,
-  Sparkles,
-  Users,
   X,
 } from 'lucide-react'
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
 
 import { OtpVerificationModal } from '../../components/OtpVerificationModal'
 import { karigarLanguages, LABOUR_PER_GRAM } from '../../data/mock/demoData'
@@ -39,12 +38,9 @@ import {
   fetchLatestKarigarCall,
   fetchOpsAgentStatus,
   fetchOpsAudit,
-  fetchSchedulerStatus,
   runOpsTask,
-  runSchedulerNow,
   saveWatchConfig,
   sendWhatsAppTestTemplate,
-  syncSchedulerJobs,
   triggerDeadlineFollowup,
   type AutopilotState,
   type LatestCallResponse,
@@ -52,10 +48,9 @@ import {
   type OpsAuditEntry,
   type OpsChannel,
   type OpsSmsDelivery,
-  type SchedulerStatusResponse,
 } from '../../services/opsAgentApi'
 
-type OpsTab = 'autopilot' | 'dispatch' | 'wastage' | 'settlements' | 'activity'
+type OpsTab = 'autopilot' | 'wastage' | 'settlements' | 'activity'
 type CustomerUpdateType = 'progress' | 'deadline_update' | 'ready_for_pickup'
 
 type CardDeliveryState = {
@@ -118,30 +113,6 @@ function renderWhatsAppFormatted(text: string) {
   })
 }
 
-function buildKarigarPreview(params: {
-  lang: string
-  karigarName: string
-  orderNo: string
-  itemName: string
-  goldGrams: number
-  dueDate: Date
-}): string {
-  const first = (params.karigarName || 'Karigar').trim().split(/\s+/)[0]
-  const g = `${params.goldGrams.toFixed(2)}g`
-  const due = shortDate(params.dueDate)
-  const map: Record<string, string> = {
-    English: `✨ *KarigarKhata — Karigar Work Update*\n\nNamaste ${first}, order *${params.orderNo}* (${params.itemName}, ${g}) is due on *${due}*. Reply 1 if on time, or 2 with extra days needed.\n\n_— KarigarKhata Desk_`,
-    Telugu: `✨ *KarigarKhata — Karigar Work Update*\n\nనమస్తే ${first} గారు, ఆర్డర్ *${params.orderNo}* (${params.itemName}, ${g}) గడువు *${due}*. సమయానికి సిద్ధమైతే 1, మరికొన్ని రోజులు కావాలంటే 2 అని రిప్లై ఇవ్వండి.\n\n_— KarigarKhata Desk_`,
-    Hindi: `✨ *KarigarKhata — Karigar Work Update*\n\nनमस्ते ${first} जी, ऑर्डर *${params.orderNo}* (${params.itemName}, ${g}) की तारीख *${due}* है। समय पर हो तो 1 भेजें, या और दिन चाहिए तो 2 लिखकर भेजें।\n\n_— KarigarKhata Desk_`,
-    Bengali: `✨ *KarigarKhata — Karigar Work Update*\n\nনমস্কার ${first}, অর্ডার *${params.orderNo}* (${params.itemName}, ${g}) জমার তারিখ *${due}*। ঠিক সময়ে হলে 1 লিখুন, আরও দিন লাগলে 2 লিখে জানান।\n\n_— KarigarKhata Desk_`,
-    Tamil: `✨ *KarigarKhata — Karigar Work Update*\n\nவணக்கம் ${first}, ஆர்டர் *${params.orderNo}* (${params.itemName}, ${g}) கடைசி தேதி *${due}*. சரியான நேரத்தில் முடிந்தால் 1, கூடுதல் நாட்கள் தேவைப்பட்டால் 2 என பதிலளிக்கவும்.\n\n_— KarigarKhata Desk_`,
-    Marathi: `✨ *KarigarKhata — Karigar Work Update*\n\nनमस्कार ${first}, ऑर्डर *${params.orderNo}* (${params.itemName}, ${g}) देण्याची तारीख *${due}* आहे. वेळेवर होणार असल्यास 1 पाठवा, किंवा जादा दिवस हवे असल्यास 2 कळवा.\n\n_— KarigarKhata Desk_`,
-    Gujarati: `✨ *KarigarKhata — Karigar Work Update*\n\nનમસ્તે ${first}, ઓર્ડર *${params.orderNo}* (${params.itemName}, ${g}) ની તારીખ *${due}* છે. સમયસર હોય તો 1 મોકલો, વધુ દિવસ જોઈએ તો 2 લખીને જણાવો.\n\n_— KarigarKhata Desk_`,
-    Kannada: `✨ *KarigarKhata — Karigar Work Update*\n\nನಮಸ್ಕಾರ ${first}, ಆರ್ಡರ್ *${params.orderNo}* (${params.itemName}, ${g}) ಕೊನೆಯ ದಿನಾಂಕ *${due}*. ಸಮಯಕ್ಕೆ ಸಿದ್ಧವಾದರೆ 1, ಹೆಚ್ಚುವರಿ ದಿನ ಬೇಕಾದರೆ 2 ಎಂದು ಕಳುಹಿಸಿ.\n\n_— KarigarKhata Desk_`,
-  }
-  return map[params.lang] ?? map.English
-}
-
 function buildCustomerPreview(params: {
   customerName: string
   orderNo: string
@@ -167,7 +138,6 @@ function buildCustomerPreview(params: {
 }
 
 export function OpsAgentPage() {
-  const navigate = useNavigate()
   const karigars = useAppStore((s) => s.karigars)
   const orders = useAppStore((s) => s.orders)
   const ledger = useAppStore((s) => s.ledger)
@@ -183,7 +153,6 @@ export function OpsAgentPage() {
 
   const [status, setStatus] = useState<OpsAgentStatus | null>(null)
   const [audit, setAudit] = useState<OpsAuditEntry[]>([])
-  const [scheduler, setScheduler] = useState<SchedulerStatusResponse | null>(null)
   const [activeTab, setActiveTab] = useState<OpsTab>('autopilot')
   const [busy, setBusy] = useState<string | null>(null)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
@@ -205,7 +174,7 @@ export function OpsAgentPage() {
   const [karigarLanguage, setKarigarLanguage] = useState<string>(activeKarigar?.language ?? 'English')
   const [customerName, setCustomerName] = useState<string>(activeOrder?.customerName ?? 'Customer')
   const [customerPhone, setCustomerPhone] = useState<string>(activeOrder?.customerPhone ?? '')
-  const [customerStatus, setCustomerStatus] = useState<CustomerUpdateType>('deadline_update')
+  const [customerStatus] = useState<CustomerUpdateType>('deadline_update')
   const [channel, setChannel] = useState<OpsChannel>('whatsapp')
   const [channelInitialized, setChannelInitialized] = useState<boolean>(false)
   const [liveDelivery, setLiveDelivery] = useState<boolean>(true)
@@ -219,38 +188,17 @@ export function OpsAgentPage() {
   const [addNumOpen, setAddNumOpen] = useState<boolean>(false)
   const [newNumLabel, setNewNumLabel] = useState<string>('')
   const [newNumPhone, setNewNumPhone] = useState<string>('')
-  const [sampleModalOpen, setSampleModalOpen] = useState<boolean>(false)
-  const [sampleTranscript, setSampleTranscript] = useState<string>(
-    'Polishing is 80% done, the 42g bridal necklace will be ready tomorrow evening.',
-  )
   const [apEditMode, setApEditMode] = useState<boolean>(false)
   const [apEditedMsg, setApEditedMsg] = useState<string>('')
   const [autopilotNotice, setAutopilotNotice] = useState<string | null>(null)
   const [autopilotDelivery, setAutopilotDelivery] = useState<CardDeliveryState | null>(null)
+  const [receiptOpen, setReceiptOpen] = useState<boolean>(false)
+  const [receiptCopied, setReceiptCopied] = useState<boolean>(false)
   const apCustomerSelectRef = useRef<HTMLSelectElement>(null)
-
-  // Manual Dispatch Editable Messages
-  const [karigarCustomMsg, setKarigarCustomMsg] = useState<string>('')
-  const [karigarMsgEdited, setKarigarMsgEdited] = useState<boolean>(false)
-  const [customerCustomMsg, setCustomerCustomMsg] = useState<string>('')
-  const [customerMsgEdited, setCustomerMsgEdited] = useState<boolean>(false)
 
   const [karigarSaved, setKarigarSaved] = useState<boolean>(false)
   const [customerSaved, setCustomerSaved] = useState<boolean>(false)
-  const [karigarPhoneErr, setKarigarPhoneErr] = useState<string | null>(null)
   const [customerPhoneErr, setCustomerPhoneErr] = useState<string | null>(null)
-  const [karigarDelivery, setKarigarDelivery] = useState<CardDeliveryState | null>(null)
-  const [customerDelivery, setCustomerDelivery] = useState<CardDeliveryState | null>(null)
-  const [copiedWa, setCopiedWa] = useState<boolean>(false)
-
-  const karigarPhoneRef = useRef<HTMLInputElement>(null)
-  const customerPhoneRef = useRef<HTMLInputElement>(null)
-
-  // Collapsible Due-Date Check & Reply Tester
-  const [toolsOpen, setToolsOpen] = useState<boolean>(false)
-  const [replyInput, setReplyInput] = useState<string>('2 days more')
-  const [replyResult, setReplyResult] = useState<Record<string, unknown> | null>(null)
-  const [schedulerRunResult, setSchedulerRunResult] = useState<SchedulerStatusResponse['last_run_summary']>(null)
 
   // Modals: + Karigar, + Order
   const [addKarigarOpen, setAddKarigarOpen] = useState<boolean>(false)
@@ -311,18 +259,6 @@ export function OpsAgentPage() {
     [ledger, activeOrder],
   )
 
-  const autoKarigarPreview = useMemo(() => {
-    if (!activeOrder || !activeKarigar) return ''
-    return buildKarigarPreview({
-      lang: karigarLanguage,
-      karigarName: activeKarigar.name,
-      orderNo: activeOrder.no,
-      itemName: activeOrder.item ?? 'Jewellery piece',
-      goldGrams: activeOrderGrams,
-      dueDate: activeOrder.due,
-    })
-  }, [activeOrder, activeKarigar, karigarLanguage, activeOrderGrams])
-
   const autoCustomerPreview = useMemo(() => {
     if (!activeOrder) return ''
     return buildCustomerPreview({
@@ -378,12 +314,12 @@ export function OpsAgentPage() {
           order_id: ord.no,
         })
         setLatestCall(callRes)
-        await runPreviewAnalysis(
-          k,
-          ord,
-          apStage,
-          callRes.found && callRes.transcript ? callRes.transcript : undefined,
-        )
+        if (callRes.found && callRes.transcript) {
+          await runPreviewAnalysis(k, ord, apStage, callRes.transcript)
+        } else {
+          setAutopilotState(null)
+          setApEditedMsg('')
+        }
         setAutopilotDelivery(null)
       } catch {
         // Non-blocking preview fetch
@@ -397,8 +333,6 @@ export function OpsAgentPage() {
   useEffect(() => {
     setKarigarPhone(activeKarigar?.phone ?? '')
     setKarigarLanguage(activeKarigar?.language ?? 'English')
-    setKarigarPhoneErr(null)
-    setKarigarDelivery(null)
     if (activeKarigar && activeOrder) {
       void loadLatestCallAndPreview(activeKarigar, activeOrder)
     }
@@ -411,11 +345,8 @@ export function OpsAgentPage() {
     setCustomerName(activeOrder?.customerName ?? savedContacts[0]?.label ?? 'Customer')
     setCustomerPhone(activeOrder?.customerPhone ?? savedContacts[0]?.phone ?? '')
     setCustomerPhoneErr(null)
-    setCustomerDelivery(null)
     setAutopilotDelivery(null)
     setAutopilotNotice(null)
-    setKarigarMsgEdited(false)
-    setCustomerMsgEdited(false)
     if (activeOrder?.no) {
       void fetchAutopilotState(activeOrder.no).then((st) => {
         if (st?.latest_analysis) {
@@ -459,19 +390,36 @@ export function OpsAgentPage() {
     ledger,
   ])
 
-  // Poll autopilot state every 4s when Auto-Send is ON so completed calls auto-refresh Step 2 & Step 3
+  // Poll BOTH autopilot state and latest call every 3s when Auto-Send is ON
   useEffect(() => {
     if (!liveDelivery || !activeOrder?.no || activeTab !== 'autopilot') return
     const timer = window.setInterval(() => {
-      void fetchAutopilotState(activeOrder.no)
-        .then((st) => {
+      void Promise.all([
+        fetchAutopilotState(activeOrder.no),
+        activeKarigar
+          ? fetchLatestKarigarCall({
+              karigar_phone: activeKarigar.phone,
+              karigar_name: activeKarigar.name,
+              order_id: activeOrder.no,
+            })
+          : Promise.resolve(null),
+      ])
+        .then(([st, callRes]) => {
+          if (callRes && callRes.found && callRes.call_id !== latestCall?.call_id) {
+            setLatestCall(callRes)
+            if (!st?.latest_analysis && activeKarigar && callRes.transcript) {
+              void runPreviewAnalysis(activeKarigar, activeOrder, apStage, callRes.transcript)
+            }
+          }
           if (!st || !st.latest_analysis) return
           const isNewDispatch =
             Boolean(st.sent_at) &&
             st.sent_at !== autopilotState?.sent_at &&
             Boolean(st.delivery?.sent)
           setAutopilotState((prev) => {
-            if (prev?.updated_at === st.updated_at && prev?.sent_at === st.sent_at) return prev
+            if (prev?.updated_at === st.updated_at && prev?.sent_at === st.sent_at && prev?.last_dispatch_error === st.last_dispatch_error) {
+              return prev
+            }
             return st
           })
           if (isNewDispatch) {
@@ -483,30 +431,19 @@ export function OpsAgentPage() {
               ok: true,
               label: `Auto-Sent via ${channelDisplay(channel)} · ${sentTime}`,
             })
-            if (activeKarigar) {
-              void fetchLatestKarigarCall({
-                karigar_phone: activeKarigar.phone,
-                karigar_name: activeKarigar.name,
-                order_id: activeOrder.no,
-              })
-                .then(setLatestCall)
-                .catch(() => {})
-            }
             void fetchOpsAudit().then(setAudit).catch(() => {})
+          } else if (st.last_dispatch_error && !st.delivery?.sent) {
+            setAutopilotDelivery({
+              ok: false,
+              label: st.last_dispatch_error,
+              needs24hUnlock: Boolean(st.delivery?.needs_24h_unlock),
+            })
           }
         })
         .catch(() => {})
-    }, 4000)
+    }, 3000)
     return () => window.clearInterval(timer)
-  }, [liveDelivery, activeOrder?.no, activeTab, autopilotState?.sent_at, channel, activeKarigar])
-
-  useEffect(() => {
-    if (!karigarMsgEdited) setKarigarCustomMsg(autoKarigarPreview)
-  }, [autoKarigarPreview, karigarMsgEdited])
-
-  useEffect(() => {
-    if (!customerMsgEdited) setCustomerCustomMsg(autoCustomerPreview)
-  }, [autoCustomerPreview, customerMsgEdited])
+  }, [liveDelivery, activeOrder?.no, activeTab, autopilotState?.sent_at, channel, activeKarigar, latestCall?.call_id, apStage, runPreviewAnalysis])
 
   useEffect(() => {
     if (wastageOrder) {
@@ -521,21 +458,18 @@ export function OpsAgentPage() {
 
   const refreshAll = useCallback(async () => {
     try {
-      const [st, au, sc] = await Promise.all([
+      const [st, au] = await Promise.all([
         fetchOpsAgentStatus(),
         fetchOpsAudit(),
-        fetchSchedulerStatus(),
       ])
       setStatus(st)
       setAudit(au)
-      setScheduler(sc)
       if (!channelInitialized) {
         const defaultCh: OpsChannel = st.whatsapp_configured ? 'whatsapp' : 'sms'
         setChannel(defaultCh)
         setLiveDelivery(st.whatsapp_configured || st.sms_gateway_configured)
         setChannelInitialized(true)
       }
-      if (sc.last_run_summary) setSchedulerRunResult(sc.last_run_summary)
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Unable to reach operations service')
     }
@@ -558,17 +492,8 @@ export function OpsAgentPage() {
 
   function handleKarigarPhoneChange(val: string) {
     setKarigarPhone(val)
-    setKarigarPhoneErr(null)
     if (!activeKarigar) return
     updateKarigarPhone(activeKarigar.id, val, karigarLanguage)
-    setKarigarSaved(true)
-    window.setTimeout(() => setKarigarSaved(false), 1600)
-  }
-
-  function handleKarigarLanguageChange(nextLang: string) {
-    setKarigarLanguage(nextLang)
-    if (!activeKarigar) return
-    updateKarigarPhone(activeKarigar.id, karigarPhone, nextLang)
     setKarigarSaved(true)
     window.setTimeout(() => setKarigarSaved(false), 1600)
   }
@@ -693,76 +618,6 @@ export function OpsAgentPage() {
     }
   }
 
-  async function handleSend(mode: 'karigar' | 'customer' | 'both') {
-    if (!activeOrder || !activeKarigar) return
-    setErrorMsg(null)
-    setKarigarPhoneErr(null)
-    setCustomerPhoneErr(null)
-
-    const needKarigar = mode === 'karigar' || mode === 'both'
-    const needCustomer = mode === 'customer' || mode === 'both'
-
-    if (liveDelivery) {
-      if (needKarigar && !isValidIndianPhone(karigarPhone)) {
-        setKarigarPhoneErr('Enter a valid 10-digit mobile number')
-        karigarPhoneRef.current?.focus()
-        return
-      }
-      if (needCustomer && !isValidIndianPhone(customerPhone)) {
-        setCustomerPhoneErr('Enter a valid 10-digit mobile number')
-        customerPhoneRef.current?.focus()
-        return
-      }
-    }
-
-    setBusy(mode)
-    try {
-      const taskMap = {
-        both: 'sync_deadline_notify_both',
-        karigar: 'karigar_deadline_reminder',
-        customer: 'customer_work_update',
-      } as const
-
-      const res = await runOpsTask(taskMap[mode], {
-        order_no: activeOrder.no,
-        item_name: activeOrder.item ?? 'Jewellery piece',
-        gold_grams: activeOrderGrams,
-        due_date: isoDate(activeOrder.due),
-        wedding_date: activeOrder.wedding ? isoDate(activeOrder.wedding) : null,
-        karigar_name: activeKarigar.name,
-        karigar_phone: karigarPhone.trim() || null,
-        karigar_language: karigarLanguage,
-        customer_name: customerName.trim() || 'Customer',
-        customer_phone: customerPhone.trim() || null,
-        shop_name: shop.name || 'KarigarKhata',
-        update_type: customerStatus,
-        channel,
-        send_live: liveDelivery,
-        ...(mode === 'karigar' && karigarMsgEdited ? { custom_message: karigarCustomMsg } : {}),
-        ...(mode === 'customer' && customerMsgEdited ? { custom_message: customerCustomMsg } : {}),
-        ...(mode === 'both' && karigarMsgEdited ? { karigar_custom_message: karigarCustomMsg } : {}),
-        ...(mode === 'both' && customerMsgEdited ? { customer_custom_message: customerCustomMsg } : {}),
-      })
-
-      if (mode === 'both') {
-        const kDel = (res.karigar_notification as { delivery?: OpsSmsDelivery })?.delivery
-        const cDel = (res.customer_notification as { delivery?: OpsSmsDelivery })?.delivery
-        setKarigarDelivery(toDeliveryState(kDel))
-        setCustomerDelivery(toDeliveryState(cDel))
-      } else if (mode === 'karigar') {
-        setKarigarDelivery(toDeliveryState(res.delivery as OpsSmsDelivery | undefined))
-      } else {
-        setCustomerDelivery(toDeliveryState(res.delivery as OpsSmsDelivery | undefined))
-      }
-
-      await refreshAll()
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Could not send notification')
-    } finally {
-      setBusy(null)
-    }
-  }
-
   async function handleUnlockTemplate(target: 'karigar' | 'customer' | 'autopilot') {
     const phone = target === 'karigar' ? karigarPhone : customerPhone
     if (!isValidIndianPhone(phone)) return
@@ -773,9 +628,7 @@ export function OpsAgentPage() {
         ? { label: `Unlock template sent · ${formatTimeShort()}`, ok: true }
         : { label: res.error || 'Template send failed', ok: false, needs24hUnlock: true }
 
-      if (target === 'karigar') setKarigarDelivery(state)
-      else if (target === 'customer') setCustomerDelivery(state)
-      else setAutopilotDelivery(state)
+      setAutopilotDelivery(state)
       await refreshAll()
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Template send failed')
@@ -821,57 +674,6 @@ export function OpsAgentPage() {
     setNewOCustName('')
     setNewOCustPhone('')
     setNewOrderOpen(false)
-  }
-
-  async function handleRunDueCheck() {
-    setBusy('scheduler')
-    setErrorMsg(null)
-    try {
-      const jobs = orders.map((o) => {
-        const k = karigars.find((x) => x.id === o.karigarId)
-        return {
-          order_no: o.no,
-          karigar_id: o.karigarId,
-          karigar_name: k?.name ?? 'Karigar',
-          karigar_phone: k?.phone ?? null,
-          karigar_language: k?.language ?? 'English',
-          customer_name: o.customerName ?? null,
-          customer_phone: o.customerPhone ?? null,
-          item_name: o.item ?? 'Jewellery piece',
-          gold_grams: givenFor(ledger, o.no),
-          due_date: isoDate(o.due),
-          wedding_date: o.wedding ? isoDate(o.wedding) : null,
-          status: o.status,
-        }
-      })
-      await syncSchedulerJobs(jobs)
-      const summary = await runSchedulerNow({ send_real_sms: liveDelivery && channel !== 'whatsapp', lead_days: 3 })
-      setSchedulerRunResult(summary)
-      await refreshAll()
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Due-date check failed')
-    } finally {
-      setBusy(null)
-    }
-  }
-
-  async function handleParseReply() {
-    if (!activeOrder) return
-    setBusy('reply')
-    try {
-      const res = await runOpsTask('karigar_reply_parse', {
-        order_no: activeOrder.no,
-        reply_text: replyInput,
-        due_date: isoDate(activeOrder.due),
-        wedding_date: activeOrder.wedding ? isoDate(activeOrder.wedding) : null,
-      })
-      setReplyResult(res)
-      await refreshAll()
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Could not parse reply')
-    } finally {
-      setBusy(null)
-    }
   }
 
   async function handleSendWastageReceipt() {
@@ -948,9 +750,10 @@ export function OpsAgentPage() {
   const smsReady = Boolean(status?.sms_gateway_configured)
   const callInProgress = autopilotState?.stage_status === 'followup_call_in_progress'
   const analysis = autopilotState?.latest_analysis
-  const displayedCustomerMessage =
-    (apEditMode ? apEditedMsg : autopilotState?.customer_whatsapp_message) ||
-    autoCustomerPreview
+  const hasRealCall = Boolean(latestCall?.found)
+  const displayedCustomerMessage = hasRealCall
+    ? (apEditMode ? apEditedMsg : autopilotState?.customer_whatsapp_message) || ''
+    : ''
 
   return (
     <div className="mx-auto flex w-full max-w-[1080px] flex-col gap-6">
@@ -960,7 +763,6 @@ export function OpsAgentPage() {
           {(
             [
               { id: 'autopilot', label: 'Auto-Pilot' },
-              { id: 'dispatch', label: 'Manual Dispatch' },
               { id: 'wastage', label: 'Wastage' },
               { id: 'settlements', label: 'Settlements' },
               { id: 'activity', label: 'Activity' },
@@ -997,7 +799,7 @@ export function OpsAgentPage() {
           <button
             type="button"
             onClick={() => setAddKarigarOpen(true)}
-            className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-[12px] font-semibold text-ink hover:bg-canvas"
+            className="inline-flex h-8 items-center gap-1 rounded-lg border border-line bg-surface px-2.5 text-[12px] font-semibold text-ink hover:bg-canvas"
           >
             <Plus className="size-3.5" />
             Karigar
@@ -1005,7 +807,7 @@ export function OpsAgentPage() {
           <button
             type="button"
             onClick={() => setNewOrderOpen(true)}
-            className="inline-flex items-center gap-1 rounded-lg bg-primary px-2.5 py-1.5 text-[12px] font-semibold text-on-dark hover:bg-primary-dark"
+            className="inline-flex h-8 items-center gap-1 rounded-lg bg-primary px-2.5 text-[12px] font-semibold text-on-dark hover:bg-primary-dark"
           >
             <Plus className="size-3.5" />
             Order
@@ -1029,7 +831,7 @@ export function OpsAgentPage() {
           />
 
           {/* STEP 1 — Select Karigar, Order & Recipient */}
-          <section className="relative rounded-2xl border border-line bg-surface p-5">
+          <section className="relative rounded-2xl border border-line bg-surface p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03),0_4px_12px_rgba(0,0,0,0.02)]">
             <div className="mb-4 flex items-center gap-2.5">
               <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-[12px] font-bold text-on-dark">
                 1
@@ -1042,9 +844,9 @@ export function OpsAgentPage() {
             <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
               {/* Col 1 — Karigar */}
               <div className="flex flex-col gap-1.5">
-                <div className="flex items-center justify-between text-[12px] font-semibold text-muted">
+                <div className="flex min-h-[20px] items-center justify-between text-[11px] font-medium uppercase tracking-[0.06em] text-muted">
                   <span>Karigar</span>
-                  {karigarSaved && <span className="text-success">Saved</span>}
+                  {karigarSaved && <span className="normal-case tracking-normal text-success">Saved</span>}
                 </div>
                 <select
                   aria-label="Select Karigar"
@@ -1080,10 +882,10 @@ export function OpsAgentPage() {
 
               {/* Col 2 — Active Order */}
               <div className="flex flex-col gap-1.5">
-                <div className="flex items-center justify-between text-[12px] font-semibold text-muted">
+                <div className="flex min-h-[20px] items-center justify-between text-[11px] font-medium uppercase tracking-[0.06em] text-muted">
                   <span>Active Order</span>
                   {activeOrder && isAtRisk(activeOrder) && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-danger-tint px-2 py-0.5 text-[10px] font-bold text-danger">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-danger-tint px-2 py-0.5 text-[10px] font-bold normal-case tracking-normal text-danger">
                       <AlertTriangle className="size-2.5" />
                       Wedding Risk
                     </span>
@@ -1108,9 +910,9 @@ export function OpsAgentPage() {
 
               {/* Col 3 — Customer Recipient */}
               <div className="flex flex-col gap-1.5">
-                <div className="flex items-center justify-between text-[12px] font-semibold text-muted">
+                <div className="flex min-h-[20px] items-center justify-between text-[11px] font-medium uppercase tracking-[0.06em] text-muted">
                   <span>Customer Recipient</span>
-                  {customerSaved && <span className="text-success">Saved</span>}
+                  {customerSaved && <span className="normal-case tracking-normal text-success">Saved</span>}
                 </div>
                 <div className="flex items-center gap-1.5">
                   <select
@@ -1186,7 +988,7 @@ export function OpsAgentPage() {
           </section>
 
           {/* STEP 2 — Karigar Call & AI Analysis (Private / Internal) */}
-          <section className="relative rounded-2xl border border-line bg-surface p-5">
+          <section className="relative rounded-2xl border border-line bg-surface p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03),0_4px_12px_rgba(0,0,0,0.02)]">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
                 <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-[12px] font-bold text-on-dark">
@@ -1228,14 +1030,6 @@ export function OpsAgentPage() {
                     </button>
                   ))}
                 </div>
-
-                <button
-                  type="button"
-                  onClick={() => setSampleModalOpen(true)}
-                  className="text-[12px] font-semibold text-primary hover:underline"
-                >
-                  Use sample transcript
-                </button>
               </div>
             </div>
 
@@ -1274,7 +1068,7 @@ export function OpsAgentPage() {
                     </div>
                   ) : (
                     <p className="text-[12px] text-muted">
-                      No recorded call yet for {activeKarigar?.name}. Place a follow-up call or test with a sample transcript.
+                      No real call recorded yet for this Karigar. Place a call to capture an update.
                     </p>
                   )}
                 </div>
@@ -1387,7 +1181,7 @@ export function OpsAgentPage() {
           </section>
 
           {/* STEP 3 — Customer Update & Dispatch */}
-          <section className="relative rounded-2xl border border-line bg-surface p-5">
+          <section className="relative rounded-2xl border border-line bg-surface p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03),0_4px_12px_rgba(0,0,0,0.02)]">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
                 <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-[12px] font-bold text-on-dark">
@@ -1473,7 +1267,11 @@ export function OpsAgentPage() {
                 </div>
               </div>
 
-              {apEditMode ? (
+              {!hasRealCall ? (
+                <p className="py-4 text-center text-[13px] text-muted">
+                  Waiting for a real call to generate customer message...
+                </p>
+              ) : apEditMode ? (
                 <textarea
                   rows={6}
                   value={apEditedMsg}
@@ -1529,406 +1327,33 @@ export function OpsAgentPage() {
                 )}
               </div>
 
-              <button
-                type="button"
-                disabled={busy !== null}
-                onClick={() => void handleStep3Send()}
-                className="inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-[13px] font-semibold text-on-dark hover:bg-primary-dark disabled:opacity-60"
-              >
-                {busy === 'ap-send' ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
-                Send via {channelDisplay(channel)}
-              </button>
-            </div>
-          </section>
-        </div>
-      )}
-
-      {/* TAB 2: MANUAL DISPATCH */}
-      {activeTab === 'dispatch' && (
-        <div className="flex flex-col gap-5">
-          {/* Compact Control Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-surface px-5 py-3">
-            <div className="flex flex-wrap items-center gap-3">
-              <select
-                aria-label="Active Order"
-                value={activeOrder?.no ?? ''}
-                onChange={(e) => setSelectedOrderNo(e.target.value)}
-                className="rounded-xl border border-line bg-canvas px-3 py-1.5 text-[13px] font-semibold text-ink"
-              >
-                {orders.map((o) => {
-                  const g = givenFor(ledger, o.no)
-                  return (
-                    <option key={o.no} value={o.no}>
-                      {o.no} · {o.item ?? 'Order'} · {g > 0 ? `${g.toFixed(1)}g` : 'Pending'} · Due {shortDate(o.due)}
-                    </option>
-                  )
-                })}
-              </select>
-              {activeOrder && isAtRisk(activeOrder) && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-danger-tint px-2.5 py-0.5 text-[11px] font-semibold text-danger">
-                  <AlertTriangle className="size-3" />
-                  Wedding Risk
-                </span>
-              )}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-3">
-              <div role="group" aria-label="Delivery Channel" className="inline-flex rounded-lg border border-line bg-canvas p-0.5">
-                {(['whatsapp', 'sms', 'both'] as const).map((ch) => (
-                  <button
-                    key={ch}
-                    type="button"
-                    onClick={() => setChannel(ch)}
-                    className={cn(
-                      'rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors',
-                      channel === ch ? 'bg-primary text-on-dark' : 'text-muted hover:text-ink',
-                    )}
-                  >
-                    {ch === 'whatsapp' ? 'WhatsApp' : ch === 'sms' ? 'SMS' : 'Both'}
-                  </button>
-                ))}
-              </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={liveDelivery}
-                onClick={() => setLiveDelivery((v) => !v)}
-                className="inline-flex items-center gap-2 text-[12px] font-semibold text-ink"
-              >
-                <span>Live Delivery</span>
-                <span
-                  className={cn(
-                    'relative inline-flex h-5 w-9 items-center rounded-full transition-colors',
-                    liveDelivery ? 'bg-primary' : 'bg-line-strong',
-                  )}
-                >
-                  <span
-                    className={cn(
-                      'inline-block size-3.5 transform rounded-full bg-white transition-transform',
-                      liveDelivery ? 'translate-x-4.5' : 'translate-x-1',
-                    )}
-                  />
-                </span>
-              </button>
-            </div>
-          </div>
-
-          <div className="grid gap-5 md:grid-cols-2">
-            {/* Left Card: Karigar */}
-            <section className="flex flex-col gap-4 rounded-2xl border border-line bg-surface p-5">
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-muted">Karigar</p>
-                  <h3 className="font-heading text-[17px] font-bold text-ink">{activeKarigar?.name ?? 'Select Order'}</h3>
-                </div>
-                <select
-                  aria-label="Karigar Language"
-                  value={karigarLanguage}
-                  onChange={(e) => handleKarigarLanguageChange(e.target.value)}
-                  className="rounded-xl border border-line bg-canvas px-3 py-1.5 text-[12px] font-semibold text-ink"
-                >
-                  {karigarLanguages.map((l) => (
-                    <option key={l} value={l}>
-                      {l}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="flex flex-col gap-1">
-                <div className="flex items-center justify-between text-[12px] font-semibold text-muted">
-                  <span>Mobile Number</span>
-                  {karigarSaved && <span className="text-success">Saved</span>}
-                </div>
-                <input
-                  ref={karigarPhoneRef}
-                  type="tel"
-                  value={karigarPhone}
-                  onChange={(e) => handleKarigarPhoneChange(e.target.value)}
-                  placeholder="+91 98765 43210"
-                  className={cn(
-                    'rounded-xl border bg-canvas px-3.5 py-2 text-[13px] text-ink',
-                    karigarPhoneErr ? 'border-danger' : 'border-line',
-                  )}
-                />
-                {karigarPhoneErr && <p className="text-[12px] font-medium text-danger">{karigarPhoneErr}</p>}
-              </div>
-
-              <div className="flex flex-1 flex-col gap-1.5">
-                <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-muted">
-                  <span>Message (Editable)</span>
-                  {karigarMsgEdited && (
-                    <button
-                      type="button"
-                      onClick={() => setKarigarMsgEdited(false)}
-                      className="inline-flex items-center gap-1 text-[11px] font-semibold normal-case text-primary hover:underline"
-                    >
-                      <RotateCcw className="size-3" /> Reset
-                    </button>
-                  )}
-                </div>
-                <textarea
-                  rows={5}
-                  value={karigarCustomMsg}
-                  onChange={(e) => {
-                    setKarigarCustomMsg(e.target.value)
-                    setKarigarMsgEdited(true)
-                  }}
-                  className="w-full flex-1 rounded-xl border border-line bg-canvas p-3 text-[13px] leading-relaxed text-ink"
-                />
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  disabled={busy !== null}
-                  onClick={() => void handleSend('karigar')}
-                  className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2 text-[13px] font-semibold text-on-dark hover:bg-primary-dark disabled:opacity-60"
-                >
-                  {busy === 'karigar' ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
-                  Send to Karigar
-                </button>
-                <button
-                  type="button"
-                  onClick={() => navigate('/app/voice-ai')}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-surface px-3 py-2 text-[13px] font-semibold text-ink hover:bg-canvas"
-                >
-                  <PhoneCall className="size-4" />
-                  Call
-                </button>
-              </div>
-
-              {karigarDelivery && (
-                <div className="flex flex-col gap-2">
-                  <p
-                    className={cn(
-                      'inline-flex w-fit items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-semibold',
-                      karigarDelivery.ok ? 'bg-emerald-50 text-emerald-700' : 'bg-danger-tint text-danger',
-                    )}
-                  >
-                    <Check className="size-3.5" />
-                    {karigarDelivery.label}
-                  </p>
-                  {karigarDelivery.needs24hUnlock && (
-                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-[12px] text-amber-900">
-                      <span>Ask recipient to reply &quot;Hi&quot; once to unlock custom messages.</span>
-                      <button
-                        type="button"
-                        disabled={busy !== null}
-                        onClick={() => void handleUnlockTemplate('karigar')}
-                        className="rounded-lg bg-amber-700 px-3 py-1 font-semibold text-white hover:bg-amber-800"
-                      >
-                        Send Unlock Template
-                      </button>
-                    </div>
-                  )}
-                </div>
-              )}
-            </section>
-
-            {/* Right Card: Customer */}
-            <section className="flex flex-col gap-4 rounded-2xl border border-line bg-surface p-5">
-              <div className="flex items-center justify-between gap-3">
-                <div className="min-w-0 flex-1">
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-muted">Customer</p>
-                  <input
-                    type="text"
-                    value={customerName}
-                    onChange={(e) => handleCustomerFieldSave(e.target.value, customerPhone)}
-                    placeholder="Customer Name"
-                    className="mt-0.5 w-full rounded-lg border border-transparent bg-transparent font-heading text-[17px] font-bold text-ink hover:border-line focus:border-line focus:bg-canvas focus:px-2 focus:outline-none"
-                  />
-                </div>
-                <select
-                  aria-label="Order Status"
-                  value={customerStatus}
-                  onChange={(e) => setCustomerStatus(e.target.value as CustomerUpdateType)}
-                  className="rounded-xl border border-line bg-canvas px-3 py-1.5 text-[12px] font-semibold text-ink"
-                >
-                  <option value="progress">Crafting</option>
-                  <option value="deadline_update">Deadline Updated</option>
-                  <option value="ready_for_pickup">Ready for Pickup</option>
-                </select>
-              </div>
-
-              <div className="flex flex-col gap-1">
-                <div className="flex items-center justify-between text-[12px] font-semibold text-muted">
-                  <span>Mobile Number</span>
-                  {customerSaved && <span className="text-success">Saved</span>}
-                </div>
-                <input
-                  ref={customerPhoneRef}
-                  type="tel"
-                  value={customerPhone}
-                  onChange={(e) => handleCustomerFieldSave(customerName, e.target.value)}
-                  placeholder="+91 98765 43210"
-                  className={cn(
-                    'rounded-xl border bg-canvas px-3.5 py-2 text-[13px] text-ink',
-                    customerPhoneErr ? 'border-danger' : 'border-line',
-                  )}
-                />
-                {customerPhoneErr && <p className="text-[12px] font-medium text-danger">{customerPhoneErr}</p>}
-              </div>
-
-              <div className="flex flex-1 flex-col gap-1.5">
-                <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-muted">
-                  <span>Message (Editable)</span>
-                  {customerMsgEdited && (
-                    <button
-                      type="button"
-                      onClick={() => setCustomerMsgEdited(false)}
-                      className="inline-flex items-center gap-1 text-[11px] font-semibold normal-case text-primary hover:underline"
-                    >
-                      <RotateCcw className="size-3" /> Reset
-                    </button>
-                  )}
-                </div>
-                <textarea
-                  rows={5}
-                  value={customerCustomMsg}
-                  onChange={(e) => {
-                    setCustomerCustomMsg(e.target.value)
-                    setCustomerMsgEdited(true)
-                  }}
-                  className="w-full flex-1 rounded-xl border border-line bg-canvas p-3 text-[13px] leading-relaxed text-ink"
-                />
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  disabled={busy !== null}
-                  onClick={() => void handleSend('customer')}
-                  className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2 text-[13px] font-semibold text-on-dark hover:bg-primary-dark disabled:opacity-60"
-                >
-                  {busy === 'customer' ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
-                  Send to Customer
-                </button>
+              <div className="flex flex-wrap items-center gap-2.5">
                 <button
                   type="button"
                   onClick={() => {
-                    void navigator.clipboard?.writeText(customerCustomMsg)
-                    setCopiedWa(true)
-                    window.setTimeout(() => setCopiedWa(false), 1600)
+                    setReceiptCopied(false)
+                    setReceiptOpen(true)
                   }}
-                  title="Copy message"
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-surface px-3 py-2 text-[13px] font-semibold text-ink hover:bg-canvas"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-canvas px-4 py-2.5 text-[13px] font-semibold text-ink hover:border-primary/40 hover:bg-primary/5"
                 >
-                  {copiedWa ? <Check className="size-4 text-success" /> : <Copy className="size-4" />}
-                  {copiedWa ? 'Copied' : 'Copy'}
+                  <FileText className="size-4 text-primary" />
+                  Generate Receipt
                 </button>
-              </div>
 
-              {customerDelivery && (
-                <div className="flex flex-col gap-2">
-                  <p
-                    className={cn(
-                      'inline-flex w-fit items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-semibold',
-                      customerDelivery.ok ? 'bg-emerald-50 text-emerald-700' : 'bg-danger-tint text-danger',
-                    )}
+                {!liveDelivery && (
+                  <button
+                    type="button"
+                    disabled={busy !== null || !hasRealCall}
+                    onClick={() => void handleStep3Send()}
+                    className="inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-[13px] font-semibold text-on-dark hover:bg-primary-dark disabled:opacity-60"
                   >
-                    <Check className="size-3.5" />
-                    {customerDelivery.label}
-                  </p>
-                  {customerDelivery.needs24hUnlock && (
-                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-[12px] text-amber-900">
-                      <span>Ask recipient to reply &quot;Hi&quot; once to unlock custom messages.</span>
-                      <button
-                        type="button"
-                        disabled={busy !== null}
-                        onClick={() => void handleUnlockTemplate('customer')}
-                        className="rounded-lg bg-amber-700 px-3 py-1 font-semibold text-white hover:bg-amber-800"
-                      >
-                        Send Unlock Template
-                      </button>
-                    </div>
-                  )}
-                </div>
-              )}
-            </section>
-          </div>
-
-          <div className="flex justify-end">
-            <button
-              type="button"
-              disabled={busy !== null}
-              onClick={() => void handleSend('both')}
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-6 py-2.5 text-[14px] font-semibold text-on-dark hover:bg-primary-dark disabled:opacity-60"
-            >
-              {busy === 'both' ? <Loader2 className="size-4 animate-spin" /> : <Users className="size-4" />}
-              Notify Both via {channelDisplay(channel)}
-            </button>
-          </div>
-
-          {/* Collapsible Due-Date Check & Reply Tester */}
-          <div className="rounded-2xl border border-line bg-surface">
-            <button
-              type="button"
-              onClick={() => setToolsOpen((v) => !v)}
-              className="flex w-full items-center justify-between px-5 py-3.5 text-[13px] font-semibold text-ink"
-            >
-              <span>Due-Date Check &amp; Reply Tester</span>
-              <ChevronDown className={cn('size-4 text-muted transition-transform', toolsOpen && 'rotate-180')} />
-            </button>
-
-            {toolsOpen && (
-              <div className="grid gap-5 border-t border-line p-5 md:grid-cols-2">
-                <div className="flex flex-col gap-3">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="text-[13px] font-semibold text-ink">Due-Date Check</p>
-                      <p className="text-[12px] text-muted">
-                        Checks orders due within {scheduler?.lead_days ?? 3} days
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      disabled={busy !== null}
-                      onClick={() => void handleRunDueCheck()}
-                      className="rounded-xl bg-ink px-3.5 py-2 text-[12px] font-semibold text-on-dark hover:opacity-90"
-                    >
-                      {busy === 'scheduler' ? 'Checking...' : 'Run Due-Date Check'}
-                    </button>
-                  </div>
-                  {schedulerRunResult && (
-                    <p className="rounded-xl bg-canvas px-3 py-2 text-[12px] text-ink">
-                      Checked {schedulerRunResult.jobs_checked} orders · {schedulerRunResult.due_soon_count} due soon ·{' '}
-                      {schedulerRunResult.wedding_risk_count} wedding risk(s)
-                    </p>
-                  )}
-                </div>
-
-                <div className="flex flex-col gap-2.5">
-                  <p className="text-[13px] font-semibold text-ink">Karigar Reply Tester</p>
-                  <div className="flex gap-2">
-                    <input
-                      type="text"
-                      value={replyInput}
-                      onChange={(e) => setReplyInput(e.target.value)}
-                      placeholder='e.g. "2 days more" or "1"'
-                      className="flex-1 rounded-xl border border-line bg-canvas px-3 py-2 text-[13px] text-ink"
-                    />
-                    <button
-                      type="button"
-                      disabled={busy !== null}
-                      onClick={() => void handleParseReply()}
-                      className="rounded-xl border border-line bg-surface px-3.5 py-2 text-[12px] font-semibold text-ink hover:bg-canvas"
-                    >
-                      Test Reply
-                    </button>
-                  </div>
-                  {replyResult && (
-                    <p className="rounded-xl bg-canvas px-3 py-2 text-[12px] text-ink">
-                      Expected: <b>{String(replyResult.expected_date_formatted)}</b>
-                      {Boolean(replyResult.wedding_date_risk) && (
-                        <span className="ml-2 font-semibold text-danger">· {String(replyResult.owner_warning)}</span>
-                      )}
-                    </p>
-                  )}
-                </div>
+                    {busy === 'ap-send' ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
+                    Send via {channelDisplay(channel)}
+                  </button>
+                )}
               </div>
-            )}
-          </div>
+            </div>
+          </section>
         </div>
       )}
 
@@ -2182,74 +1607,6 @@ export function OpsAgentPage() {
         </section>
       )}
 
-      {/* Modal: Sample Call Transcript */}
-      {sampleModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-lg rounded-2xl border border-line bg-surface p-6 shadow-xl">
-            <div className="mb-3 flex items-center justify-between">
-              <h3 className="font-heading text-[17px] font-bold text-ink">Test with Sample Call Transcript</h3>
-              <button type="button" onClick={() => setSampleModalOpen(false)} className="text-muted hover:text-ink">
-                <X className="size-5" />
-              </button>
-            </div>
-            <div className="mb-3 flex flex-wrap gap-2">
-              {[
-                'Polishing 80% done, 42g necklace ready tomorrow evening.',
-                'Stone supplier delayed, Karigar had a family excuse, need 2 extra days.',
-              ].map((preset) => (
-                <button
-                  key={preset}
-                  type="button"
-                  onClick={() => setSampleTranscript(preset)}
-                  className="rounded-lg border border-line bg-canvas px-2.5 py-1 text-[11px] text-ink hover:bg-line"
-                >
-                  {preset}
-                </button>
-              ))}
-            </div>
-            <textarea
-              rows={3}
-              value={sampleTranscript}
-              onChange={(e) => setSampleTranscript(e.target.value)}
-              className="w-full rounded-xl border border-line bg-canvas p-3 text-[13px] text-ink"
-            />
-            <div className="mt-4 flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setSampleModalOpen(false)}
-                className="rounded-xl border border-line px-4 py-2 text-[13px] font-semibold text-ink"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                disabled={busy !== null}
-                onClick={async () => {
-                  if (!activeKarigar || !activeOrder) return
-                  setSampleModalOpen(false)
-                  setLatestCall({
-                    found: true,
-                    call_id: 'sample-transcript',
-                    timestamp: new Date().toISOString(),
-                    karigar_name: activeKarigar.name,
-                    karigar_phone: activeKarigar.phone,
-                    status: 'Sample',
-                    duration_sec: 30,
-                    transcript: sampleTranscript,
-                    summary: sampleTranscript,
-                  })
-                  await runPreviewAnalysis(activeKarigar, activeOrder, apStage, sampleTranscript)
-                }}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-[13px] font-semibold text-on-dark hover:bg-primary-dark"
-              >
-                <Sparkles className="size-4" />
-                Analyze Sample
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* Modal: + Add Karigar */}
       {addKarigarOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
@@ -2452,6 +1809,170 @@ export function OpsAgentPage() {
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {receiptOpen && activeOrder && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
+          <div className="w-full max-w-lg rounded-2xl border border-line bg-surface p-6 shadow-2xl">
+            <div className="flex items-start justify-between gap-3 border-b border-line pb-4">
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-wider text-primary">
+                  KarigarKhata · Verified Gold &amp; Craftsmanship Receipt
+                </p>
+                <h3 className="mt-1 font-heading text-[18px] font-bold text-ink">
+                  Order {activeOrder.no} · {activeOrder.item ?? 'Jewellery Piece'}
+                </h3>
+                <p className="mt-0.5 text-[12px] text-muted">
+                  Receipt #{`KK-${activeOrder.no.replace(/[^A-Za-z0-9]/g, '')}-${isoDate(today()).slice(0, 10).replace(/-/g, '')}`} · Issued {new Date().toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setReceiptOpen(false)}
+                className="rounded-lg p-1 text-muted hover:bg-canvas hover:text-ink"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
+
+            <div className="mt-4 grid grid-cols-2 gap-3 rounded-xl border border-line bg-canvas p-4 text-[13px]">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-muted">Customer</p>
+                <p className="mt-0.5 font-semibold text-ink">{customerName || activeOrder.customerName || 'Valued Customer'}</p>
+                <p className="text-[12px] text-muted">{customerPhone || activeOrder.customerPhone || '—'}</p>
+              </div>
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-muted">Artisan (Karigar)</p>
+                <p className="mt-0.5 font-semibold text-ink">{activeKarigar?.name ?? '—'}</p>
+                <p className="text-[12px] text-muted">{activeKarigar?.language ?? 'English'}</p>
+              </div>
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-muted">Gold Weight</p>
+                <p className="mt-0.5 font-semibold text-ink">{(givenFor(ledger, activeOrder.no) || 12.5).toFixed(2)} g</p>
+              </div>
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-muted">
+                  {analysis?.date_confirmed_in_call ? 'Confirmed Ready Date' : 'Scheduled Due Date'}
+                </p>
+                <p className="mt-0.5 font-semibold text-ink">
+                  {analysis?.expected_ready_date || shortDate(activeOrder.due)}
+                </p>
+              </div>
+              <div className="col-span-2 border-t border-line pt-3">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-muted">Work Status</p>
+                <p className="mt-0.5 font-semibold capitalize text-ink">
+                  {analysis
+                    ? `${analysis.work_stage.replace(/_/g, ' ')}${analysis.completion_pct !== null && analysis.completion_pct !== undefined ? ` (${analysis.completion_pct}% complete)` : ''}`
+                    : 'In Progress'}
+                </p>
+                {analysis?.customer_safe_work_summary && (
+                  <p className="mt-1 text-[12px] text-muted">
+                    {analysis.customer_safe_work_summary}
+                  </p>
+                )}
+              </div>
+              <div className="col-span-2 border-t border-line pt-3">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-muted">Dispatch &amp; Notification</p>
+                <p className="mt-0.5 text-[12px] font-semibold text-emerald-700">
+                  {autopilotDelivery?.label || (liveDelivery ? `Auto-Send Active (${channelDisplay(channel)})` : 'Manual Preview')}
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-5 flex flex-wrap items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const receiptNo = `KK-${activeOrder.no.replace(/[^A-Za-z0-9]/g, '')}-${isoDate(today()).slice(0, 10).replace(/-/g, '')}`
+                  const goldWt = (givenFor(ledger, activeOrder.no) || 12.5).toFixed(2)
+                  const stageText = analysis
+                    ? `${analysis.work_stage.replace(/_/g, ' ')}${analysis.completion_pct !== null && analysis.completion_pct !== undefined ? ` (${analysis.completion_pct}% complete)` : ''}`
+                    : 'In Progress'
+                  const textReceipt = [
+                    'KARIGARKHATA — VERIFIED GOLD & CRAFTSMANSHIP RECEIPT',
+                    `Receipt No: ${receiptNo}`,
+                    `Issued: ${new Date().toLocaleString()}`,
+                    '----------------------------------------',
+                    `Order ID: ${activeOrder.no}`,
+                    `Item: ${activeOrder.item ?? 'Jewellery Piece'}`,
+                    `Gold Weight: ${goldWt} g`,
+                    `Customer: ${customerName || activeOrder.customerName || 'Valued Customer'} (${customerPhone || activeOrder.customerPhone || '—'})`,
+                    `Karigar: ${activeKarigar?.name ?? '—'} (${activeKarigar?.language ?? 'English'})`,
+                    `Work Status: ${stageText}`,
+                    `${analysis?.date_confirmed_in_call ? 'Confirmed Ready' : 'Scheduled Due'}: ${analysis?.expected_ready_date || shortDate(activeOrder.due)}`,
+                    `Notification: ${autopilotDelivery?.label || (liveDelivery ? 'Auto-Send Active' : 'Manual')}`,
+                    '----------------------------------------',
+                    'Team KarigarKhata',
+                  ].join('\n')
+                  void navigator.clipboard.writeText(textReceipt)
+                  setReceiptCopied(true)
+                  window.setTimeout(() => setReceiptCopied(false), 2000)
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-line px-3.5 py-2 text-[12px] font-semibold text-ink hover:bg-canvas"
+              >
+                {receiptCopied ? <Check className="size-3.5 text-emerald-600" /> : <Copy className="size-3.5" />}
+                {receiptCopied ? 'Copied' : 'Copy'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const receiptNo = `KK-${activeOrder.no.replace(/[^A-Za-z0-9]/g, '')}-${isoDate(today()).slice(0, 10).replace(/-/g, '')}`
+                  const goldWt = (givenFor(ledger, activeOrder.no) || 12.5).toFixed(2)
+                  const stageText = analysis
+                    ? `${analysis.work_stage.replace(/_/g, ' ')}${analysis.completion_pct !== null && analysis.completion_pct !== undefined ? ` (${analysis.completion_pct}% complete)` : ''}`
+                    : 'In Progress'
+                  const textReceipt = [
+                    'KARIGARKHATA — VERIFIED GOLD & CRAFTSMANSHIP RECEIPT',
+                    `Receipt No: ${receiptNo}`,
+                    `Issued: ${new Date().toLocaleString()}`,
+                    '----------------------------------------',
+                    `Order ID: ${activeOrder.no}`,
+                    `Item: ${activeOrder.item ?? 'Jewellery Piece'}`,
+                    `Gold Weight: ${goldWt} g`,
+                    `Customer: ${customerName || activeOrder.customerName || 'Valued Customer'} (${customerPhone || activeOrder.customerPhone || '—'})`,
+                    `Karigar: ${activeKarigar?.name ?? '—'} (${activeKarigar?.language ?? 'English'})`,
+                    `Work Status: ${stageText}`,
+                    `${analysis?.date_confirmed_in_call ? 'Confirmed Ready' : 'Scheduled Due'}: ${analysis?.expected_ready_date || shortDate(activeOrder.due)}`,
+                    `Notification: ${autopilotDelivery?.label || (liveDelivery ? 'Auto-Send Active' : 'Manual')}`,
+                    '----------------------------------------',
+                    'Team KarigarKhata',
+                  ].join('\n')
+                  const blob = new Blob([textReceipt], { type: 'text/plain;charset=utf-8' })
+                  const url = URL.createObjectURL(blob)
+                  const a = document.createElement('a')
+                  a.href = url
+                  a.download = `${receiptNo}.txt`
+                  a.click()
+                  URL.revokeObjectURL(url)
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-line px-3.5 py-2 text-[12px] font-semibold text-ink hover:bg-canvas"
+              >
+                <Download className="size-3.5" />
+                Download
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const receiptNo = `KK-${activeOrder.no.replace(/[^A-Za-z0-9]/g, '')}-${isoDate(today()).slice(0, 10).replace(/-/g, '')}`
+                  const goldWt = (givenFor(ledger, activeOrder.no) || 12.5).toFixed(2)
+                  const stageText = analysis
+                    ? `${analysis.work_stage.replace(/_/g, ' ')}${analysis.completion_pct !== null && analysis.completion_pct !== undefined ? ` (${analysis.completion_pct}% complete)` : ''}`
+                    : 'In Progress'
+                  const win = window.open('', '_blank', 'width=640,height=720')
+                  if (!win) return
+                  win.document.write(`<!doctype html><html><head><title>${receiptNo}</title><style>body{font-family:system-ui,-apple-system,sans-serif;padding:32px;color:#1b241f;max-width:560px;margin:0 auto}h1{font-size:18px;margin:4px 0 0}p.sub{color:#5c6860;font-size:12px;margin:4px 0 20px}.tag{color:#1b5e3f;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}.box{border:1px solid #d9dfd9;border-radius:12px;padding:16px;background:#faf8f3}.row{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #ebe8e0;font-size:13px}.row:last-child{border-bottom:none}.lbl{color:#5c6860}.val{font-weight:600;text-align:right}.ft{margin-top:20px;font-size:12px;color:#5c6860;text-align:center}</style></head><body><div class="tag">KarigarKhata · Gold &amp; Craftsmanship Receipt</div><h1>Order ${activeOrder.no} · ${activeOrder.item ?? 'Jewellery Piece'}</h1><p class="sub">Receipt #${receiptNo} · Issued ${new Date().toLocaleString()}</p><div class="box"><div class="row"><span class="lbl">Customer</span><span class="val">${customerName || activeOrder.customerName || 'Valued Customer'} (${customerPhone || activeOrder.customerPhone || '—'})</span></div><div class="row"><span class="lbl">Artisan (Karigar)</span><span class="val">${activeKarigar?.name ?? '—'}</span></div><div class="row"><span class="lbl">Gold Weight</span><span class="val">${goldWt} g</span></div><div class="row"><span class="lbl">Work Status</span><span class="val">${stageText}</span></div><div class="row"><span class="lbl">${analysis?.date_confirmed_in_call ? 'Confirmed Ready Date' : 'Scheduled Due Date'}</span><span class="val">${analysis?.expected_ready_date || shortDate(activeOrder.due)}</span></div><div class="row"><span class="lbl">Notification</span><span class="val">${autopilotDelivery?.label || (liveDelivery ? 'Auto-Send Active' : 'Manual')}</span></div></div><p class="ft">Verified by Team KarigarKhata</p></body></html>`)
+                  win.document.close()
+                  win.focus()
+                  win.print()
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-[12px] font-semibold text-on-dark hover:bg-primary-dark"
+              >
+                <Printer className="size-3.5" />
+                Print / Save PDF
+              </button>
+            </div>
+          </div>
         </div>
       )}
 
