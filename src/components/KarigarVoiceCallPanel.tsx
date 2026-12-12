@@ -53,7 +53,7 @@ export function formatCallStateLabel(state?: LiveCallState): { label: string; to
     case 'analyzing':
       return { label: 'Ananya AI Analyzing...', tone: 'bg-[#F4F4F5] text-[#18181B]' }
     case 'speaking':
-      return { label: 'Ananya Speaking...', tone: 'bg-[#18181B] text-white' }
+      return { label: 'Ananya Speaking...', tone: 'bg-primary text-on-dark' }
     default:
       return { label: 'Ringing...', tone: 'bg-[#F4F4F5] text-[#71717A]' }
   }
@@ -221,7 +221,7 @@ export function KarigarVoiceCallPanel({
     <Card tone="selected" padding="md" gap={8}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="flex items-center gap-2.5">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#18181B] text-white">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-on-dark">
             <Radio className="size-4 animate-pulse" />
           </span>
           <div className="min-w-0">
@@ -242,7 +242,7 @@ export function KarigarVoiceCallPanel({
         <button
           type="button"
           onClick={() => void handleClose()}
-          className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-[#18181B] px-3 py-1.5 text-[12px] font-semibold !text-white hover:bg-[#27272A]"
+          className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-primary px-3 py-1.5 text-[12px] font-semibold !text-white hover:bg-primary-dark"
         >
           <PhoneOff className="size-3.5 text-white" />
           End &amp; Save
@@ -307,7 +307,7 @@ export function KarigarVoiceCallPanel({
                 className={`rounded-lg border px-3 py-2 text-[13px] ${
                   t.role === 'caller'
                     ? 'border-[#E4E4E7] bg-[#FAFAFA] text-[#18181B]'
-                    : 'border-[#18181B]/15 bg-[#F4F4F5] text-[#18181B]'
+                    : 'border-primary/15 bg-primary-tint/50 text-ink'
                 }`}
               >
                 <span className="font-semibold">
@@ -339,7 +339,7 @@ export function KarigarAiCallButton({ calling, active, label = 'AI Call', onClic
         e.stopPropagation()
         onClick()
       }}
-      className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#18181B] px-3.5 py-1.5 text-[12px] font-semibold !text-white transition hover:bg-[#27272A] disabled:opacity-50"
+      className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-primary px-3.5 py-1.5 text-[12px] font-semibold !text-white transition hover:bg-primary-dark disabled:opacity-50"
     >
       {calling ? <Loader2 className="size-3.5 animate-spin text-white" /> : <PhoneCall className="size-3.5 text-white" />}
       <span>{active ? 'Active' : label}</span>
@@ -478,7 +478,7 @@ export function KarigarCallHistoryList({
                     className={`rounded-lg border px-3 py-2 text-[13px] ${
                       t.role === 'caller'
                         ? 'border-[#E4E4E7] bg-white text-[#18181B]'
-                        : 'border-[#18181B]/10 bg-[#F4F4F5] text-[#18181B]'
+                        : 'border-primary/10 bg-primary-tint/50 text-ink'
                     }`}
                   >
                     <div className="mb-0.5 flex items-center justify-between gap-2 text-[11px] font-semibold text-[#71717A]">

@@ -127,40 +127,40 @@ export function OwnerProfilePage() {
   return (
     <div className="flex flex-col gap-6">
       {/* Super Admin Profile Card */}
-      <section className="rounded-2xl border border-[#E4E4E7] bg-[#18181B] p-6 text-white">
+      <section className="rounded-2xl border border-primary bg-primary p-6 text-on-dark">
         <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
           <div className="flex items-center gap-4">
-            <span className="flex size-14 shrink-0 items-center justify-center rounded-full bg-[#18181B] font-heading text-[18px] font-bold text-white">
+            <span className="flex size-14 shrink-0 items-center justify-center rounded-full bg-primary-dark font-heading text-[18px] font-bold text-white">
               {initials(ownerName)}
             </span>
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="font-heading text-[22px] font-bold text-white">{ownerName}</h2>
-                <span className="inline-flex items-center gap-1 rounded-full bg-[#18181B] px-2.5 py-0.5 text-[11px] font-bold text-white">
+                <span className="inline-flex items-center gap-1 rounded-full bg-primary-dark px-2.5 py-0.5 text-[11px] font-bold text-gold-bright">
                   <ShieldCheck className="size-3.5" /> Super Admin
                 </span>
               </div>
-              <p className="text-[13px] text-[#A1A1AA] tabular-nums">{ownerPhone}</p>
-              <p className="mt-0.5 flex items-center gap-1.5 text-[12px] text-[#A1A1AA]">
+              <p className="text-[13px] text-on-primary-soft tabular-nums">{ownerPhone}</p>
+              <p className="mt-0.5 flex items-center gap-1.5 text-[12px] text-on-primary-soft">
                 <Store className="size-3.5" /> {shopTitle} · {shopLocation}
               </p>
             </div>
           </div>
 
           <div className="grid grid-cols-3 gap-3 sm:min-w-[360px]">
-            <div className="rounded-xl border border-white/10 bg-[#27272A] px-4 py-3">
+            <div className="rounded-xl border border-white/10 bg-primary-dark px-4 py-3">
               <p className="text-[11px] text-[#A1A1AA]">Total Gold Out</p>
               <p className="mt-0.5 font-heading text-[17px] font-bold tabular-nums text-[#FBBF24]">
                 {grams(goldOut)}
               </p>
             </div>
-            <div className="rounded-xl border border-white/10 bg-[#27272A] px-4 py-3">
+            <div className="rounded-xl border border-white/10 bg-primary-dark px-4 py-3">
               <p className="text-[11px] text-[#A1A1AA]">Karigars</p>
               <p className="mt-0.5 font-heading text-[17px] font-bold tabular-nums text-white">
                 {karigars.length}
               </p>
             </div>
-            <div className="rounded-xl border border-white/10 bg-[#27272A] px-4 py-3">
+            <div className="rounded-xl border border-white/10 bg-primary-dark px-4 py-3">
               <p className="text-[11px] text-[#A1A1AA]">AI Calls</p>
               <p className="mt-0.5 font-heading text-[17px] font-bold tabular-nums text-white">
                 {calls.length}
@@ -216,7 +216,7 @@ export function OwnerProfilePage() {
               type="button"
               disabled={calling}
               onClick={() => void handleLaunchCall()}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#18181B] px-4 py-2 text-[13px] font-semibold !text-white transition hover:bg-[#27272A] disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-[13px] font-semibold !text-white transition hover:bg-primary-dark disabled:opacity-50"
             >
               <PhoneCall className="size-4 text-white" />
               <span>{calling ? 'Calling...' : `Call ${selectedKarigar.name}`}</span>
@@ -244,7 +244,7 @@ export function OwnerProfilePage() {
             onClick={() => setActiveTab('calls')}
             className={`rounded-xl px-4 py-2 text-[13px] font-semibold transition ${
               activeTab === 'calls'
-                ? 'bg-[#18181B] text-white'
+                ? 'bg-primary text-on-dark'
                 : 'border border-[#E6DFD1] bg-white text-[#18181B] hover:bg-[#FAF7F2]'
             }`}
           >
@@ -255,7 +255,7 @@ export function OwnerProfilePage() {
             onClick={() => setActiveTab('otp')}
             className={`rounded-xl px-4 py-2 text-[13px] font-semibold transition ${
               activeTab === 'otp'
-                ? 'bg-[#18181B] text-white'
+                ? 'bg-primary text-on-dark'
                 : 'border border-[#E6DFD1] bg-white text-[#18181B] hover:bg-[#FAF7F2]'
             }`}
           >

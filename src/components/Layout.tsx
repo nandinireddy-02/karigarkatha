@@ -172,7 +172,7 @@ export function SaaSLayout({ children }: { children: ReactNode }) {
           onClick={() => setMobileOpen(false)}
           className="flex h-16 items-center gap-3 border-b border-[#E4E4E7] px-5 text-[#18181B] no-underline"
         >
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[#18181B] text-white shadow-sm">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary text-on-dark shadow-sm">
             <AudioWaveform className="size-5 text-white" />
           </span>
           <div className="min-w-0">
@@ -373,7 +373,7 @@ export function SaaSLayout({ children }: { children: ReactNode }) {
                             className={cn(
                               'flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-[13px] transition',
                               isSelected
-                                ? 'bg-[#18181B] font-semibold text-white'
+                                ? 'bg-primary font-semibold text-on-dark'
                                 : 'text-[#18181B] hover:bg-[#F4F4F5]',
                             )}
                           >
@@ -444,7 +444,7 @@ export function SaaSLayout({ children }: { children: ReactNode }) {
                 type="button"
                 aria-label="Profile menu"
                 onClick={() => profile.setOpen((o) => !o)}
-                className="flex size-9 items-center justify-center rounded-full bg-[#18181B] text-[12px] font-bold text-white ring-2 ring-[#E4E4E7] transition hover:bg-[#27272A]"
+                className="flex size-9 items-center justify-center rounded-full bg-primary text-[12px] font-bold text-on-dark ring-2 ring-line transition hover:bg-primary-dark"
               >
                 {initials(ownerName)}
               </button>

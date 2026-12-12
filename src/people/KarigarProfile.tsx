@@ -172,7 +172,7 @@ export function KarigarProfile() {
           <div className="flex items-center gap-4">
             <span
               aria-hidden="true"
-              className="flex size-16 shrink-0 items-center justify-center rounded-full bg-[#18181B] font-heading text-[20px] font-bold text-white"
+              className="flex size-16 shrink-0 items-center justify-center rounded-full bg-primary font-heading text-[20px] font-bold text-on-dark"
             >
               {initials(karigar.name)}
             </span>
@@ -203,11 +203,11 @@ export function KarigarProfile() {
                       value={phoneDraft}
                       onChange={(e) => setPhoneDraft(e.target.value)}
                       placeholder="+91 98765 43210"
-                      className="w-40 rounded-lg border border-[#E4E4E7] bg-[#FAFAFA] px-2.5 py-1 text-[12px] text-[#18181B] tabular-nums focus:border-[#18181B] focus:outline-none"
+                      className="w-40 rounded-lg border border-[#E4E4E7] bg-[#FAFAFA] px-2.5 py-1 text-[12px] text-[#18181B] tabular-nums focus:border-primary focus:outline-none"
                     />
                     <button
                       type="submit"
-                      className="rounded-lg bg-[#18181B] px-2.5 py-1 text-[11px] font-semibold text-white"
+                      className="rounded-lg bg-primary px-2.5 py-1 text-[11px] font-semibold text-on-dark hover:bg-primary-dark"
                     >
                       Save
                     </button>
@@ -241,7 +241,7 @@ export function KarigarProfile() {
                     'inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-1.5 text-[12px] font-semibold transition-colors',
                     activePanel === 'autopilot'
                       ? 'border-primary bg-primary text-on-dark'
-                      : 'border-[#18181B] bg-[#18181B] text-white hover:bg-[#27272A]',
+                      : 'border-primary bg-primary text-on-dark hover:bg-primary-dark',
                   )}
                 >
                   <Bot className="size-3.5" aria-hidden="true" />

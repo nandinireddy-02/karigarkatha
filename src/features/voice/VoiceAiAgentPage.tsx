@@ -223,7 +223,7 @@ export function VoiceAiAgentPage() {
             aria-label="Target SIP extension"
             value={extMode}
             onChange={(e) => setExtMode(e.target.value as '1002' | '1001' | 'custom')}
-            className="rounded-xl border border-[#E4E4E7] bg-[#FAFAFA] px-3 py-1.5 text-[13px] font-semibold text-[#18181B] focus:border-[#18181B] focus:outline-none"
+            className="rounded-xl border border-[#E4E4E7] bg-[#FAFAFA] px-3 py-1.5 text-[13px] font-semibold text-[#18181B] focus:border-primary focus:outline-none"
           >
             <option value="1002">1002 (Softphone)</option>
             <option value="1001">1001 (Local)</option>
@@ -278,7 +278,7 @@ export function VoiceAiAgentPage() {
             <button
               type="button"
               onClick={() => void handleEndCall()}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#18181B] px-4 py-2 text-[13px] font-semibold !text-white hover:bg-[#27272A]"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-[13px] font-semibold !text-white hover:bg-primary-dark"
             >
               <PhoneOff className="size-4 text-white" /> End &amp; Save Call
             </button>
@@ -298,7 +298,7 @@ export function VoiceAiAgentPage() {
                   className={`rounded-lg border px-3 py-2 text-[13px] ${
                     t.role === 'caller'
                       ? 'border-[#E4E4E7] bg-white text-[#18181B]'
-                      : 'border-[#18181B]/15 bg-[#F4F4F5] text-[#18181B]'
+                      : 'border-primary/15 bg-primary-tint/50 text-ink'
                   }`}
                 >
                   <span className="font-semibold">
@@ -398,7 +398,7 @@ export function VoiceAiAgentPage() {
                         to={karigarPaths.account(karigar.id)}
                         className="flex items-center gap-3 font-semibold text-[#18181B] no-underline hover:text-[#18181B]"
                       >
-                        <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#18181B] text-[11px] font-bold text-white">
+                        <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary text-[11px] font-bold text-on-dark">
                           {initials(karigar.name)}
                         </span>
                         <span>{karigar.name}</span>
@@ -430,7 +430,7 @@ export function VoiceAiAgentPage() {
                         type="button"
                         disabled={Boolean(activeCall || callingId)}
                         onClick={() => void handleStartCall(karigar, context)}
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-[#18181B] px-3.5 py-1.5 text-[12px] font-semibold !text-white transition hover:bg-[#27272A] disabled:opacity-50"
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3.5 py-1.5 text-[12px] font-semibold !text-white transition hover:bg-primary-dark disabled:opacity-50"
                       >
                         <PhoneCall className="size-3.5 text-white" />
                         <span>{isThisActive ? 'Active' : 'AI Call'}</span>

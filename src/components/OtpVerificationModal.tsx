@@ -353,7 +353,7 @@ export function OtpVerificationModal({
               type="button"
               disabled={verifying || digits.join('').length !== 6 || expirySec === 0}
               onClick={() => void handleVerify()}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#18181B] px-5 py-2 text-[13px] font-semibold !text-white transition hover:bg-[#27272A] disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-5 py-2 text-[13px] font-semibold !text-white transition hover:bg-primary-dark disabled:opacity-50"
             >
               {verifying && <Loader2 className="size-4 animate-spin text-white" />}
               <span>{verifying ? 'Verifying...' : 'Verify OTP'}</span>

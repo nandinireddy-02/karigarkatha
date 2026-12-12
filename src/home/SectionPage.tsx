@@ -17,7 +17,7 @@ export function SectionFrame({ id, children }: { id: SectionId; children: ReactN
     <div className="flex flex-col gap-6">
       <section className="flex flex-col gap-6 rounded-2xl border border-[#E4E4E7] bg-white p-6 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex items-start gap-4">
-          <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-[#18181B] text-white">
+          <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-primary text-on-dark">
             <Icon className="size-6" strokeWidth={1.8} aria-hidden="true" />
           </span>
           <div>

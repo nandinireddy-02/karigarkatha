@@ -35,7 +35,7 @@ export function SettingsScreen() {
             onClick={() => setTheme('light')}
             className={`flex items-center justify-between rounded-xl border px-4 py-3 text-left text-[14px] transition ${
               theme === 'light'
-                ? 'border-[#18181B] bg-[#18181B] font-semibold text-white'
+                ? 'border-primary bg-primary font-semibold text-on-dark'
                 : 'border-[#E4E4E7] bg-[#FAFAFA] font-medium text-[#18181B] hover:bg-[#F4F4F5]'
             }`}
           >
@@ -50,7 +50,7 @@ export function SettingsScreen() {
             onClick={() => setTheme('dark')}
             className={`flex items-center justify-between rounded-xl border px-4 py-3 text-left text-[14px] transition ${
               theme === 'dark'
-                ? 'border-[#18181B] bg-[#18181B] font-semibold text-white'
+                ? 'border-primary bg-primary font-semibold text-on-dark'
                 : 'border-[#E4E4E7] bg-[#FAFAFA] font-medium text-[#18181B] hover:bg-[#F4F4F5]'
             }`}
           >
@@ -88,7 +88,7 @@ export function SettingsScreen() {
                 onClick={() => setAppLanguage(l.code)}
                 className={`flex items-center justify-between rounded-xl border px-4 py-3 text-left text-[14px] transition ${
                   isSelected
-                    ? 'border-[#18181B] bg-[#18181B] font-semibold text-white'
+                    ? 'border-primary bg-primary font-semibold text-on-dark'
                     : 'border-[#E4E4E7] bg-[#FAFAFA] font-medium text-[#18181B] hover:bg-[#F4F4F5]'
                 }`}
               >
@@ -125,7 +125,7 @@ export function SettingsScreen() {
                   setConfirming(false)
                   setDone(true)
                 }}
-                className="rounded-xl bg-[#18181B] px-4 py-2 text-[13px] font-semibold text-white hover:bg-[#27272A]"
+                className="rounded-xl bg-primary px-4 py-2 text-[13px] font-semibold text-on-dark hover:bg-primary-dark"
               >
                 Reset now
               </button>
