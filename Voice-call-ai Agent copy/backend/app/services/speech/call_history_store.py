@@ -60,7 +60,13 @@ class CallHistoryStore:
                 records.insert(0, record)
                 saved = record
             self._write_all_unlocked(records[:200])
-            return saved
+        try:
+            from app.services.rag.call_memory_rag import call_memory_rag
+
+            call_memory_rag.index_call_record(saved)
+        except Exception:
+            pass
+        return saved
 
     def list_call_logs(self, contact_name: Optional[str] = None) -> List[Dict[str, Any]]:
         """Return stored call logs newest-first, optionally filtered by `contact_name`."""

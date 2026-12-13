@@ -1,5 +1,47 @@
 [
   {
+    "otp_id": "otp_fVC9sO9GKy-MWMbY",
+    "masked_phone": "+91 ******8895",
+    "purpose": "gold_handover",
+    "karigar_name": "Arun Sudhaveni",
+    "gold_grams": null,
+    "language": "English",
+    "delivery_mode": "android_sms_gateway",
+    "gateway_message_id": "wqjwdGG0duhVktOzRPlGp",
+    "status": "verified",
+    "created_at": "2026-12-13T06:09:04.628898+00:00",
+    "verified_at": "2026-12-13T06:09:23.186909+00:00",
+    "verification_token": "ObYIMltR1cYTmjhjlfvnJOiEtixZ5pbA"
+  },
+  {
+    "otp_id": "otp_PmoBrEHcx3Lu45jx",
+    "masked_phone": "+91 ******8895",
+    "purpose": "login",
+    "karigar_name": "Naga Shyan",
+    "gold_grams": null,
+    "language": "English",
+    "delivery_mode": "android_sms_gateway",
+    "gateway_message_id": "XHD_YMiCTcixSgzT2neiN",
+    "status": "verified",
+    "created_at": "2026-12-13T06:05:47.724593+00:00",
+    "verified_at": "2026-12-13T06:06:07.605566+00:00",
+    "verification_token": "yDZM__NWbgQepTEW_FYNlPuBe8TlIma5"
+  },
+  {
+    "otp_id": "otp_wsBN06xgRlNtCHmk",
+    "masked_phone": "+91 ******8895",
+    "purpose": "login",
+    "karigar_name": "Shop Owner",
+    "gold_grams": null,
+    "language": "English",
+    "delivery_mode": "android_sms_gateway",
+    "gateway_message_id": "H-hZCCkNcv4UD_fJun7LW",
+    "status": "verified",
+    "created_at": "2026-12-13T05:07:05.502681+00:00",
+    "verified_at": "2026-12-13T05:07:26.208167+00:00",
+    "verification_token": "5-Ab5NBUpjdNVxW8EdbZbqMKiuIqsGHT"
+  },
+  {
     "otp_id": "otp_YbGrLvTc6IgJIe0L",
     "masked_phone": "+91 ******8895",
     "purpose": "login",

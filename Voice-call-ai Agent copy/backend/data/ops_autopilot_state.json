@@ -33,28 +33,27 @@
   },
   "#A-118": {
     "order_id": "#A-118",
-    "stage_status": "pre_deadline_sent",
-    "latest_stage": "pre_deadline",
+    "stage_status": "final_customer_update_sent",
+    "latest_stage": "on_deadline",
     "latest_analysis": {
-      "work_stage": "not_specified",
+      "work_stage": "in_progress",
       "completion_pct": null,
-      "on_track_for_deadline": true,
-      "expected_ready_date": "2026-11-30",
-      "date_confirmed_in_call": false,
-      "wedding_date_risk": false,
-      "extracted_work_facts": "No specific work update was spoken in the call.",
-      "customer_safe_work_summary": "Order active with workshop · Scheduled due 30 Nov 2026",
+      "on_track_for_deadline": false,
+      "expected_ready_date": "2026-12-14",
+      "date_confirmed_in_call": true,
+      "wedding_date_risk": true,
+      "extracted_work_facts": "Yeah, my work is almost completed, it's going good. I would deliver the item by the. Tomorrow morning",
+      "customer_safe_work_summary": "Work progressing well (confirmed by artisan) · Expected ready 14 Dec 2026",
       "missing_details": [
         "specific work stage",
-        "completion %",
-        "confirmed ready date"
+        "completion %"
       ],
-      "owner_private_summary": "[PRE DEADLINE] Order #A-118 (Necklace, 32.5g) — Stage: 'not_specified' (% not stated in call). Scheduled due: 30 Nov 2026 (not reconfirmed in call). Spoken work update: \"No specific work update was spoken in the call.\".",
-      "customer_whatsapp_message": "✨ *KarigarKhata — Live Craftsmanship Update*\nNamaste Nandini garu 🙏,\nYour *Necklace* (32.5g) · Order *#A-118* is active with our workshop.\n🔨 *Work Status:* Order active — a detailed progress update will follow shortly\n📅 *Scheduled Due Date:* *30 Nov 2026*\nThank you for your patience; we'll confirm the exact stage after our next artisan check-in.\n_— Team KarigarKhata_",
+      "owner_private_summary": "[ON DEADLINE] Order #A-118 (Necklace, 132.4g) — Stage: 'in_progress' (% not stated in call). Confirmed ready: 14 Dec 2026. Spoken work update: \"Yeah, my work is almost completed, it's going good. I would deliver the item by the. Tomorrow morning\". ALERT: Expected 14 Dec 2026 is on/after wedding (02 Dec 2026).",
+      "customer_whatsapp_message": "✨ *KarigarKhata — Delivery Schedule Update*\nNamaste Arun Sudhaveni garu 🙏,\nWe just checked in with our artisan on your *Necklace* (132.4g) · Order *#A-118* to ensure the finest finish.\n🔨 *Current Stage:* Careful Handcrafting in Progress\n📅 *Expected Ready:* *14 Dec 2026*\nThank you for your patience — we'll notify you as soon as your piece is ready for pickup.\n_— Team KarigarKhata_",
       "llm_provider": "deterministic"
     },
-    "owner_private_summary": "[PRE DEADLINE] Order #A-118 (Necklace, 32.5g) — Stage: 'not_specified' (% not stated in call). Scheduled due: 30 Nov 2026 (not reconfirmed in call). Spoken work update: \"No specific work update was spoken in the call.\".",
-    "customer_whatsapp_message": "✨ *KarigarKhata — Live Craftsmanship Update*\nNamaste Nandini garu 🙏,\nYour *Necklace* (32.5g) · Order *#A-118* is active with our workshop.\n🔨 *Work Status:* Order active — a detailed progress update will follow shortly\n📅 *Scheduled Due Date:* *30 Nov 2026*\nThank you for your patience; we'll confirm the exact stage after our next artisan check-in.\n_— Team KarigarKhata_",
+    "owner_private_summary": "[ON DEADLINE] Order #A-118 (Necklace, 132.4g) — Stage: 'in_progress' (% not stated in call). Confirmed ready: 14 Dec 2026. Spoken work update: \"Yeah, my work is almost completed, it's going good. I would deliver the item by the. Tomorrow morning\". ALERT: Expected 14 Dec 2026 is on/after wedding (02 Dec 2026).",
+    "customer_whatsapp_message": "✨ *KarigarKhata — Delivery Schedule Update*\nNamaste Arun Sudhaveni garu 🙏,\nWe just checked in with our artisan on your *Necklace* (132.4g) · Order *#A-118* to ensure the finest finish.\n🔨 *Current Stage:* Careful Handcrafting in Progress\n📅 *Expected Ready:* *14 Dec 2026*\nThank you for your patience — we'll notify you as soon as your piece is ready for pickup.\n_— Team KarigarKhata_",
     "delivery": {
       "sent": true,
       "channel": "whatsapp",
@@ -62,24 +61,24 @@
       "status": "sent",
       "masked_phone": "+91 ******8895",
       "gateway_message_id": null,
-      "message_id": "wamid.HBgMOTE3ODkzMDg4ODk1FQIAERgSQTk0QUJEMDlFQzJFQkUwMEFGAA==",
+      "message_id": "wamid.HBgMOTE3ODkzMDg4ODk1FQIAERgSQUI2QTI2Nzg3NUM5MTMzM0I3AA==",
       "needs_24h_unlock": false,
       "sms_result": null,
       "whatsapp_result": {
         "ok": true,
         "provider": "meta_whatsapp_cloud",
-        "message_id": "wamid.HBgMOTE3ODkzMDg4ODk1FQIAERgSQTk0QUJEMDlFQzJFQkUwMEFGAA==",
+        "message_id": "wamid.HBgMOTE3ODkzMDg4ODk1FQIAERgSQUI2QTI2Nzg3NUM5MTMzM0I3AA==",
         "error_code": null,
         "error": null,
         "needs_24h_unlock": false
       },
       "error": null
     },
-    "call_id": "call-direct",
+    "call_id": "1797142337.8",
     "transcript_source": "call_logs",
-    "updated_at": "2026-12-12T06:07:35.932636+00:00",
-    "auto_dispatched": false,
-    "sent_at": "2026-12-12T06:07:35.931630+00:00",
+    "updated_at": "2026-12-13T06:13:24.107617+00:00",
+    "auto_dispatched": true,
+    "sent_at": "2026-12-13T06:13:24.107156+00:00",
     "last_dispatch_error": null
   },
   "processed_call_ids": [
@@ -99,23 +98,26 @@
     "1797051074.0",
     "1797051250.4",
     "1797053471.8",
-    "1797054078.12"
+    "1797054078.12",
+    "1797139486.0",
+    "1797139931.4",
+    "1797142337.8"
   ],
   "watch_configs": {
     "#A-118": {
       "order_id": "#A-118",
       "item": "Necklace",
-      "weight_grams": 32.45,
+      "weight_grams": 132.45,
       "due_date": "2026-11-30",
       "wedding_date": "2026-12-02",
       "karigar_name": "Suresh Das",
       "karigar_phone": null,
-      "customer_name": "Nandini",
-      "customer_phone": "+91 7893088895",
-      "channel": "sms",
+      "customer_name": "Arun Sudhaveni",
+      "customer_phone": "7893088895",
+      "channel": "whatsapp",
       "auto_send": true,
       "stage": "pre_deadline",
-      "updated_at": "2026-12-12T06:08:23.169149+00:00"
+      "updated_at": "2026-12-13T06:12:09.316237+00:00"
     },
     "#A-109": {
       "order_id": "#A-109",

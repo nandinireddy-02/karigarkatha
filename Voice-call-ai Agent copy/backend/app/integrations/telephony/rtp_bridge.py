@@ -158,6 +158,7 @@ class RtpEchoBridgeServer:
         self.call_state: str = "idle"
         self.call_turns: List[Dict[str, str]] = []
         self.confirmed_deadline: Optional[str] = None
+        self.rag_memory: Optional[dict] = None
         self.call_started_at: Optional[str] = None
         self.turns_completed: int = 0
         self.last_transcript: Optional[str] = None
@@ -195,6 +196,7 @@ class RtpEchoBridgeServer:
         extension: Optional[str] = None,
         language: Optional[str] = None,
         order_record: Optional[dict] = None,
+        rag_memory: Optional[dict] = None,
     ) -> None:
         next_contact_name = (
             contact_name.strip() or None if contact_name is not None else self.contact_name
@@ -203,6 +205,7 @@ class RtpEchoBridgeServer:
         next_extension = extension.strip() or "1002" if extension is not None else self.extension
         next_language = language.strip() or "English" if language is not None else self.active_language
         next_order_record = order_record if order_record is not None else self.order_record
+        next_rag_memory = rag_memory if rag_memory is not None else self.rag_memory
         self.end_session()
         self.mode = mode if mode in ("echo", "ai_voice") else "echo"
         self.call_id = call_id or "local-call"
@@ -210,6 +213,7 @@ class RtpEchoBridgeServer:
         self.contact_name = next_contact_name
         self.context = next_context
         self.order_record = next_order_record
+        self.rag_memory = next_rag_memory
         self.active_language = next_language
         if self.mode == "ai_voice":
             self.turns_completed = 0
@@ -296,6 +300,7 @@ class RtpEchoBridgeServer:
         self.contact_name = None
         self.context = None
         self.order_record = None
+        self.rag_memory = None
         self.active_language = "English"
         self.confirmed_deadline = None
         self.call_state = "idle"
@@ -367,6 +372,7 @@ class RtpEchoBridgeServer:
                 self.contact_name,
                 self.active_language,
                 order_record=self.order_record,
+                rag_memory=self.rag_memory,
             )
             await lyzr_voice_pipeline.tts.synthesize_ulaw_async(
                 greeting,
@@ -388,6 +394,7 @@ class RtpEchoBridgeServer:
             self.contact_name,
             self.active_language,
             order_record=self.order_record,
+            rag_memory=self.rag_memory,
         )
         self.last_ai_reply = greeting
         self.call_turns.append(
@@ -444,6 +451,7 @@ class RtpEchoBridgeServer:
                 conversation_history=self.call_turns,
                 language=self.active_language,
                 order_record=self.order_record,
+                rag_memory=self.rag_memory,
             )
             llm_ms = (time.perf_counter() - t_llm0) * 1000.0
             if not reply:

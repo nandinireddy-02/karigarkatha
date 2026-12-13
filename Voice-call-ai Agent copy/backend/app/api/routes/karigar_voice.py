@@ -1,4 +1,5 @@
 import asyncio
+import logging
 from pathlib import Path
 import re
 from typing import Any, Dict, List, Optional
@@ -10,8 +11,10 @@ from pydantic import BaseModel
 from app.integrations.telephony.asterisk import AsteriskTelephonyProvider
 from app.integrations.telephony.asterisk_ari_listener import ari_event_manager
 from app.integrations.telephony.rtp_bridge import _RECORDINGS_DIR, rtp_echo_server
+from app.services.rag.call_memory_rag import call_memory_rag
 from app.services.speech.call_history_store import call_history_store
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/karigar-voice", tags=["KarigarKhata Voice"])
 
 
@@ -19,6 +22,7 @@ class KarigarLocalCallRequest(BaseModel):
     extension: str = "1002"
     mode: str = "ai_voice"
     contact_name: Optional[str] = None
+    karigar_phone: Optional[str] = None
     context: Optional[str] = None
     language: str = "English"
     order_id: Optional[str] = None
@@ -77,6 +81,23 @@ async def trigger_karigar_local_call(payload: KarigarLocalCallRequest) -> dict:
                 "current_stage": payload.current_stage,
                 "active_orders": payload.active_orders,
             }
+        rag_memory = call_memory_rag.get_precall_memory_brief(
+            karigar_name=payload.contact_name,
+            karigar_phone=payload.karigar_phone,
+            order_id=payload.order_id,
+            item=payload.item,
+            weight_grams=payload.gold_weight_grams,
+            top_k=5,
+        )
+        logger.info(
+            "[CALL_RAG] karigar=%s order=%s indexed_total=%s retrieved=%s delay_count=%s latency_ms=%.2f",
+            payload.contact_name or "-",
+            payload.order_id or "-",
+            rag_memory.get("total_indexed_calls", 0),
+            rag_memory.get("matched_calls_count", 0),
+            rag_memory.get("delay_count", 0),
+            float(rag_memory.get("latency_ms", 0.0)),
+        )
         rtp_echo_server.configure_session(
             mode=payload.mode,
             contact_name=payload.contact_name,
@@ -84,6 +105,7 @@ async def trigger_karigar_local_call(payload: KarigarLocalCallRequest) -> dict:
             extension=payload.extension,
             language=payload.language,
             order_record=order_record,
+            rag_memory=rag_memory,
         )
         if payload.mode == "ai_voice":
             asyncio.create_task(rtp_echo_server.prewarm_greeting())
@@ -137,3 +159,29 @@ def get_karigar_call_audio(call_id: str) -> FileResponse:
     if not safe_id or not str(wav_path).startswith(str(_RECORDINGS_DIR.resolve())) or not wav_path.exists():
         raise HTTPException(status_code=404, detail="Call audio recording not found")
     return FileResponse(path=wav_path, media_type="audio/wav", filename=f"{safe_id}.wav")
+
+
+@router.get("/rag-memory")
+def get_karigar_rag_memory(
+    karigar_name: Optional[str] = None,
+    karigar_phone: Optional[str] = None,
+    order_id: Optional[str] = None,
+    item: Optional[str] = None,
+    weight_grams: Optional[float] = None,
+    top_k: int = 5,
+) -> dict:
+    """Inspect hybrid RAG call memory, delay tracking, and unresolved gaps for a Karigar."""
+    return call_memory_rag.get_precall_memory_brief(
+        karigar_name=karigar_name,
+        karigar_phone=karigar_phone,
+        order_id=order_id,
+        item=item,
+        weight_grams=weight_grams,
+        top_k=top_k,
+    )
+
+
+@router.post("/rag-reindex")
+def reindex_karigar_rag_memory() -> dict:
+    """Trigger safe idempotent backfill of call_logs.json into call_rag_index.json."""
+    return call_memory_rag.backfill_from_call_logs()

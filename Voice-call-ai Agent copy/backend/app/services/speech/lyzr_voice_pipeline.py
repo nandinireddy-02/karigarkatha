@@ -350,11 +350,41 @@ class CreditSafeLyzrBrain:
         contact_name: Optional[str] = None,
         language: Optional[str] = None,
         order_record: Optional[dict] = None,
+        rag_memory: Optional[dict] = None,
     ) -> str:
         """Return a fast, direct pin-to-pin opening in the Karigar's assigned language."""
         lang_name = normalize_language_name(language)
         cleaned = (contact_name or "").strip()
         first = cleaned.split()[0] if cleaned else ""
+
+        if (
+            rag_memory
+            and int(rag_memory.get("matched_calls_count") or 0) > 0
+            and (rag_memory.get("last_promised_deadline") or rag_memory.get("last_stated_progress"))
+        ):
+            name_part = f"{first} " if first else ""
+            item_str = str((order_record or {}).get("item") or "work")
+            oid = str((order_record or {}).get("order_id") or "")
+            oid_part = f" (Order {oid})" if oid else ""
+            last_dl = rag_memory.get("last_promised_deadline")
+            last_prog = rag_memory.get("last_stated_progress")
+            if lang_name == "Telugu":
+                ref = f"చివరి కాల్‌లో {last_dl}కి ఇస్తానని చెప్పారు" if last_dl else f"చివరి కాల్‌లో {last_prog} అని చెప్పారు"
+                return f"నమస్తే {name_part}గారు, కారిగర్ ఖాతా నుండి మాట్లాడుతున్నాను — {item_str}{oid_part} గురించి {ref}. ఇప్పుడు వర్క్ ఎంతవరకు అయ్యింది?"
+            if lang_name == "Hindi":
+                ref = f"पिछली कॉल में आपने {last_dl} तक देने को कहा था" if last_dl else f"पिछली कॉल में आपने {last_prog} बताया था"
+                return f"नमस्ते {name_part}जी, कारीगर खाता से बोल रही हूँ — {item_str}{oid_part} पर {ref}। अभी काम कितना हुआ है?"
+            if lang_name == "Bengali":
+                ref = f"গত কলে আপনি {last_dl} বলেছিলেন" if last_dl else f"গত কলে আপনি {last_prog} বলেছিলেন"
+                return f"নমস্কার {name_part}দা, কারিগর খাতা থেকে বলছি — {item_str}{oid_part} নিয়ে {ref}। এখন কাজ কতদূর হলো?"
+            if lang_name == "Tamil":
+                ref = f"கடந்த அழைப்பில் {last_dl} என்று சொன்னீர்கள்" if last_dl else f"கடந்த அழைப்பில் {last_prog} என்று சொன்னீர்கள்"
+                return f"வணக்கம் {name_part}, காரிகர் காதாவிலிருந்து பேசுகிறேன் — {item_str}{oid_part} பற்றி {ref}. இப்போது வேலை எவ்வளவு முடிந்துள்ளது?"
+            ref = f"last call you mentioned ready by {last_dl}" if last_dl else f"last call you noted {last_prog}"
+            return (
+                f"Namaste {first or 'there'}, calling from KarigarKhata — for your {item_str}{oid_part}, {ref}. "
+                "What stage is it at now and when will it be ready?"
+            )
 
         if order_record and (order_record.get("gold_weight_grams") or order_record.get("order_id") or order_record.get("item")):
             w = order_record.get("gold_weight_grams")
@@ -522,6 +552,7 @@ class CreditSafeLyzrBrain:
         conversation_history: Optional[list[dict]] = None,
         language: Optional[str] = None,
         order_record: Optional[dict] = None,
+        rag_memory: Optional[dict] = None,
     ) -> Optional[str]:
         """Call LyzrVoiceAgentService for every real spoken utterance in the Karigar's language."""
         self.last_should_end_call = False
@@ -574,6 +605,12 @@ class CreditSafeLyzrBrain:
         )
         if context_note:
             base_prompt = f"{base_prompt} Context: {context_note}."
+        if rag_memory and rag_memory.get("memory_brief"):
+            brief = str(rag_memory["memory_brief"]).replace("\n", " ")
+            base_prompt = f"{base_prompt} [PRE-CALL MEMORY BRIEF]: {brief}"
+            gaps = rag_memory.get("unresolved_questions") or []
+            if gaps:
+                base_prompt = f"{base_prompt} [UNRESOLVED GAPS TO CONFIRM]: {' '.join(gaps)}"
         if conversation_history:
             history_lines = []
             for turn in conversation_history:

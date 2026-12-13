@@ -1,5 +1,154 @@
 [
   {
+    "call_id": "1797142337.8",
+    "contact_name": "Local Caller",
+    "extension": "1002",
+    "context": "",
+    "started_at": "2026-12-13T06:12:25.268807+00:00",
+    "ended_at": "2026-12-13T09:38:12.057387+00:00",
+    "duration_seconds": 12346,
+    "turns": [
+      {
+        "role": "ai",
+        "text": "Namaste Suresh, calling from KarigarKhata — you have 132.4g Necklace (Order #A-118, due 2026-11-30). How far is the work done so far?",
+        "timestamp": "2026-12-13T06:12:25.349469+00:00"
+      },
+      {
+        "role": "caller",
+        "text": "Yeah, my work is almost completed, it's going good.",
+        "timestamp": "2026-12-13T06:12:44.699030+00:00"
+      },
+      {
+        "role": "ai",
+        "text": "Great, Suresh! So when exactly can we pick it up—tomorrow or the day after?",
+        "timestamp": "2026-12-13T06:12:47.153399+00:00"
+      },
+      {
+        "role": "caller",
+        "text": "I would deliver the item by the...",
+        "timestamp": "2026-12-13T06:12:56.937295+00:00"
+      },
+      {
+        "role": "ai",
+        "text": "Sure, Suresh—by when exactly? Tomorrow morning, or later this week?",
+        "timestamp": "2026-12-13T06:12:59.118313+00:00"
+      },
+      {
+        "role": "caller",
+        "text": "Tomorrow morning.",
+        "timestamp": "2026-12-13T06:13:07.517736+00:00"
+      },
+      {
+        "role": "ai",
+        "text": "Perfect, Suresh—we'll pick up the necklace tomorrow morning then. Thanks for the quick turnaround!",
+        "timestamp": "2026-12-13T06:13:09.699018+00:00"
+      }
+    ],
+    "turns_completed": 3,
+    "lyzr_calls_made": 6,
+    "confirmed_deadline": "",
+    "language": "English",
+    "audio_url": "/api/karigar-voice/call-logs/1797142337.8/audio",
+    "summary": "Perfect, Suresh—we'll pick up the necklace tomorrow morning then. Thanks for the quick turnaround!",
+    "status": "completed"
+  },
+  {
+    "call_id": "1797139931.4",
+    "contact_name": "Local Caller",
+    "extension": "1002",
+    "context": "",
+    "started_at": "2026-12-13T05:32:14.542531+00:00",
+    "ended_at": "2026-12-13T06:12:17.301385+00:00",
+    "duration_seconds": 2402,
+    "turns": [
+      {
+        "role": "ai",
+        "text": "Namaste Suresh, calling from KarigarKhata — you have 82.5g Necklace (Order #A-118, due 2026-11-30). How far is the work done so far?",
+        "timestamp": "2026-12-13T05:32:14.664568+00:00"
+      },
+      {
+        "role": "caller",
+        "text": "Thank you very much.",
+        "timestamp": "2026-12-13T05:32:34.298323+00:00"
+      },
+      {
+        "role": "ai",
+        "text": "Thanks, Suresh! So where are you with the necklace work right now — how much is done, and when can you have it ready?",
+        "timestamp": "2026-12-13T05:32:37.002332+00:00"
+      },
+      {
+        "role": "caller",
+        "text": "All the power is in power and power is in power. Power that happens is to work well.",
+        "timestamp": "2026-12-13T05:32:51.405548+00:00"
+      },
+      {
+        "role": "ai",
+        "text": "Suresh, I appreciate that—but I need to know: is the necklace work nearly done, and when exactly can you deliver it to us?",
+        "timestamp": "2026-12-13T05:32:53.757368+00:00"
+      },
+      {
+        "role": "caller",
+        "text": "Thank you very much.",
+        "timestamp": "2026-12-13T05:33:07.923083+00:00"
+      },
+      {
+        "role": "ai",
+        "text": "Suresh, I understand—but I really need to know: is the necklace nearly finished, and what date can you deliver it?",
+        "timestamp": "2026-12-13T05:33:10.245026+00:00"
+      }
+    ],
+    "turns_completed": 3,
+    "lyzr_calls_made": 3,
+    "confirmed_deadline": "",
+    "language": "English",
+    "audio_url": "/api/karigar-voice/call-logs/1797139931.4/audio",
+    "summary": "Suresh, I understand—but I really need to know: is the necklace nearly finished, and what date can you deliver it?",
+    "status": "completed"
+  },
+  {
+    "call_id": "1797139486.0",
+    "contact_name": "Suresh Das",
+    "extension": "1002",
+    "context": "Deadline follow-up for Order #A-118 (Necklace, 82.45g, due 2026-11-30). Ask for exact work stage and ready date/time.",
+    "started_at": "2026-12-13T05:24:55.883395+00:00",
+    "ended_at": "2026-12-13T05:25:36.644088+00:00",
+    "duration_seconds": 40,
+    "turns": [
+      {
+        "role": "ai",
+        "text": "Namaste Suresh, calling from KarigarKhata — you have 82.5g Necklace (Order #A-118, due 2026-11-30). How far is the work done so far?",
+        "timestamp": "2026-12-13T05:24:56.167514+00:00"
+      },
+      {
+        "role": "caller",
+        "text": "Now it's almost completed.",
+        "timestamp": "2026-12-13T05:25:13.673300+00:00"
+      },
+      {
+        "role": "ai",
+        "text": "Great, Suresh! So when exactly can we expect it ready — today or tomorrow morning?",
+        "timestamp": "2026-12-13T05:25:16.489433+00:00"
+      },
+      {
+        "role": "caller",
+        "text": "Tomorrow afternoon.",
+        "timestamp": "2026-12-13T05:25:25.449050+00:00"
+      },
+      {
+        "role": "ai",
+        "text": "Perfect, Suresh — tomorrow afternoon works great for us. We'll have your 82.45g necklace ready by then!",
+        "timestamp": "2026-12-13T05:25:28.115802+00:00"
+      }
+    ],
+    "turns_completed": 2,
+    "lyzr_calls_made": 2,
+    "confirmed_deadline": "Tomorrow afternoon",
+    "language": "English",
+    "audio_url": "/api/karigar-voice/call-logs/1797139486.0/audio",
+    "summary": "Perfect, Suresh — tomorrow afternoon works great for us. We'll have your 82.45g necklace ready by then!",
+    "status": "completed"
+  },
+  {
     "call_id": "1797054078.12",
     "contact_name": "Suresh Das",
     "extension": "1002",

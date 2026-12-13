@@ -58,6 +58,10 @@ async def lifespan(app: FastAPI):
             await ari_event_manager.start()
             await ops_daily_scheduler.start()
             start_call_completion_watcher()
+            from app.services.rag.call_memory_rag import call_memory_rag
+
+            rag_stats = call_memory_rag.backfill_from_call_logs()
+            logger.info("[CALL_RAG] startup backfill complete | indexed=%s total=%s", rag_stats.get("indexed"), rag_stats.get("total_indexed_calls"))
         except Exception:
             logger.exception("Failed to start local RTP echo server / ARI listener")
 
