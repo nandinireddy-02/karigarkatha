@@ -39,5 +39,12 @@ __pycache__/
 .pytest_cache/
 *.db
 *.sqlite*
+*.enc
+*.wav.enc
+*.pdf.enc
+.vault_master.key
+Voice-call-ai Agent copy/backend/data/.vault_master.key
+Voice-call-ai Agent copy/backend/data/owner_auth.json
+Voice-call-ai Agent copy/backend/data/statements/
 Voice-call-ai Agent copy/backend/models/
 tsconfig.tsbuildinfo

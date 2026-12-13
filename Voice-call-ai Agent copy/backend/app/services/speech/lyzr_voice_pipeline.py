@@ -5,6 +5,7 @@ import audioop
 import io
 import logging
 import os
+from collections import OrderedDict
 import re
 import subprocess
 import tempfile
@@ -321,7 +322,7 @@ class CreditSafeLyzrBrain:
         self.lyzr_calls_made: int = 0
         self.last_lyzr_error: Optional[str] = None
         self.last_should_end_call: bool = False
-        self._caller_names: dict[str, str] = {}
+        self._caller_names: OrderedDict[str, str] = OrderedDict()
 
     @staticmethod
     def _format_order_record_line(order_record: Optional[dict]) -> str:
@@ -559,6 +560,9 @@ class CreditSafeLyzrBrain:
         intro_name, _ = self._extract_intro_name(user_text)
         if intro_name:
             self._caller_names[call_id] = intro_name
+            self._caller_names.move_to_end(call_id)
+            while len(self._caller_names) > 500:
+                self._caller_names.popitem(last=False)
 
         if not self.is_meaningful_utterance(user_text):
             logger.info("Credit guard skipped non-meaningful transcript: %r", user_text)

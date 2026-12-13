@@ -1,11 +1,18 @@
 from __future__ import annotations
 
-from typing import Optional
-from fastapi import APIRouter, HTTPException
+import re
+from typing import Any, Dict, List, Optional
+from fastapi import APIRouter, Depends, HTTPException, Response
+from pydantic import BaseModel
 
+from app.core.security_guard import require_owner_auth
 from app.services.ops_agent.agent import karigar_ops_agent
 from app.services.ops_agent.audit_store import ops_audit_store
 from app.services.ops_agent.call_analyzer import get_active_llm_provider
+from app.services.ops_agent.morning_briefing import generate_and_send_morning_briefing
+from app.services.ops_agent.settlement_pdf import STATEMENTS_DIR, generate_settlement_pdf
+from app.services.rag.call_memory_rag import _normalize_order_id, _parse_iso_ts, call_memory_rag
+from app.services.security.vault_crypto import decrypt_file_bytes
 from app.services.ops_agent.autonomous_loop import (
     analyze_and_notify,
     fetch_latest_karigar_transcript,
@@ -29,10 +36,14 @@ from app.services.ops_agent.models import (
     WorkRecordUpsertRequest,
 )
 from app.services.ops_agent.scheduler import ops_daily_scheduler
-from app.services.ops_agent.whatsapp_client import whatsapp_client
+from app.services.ops_agent.whatsapp_client import send_whatsapp_document, whatsapp_client
 from app.services.otp.sms_gateway import mask_phone, normalize_indian_phone, sms_gateway_client
 
-router = APIRouter(prefix="/ops-agent", tags=["KarigarOps Multi-Task Agent"])
+router = APIRouter(
+    prefix="/ops-agent",
+    tags=["KarigarOps Multi-Task Agent"],
+    dependencies=[Depends(require_owner_auth)],
+)
 
 
 @router.get("/status")
@@ -211,3 +222,159 @@ def autopilot_save_watch_config(payload: AutopilotWatchConfigRequest) -> dict:
 def autopilot_list_watch_configs() -> dict:
     """List persisted Auto-Send watch configurations keyed by order_id."""
     return {"watch_configs": get_watch_configs()}
+
+
+class MorningBriefingRequest(BaseModel):
+    owner_phone: Optional[str] = None
+    orders: Optional[List[Dict[str, Any]]] = None
+    dry_run: bool = False
+
+
+class SettlementStatementRequest(BaseModel):
+    karigar_name: str
+    karigar_phone: Optional[str] = None
+    order_id: str = "MONTHLY"
+    pieces_returned: int = 0
+    gold_issued_g: float = 0.0
+    gold_returned_g: float = 0.0
+    wastage_pct: float = 0.0
+    pure_gold_balance_g: float = 0.0
+    labour_inr: float = 0.0
+    otp_verified_at: Optional[str] = None
+    otp_id: Optional[str] = None
+    send_whatsapp: bool = True
+
+
+@router.get("/order-progress")
+def get_ai_order_progress() -> dict:
+    """Return latest AI-extracted stage, completion %, promised deadline & RAG delay count per order_id."""
+    with call_memory_rag._lock:
+        index = call_memory_rag._load_index_unlocked()
+        calls = list(index.get("calls", {}).values())
+
+    grouped: Dict[str, List[Dict[str, Any]]] = {}
+    for card in calls:
+        oid = _normalize_order_id(card.get("order_id"))
+        if not oid:
+            continue
+        grouped.setdefault(oid, []).append(card)
+
+    orders_out: Dict[str, Dict[str, Any]] = {}
+    for oid, group in grouped.items():
+        chrono = sorted(group, key=lambda c: _parse_iso_ts(c.get("timestamp")))
+        delay_count = 0
+        prev_dl: Optional[str] = None
+        for c in chrono:
+            curr_dl = c.get("promised_deadline")
+            pushed = bool(prev_dl and curr_dl and str(curr_dl).lower() != str(prev_dl).lower())
+            if c.get("delay_mentioned") or pushed:
+                delay_count += 1
+            if curr_dl:
+                prev_dl = str(curr_dl)
+
+        newest = chrono[-1]
+        ap_entry = get_autopilot_state(oid)
+        ap_analysis = ap_entry.get("latest_analysis") if isinstance(ap_entry.get("latest_analysis"), dict) else {}
+
+        work_stage = newest.get("work_stage") or ap_analysis.get("work_stage")
+        completion_pct = newest.get("completion_pct") if newest.get("completion_pct") is not None else ap_analysis.get("completion_pct")
+        promised_deadline = newest.get("promised_deadline") or ap_analysis.get("promised_ready_date")
+
+        orders_out[oid] = {
+            "order_id": oid,
+            "karigar_name": newest.get("karigar_name") or "",
+            "work_stage": work_stage,
+            "completion_pct": completion_pct,
+            "promised_deadline": promised_deadline,
+            "delay_count": delay_count,
+            "last_call_timestamp": newest.get("timestamp"),
+            "ai_verified": True,
+        }
+
+    return {"orders": orders_out}
+
+
+@router.post("/morning-briefing/send")
+async def send_owner_morning_briefing(payload: MorningBriefingRequest) -> dict:
+    """Generate and optionally send the 9:00 AM IST Owner Briefing on WhatsApp."""
+    return await generate_and_send_morning_briefing(
+        owner_phone=payload.owner_phone,
+        orders=payload.orders,
+        dry_run=payload.dry_run,
+    )
+
+
+@router.post("/settlement/statement")
+async def create_and_send_settlement_statement(payload: SettlementStatementRequest) -> dict:
+    """Generate a verified PDF Gold Settlement Statement and optionally dispatch it via WhatsApp."""
+    pdf_info = generate_settlement_pdf(payload.model_dump())
+    whatsapp_sent = False
+    whatsapp_message_id: Optional[str] = None
+    whatsapp_error: Optional[str] = None
+    media_id: Optional[str] = None
+    delivery_mode: str = "pdf_only"
+
+    if payload.send_whatsapp and payload.karigar_phone and payload.karigar_phone.strip():
+        safe_oid = re.sub(r"[^A-Za-z0-9_-]+", "_", payload.order_id.strip()).strip("_") or "Monthly"
+        attachment_name = f"KarigarKhata_Settlement_{safe_oid}.pdf"
+        msg = (
+            f"✅ *KarigarKhata — Verified Gold Settlement Statement*\n"
+            f"Karigar: *{payload.karigar_name}* ({payload.order_id})\n"
+            f"• Pieces Returned: {payload.pieces_returned}\n"
+            f"• Gold Issued / Returned: {payload.gold_issued_g:.2f}g / {payload.gold_returned_g:.2f}g\n"
+            f"• Pure Gold Balance: {payload.pure_gold_balance_g:.2f}g (Wastage {payload.wastage_pct:.1f}%)\n"
+            f"• Net Labour Payable: *₹{payload.labour_inr:,.0f}*\n"
+            f"• OTP Verified Ref: `{payload.otp_id or 'VERIFIED'}`"
+        )
+        res = await send_whatsapp_document(
+            to_phone=payload.karigar_phone.strip(),
+            pdf_path=pdf_info["pdf_path"],
+            filename=attachment_name,
+            caption=msg,
+        )
+        whatsapp_sent = bool(res.get("ok"))
+        whatsapp_message_id = res.get("message_id")
+        whatsapp_error = res.get("error")
+        media_id = res.get("media_id")
+        delivery_mode = str(res.get("delivery_mode") or "text_fallback")
+        masked = f"***{payload.karigar_phone.strip()[-4:]}"
+        ops_audit_store.append(
+            task_type="settlement_pdf_statement",
+            event_type="month_end",
+            target_role="karigar",
+            recipient_masked=masked,
+            channel="whatsapp",
+            status="sent" if whatsapp_sent else "failed",
+            summary=f"Settlement PDF {attachment_name} ({delivery_mode}) for {payload.karigar_name}",
+            wedding_risk=False,
+            output_preview=whatsapp_error or msg[:200],
+            message_id=whatsapp_message_id,
+        )
+
+    return {
+        "ok": True,
+        **pdf_info,
+        "delivery_mode": delivery_mode,
+        "media_id": media_id,
+        "whatsapp_sent": whatsapp_sent,
+        "whatsapp_message_id": whatsapp_message_id,
+        "whatsapp_error": whatsapp_error,
+    }
+
+
+@router.get("/settlement/statement/{filename}")
+def download_settlement_statement(filename: str) -> Response:
+    """Serve a decrypted verified Gold Settlement Statement PDF."""
+    safe = re.sub(r"[^A-Za-z0-9._-]", "", filename.strip())
+    pdf_path = (STATEMENTS_DIR / safe).resolve()
+    if not safe or not safe.endswith(".pdf") or not str(pdf_path).startswith(str(STATEMENTS_DIR.resolve())):
+        raise HTTPException(status_code=404, detail="Settlement PDF statement not found")
+    try:
+        raw = decrypt_file_bytes(pdf_path)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail="Settlement PDF statement not found") from exc
+    return Response(
+        content=raw,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'inline; filename="{safe}"', "Cache-Control": "no-store"},
+    )

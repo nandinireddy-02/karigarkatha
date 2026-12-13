@@ -1,10 +1,13 @@
 from __future__ import annotations
 
 import json
+import logging
+import os
 import threading
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+logger = logging.getLogger(__name__)
 _BACKEND_ROOT = Path(__file__).resolve().parents[3]
 _STORE_PATH = _BACKEND_ROOT / "data" / "call_logs.json"
 
@@ -20,15 +23,24 @@ class CallHistoryStore:
         if not self._path.exists():
             return []
         try:
-            raw = self._path.read_text(encoding="utf-8")
-            data = json.loads(raw)
+            from app.services.security.vault_crypto import load_secure_json
+
+            data = load_secure_json(self._path, [])
             return data if isinstance(data, list) else []
-        except Exception:
+        except Exception as exc:
+            logger.warning("Failed to read call_logs.json: %s", exc)
             return []
 
     def _write_all_unlocked(self, records: List[Dict[str, Any]]) -> None:
+        if not os.getenv("PYTEST_CURRENT_TEST"):
+            from app.services.security.vault_crypto import save_secure_json
+
+            save_secure_json(self._path, records)
+            return
         self._path.parent.mkdir(parents=True, exist_ok=True)
-        self._path.write_text(json.dumps(records, indent=2, ensure_ascii=False), encoding="utf-8")
+        tmp_path = self._path.with_suffix(".json.tmp")
+        tmp_path.write_text(json.dumps(records, indent=2, ensure_ascii=False), encoding="utf-8")
+        os.replace(tmp_path, self._path)
 
     def upsert_call_log(self, record: Dict[str, Any]) -> Dict[str, Any]:
         """Insert or update a call log deduplicated by `call_id`, keeping newest-first order."""
@@ -60,12 +72,13 @@ class CallHistoryStore:
                 records.insert(0, record)
                 saved = record
             self._write_all_unlocked(records[:200])
-        try:
-            from app.services.rag.call_memory_rag import call_memory_rag
+        if not os.getenv("PYTEST_CURRENT_TEST"):
+            try:
+                from app.services.rag.call_memory_rag import call_memory_rag
 
-            call_memory_rag.index_call_record(saved)
-        except Exception:
-            pass
+                call_memory_rag.index_call_record(saved)
+            except Exception as exc:
+                logger.warning("Failed to auto-index call %s into RAG: %s", saved.get("call_id"), exc)
         return saved
 
     def list_call_logs(self, contact_name: Optional[str] = None) -> List[Dict[str, Any]]:

@@ -1,5 +1,5 @@
-import { ChevronRight, Send, Users } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { ChevronRight, Send, Sparkles, Users } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import { orderPaths } from '../app/paths'
@@ -37,10 +37,15 @@ export function DeadlinesPage() {
   const karigars = useAppStore((s) => s.karigars)
   const ledger = useAppStore((s) => s.ledger)
   const shopName = useAppStore((s) => s.shop.name)
+  const syncOrderProgressFromAI = useAppStore((s) => s.syncOrderProgressFromAI)
   const [filter, setFilter] = useState<Filter>('all')
   const [showReturned, setShowReturned] = useState(false)
   const [smsNotice, setSmsNotice] = useState<string | null>(null)
   const [busyOrder, setBusyOrder] = useState<string | null>(null)
+
+  useEffect(() => {
+    void syncOrderProgressFromAI()
+  }, [syncOrderProgressFromAI])
 
   const all = useMemo(() => ordersByRisk(orders, today()), [orders])
   const open = all.filter((x) => isOpen(x.order))
@@ -193,8 +198,28 @@ function OrderRow({
         className={cn(cols, 'group flex items-center gap-4 px-5 py-4 text-ink no-underline transition-colors hover:bg-canvas hover:text-ink sm:px-6')}
       >
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className={cn('font-semibold', returned && 'text-muted')}>{orderTitle(order)}</span>
-          <span className="text-[13px] text-muted">{karigar}</span>
+          <span className="flex flex-wrap items-center gap-2">
+            <span className={cn('font-semibold', returned && 'text-muted')}>{orderTitle(order)}</span>
+            {!returned && order.aiVerified && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-primary-tint px-2 py-0.5 text-[11px] font-semibold text-primary">
+                <Sparkles className="size-3" aria-hidden="true" />
+                {order.aiWorkStage
+                  ? `${order.aiWorkStage}${order.aiCompletionPct != null ? ` · ${order.aiCompletionPct}%` : ''}`
+                  : order.aiCompletionPct != null
+                    ? `${order.aiCompletionPct}% · AI Verified`
+                    : 'In Progress · AI Verified'}
+              </span>
+            )}
+            {!returned && (order.aiDelayCount ?? 0) >= 2 && (
+              <span className="inline-flex items-center rounded-full bg-danger/10 px-2 py-0.5 text-[11px] font-semibold text-danger">
+                Delay x{order.aiDelayCount}
+              </span>
+            )}
+          </span>
+          <span className="text-[13px] text-muted">
+            {karigar}
+            {!returned && order.aiPromisedDeadline ? ` · AI Ready: ${order.aiPromisedDeadline}` : ''}
+          </span>
           {/* compact facts on phones */}
           <span className="mt-1 text-[13px] text-muted tabular-nums md:hidden">
             Due {due}

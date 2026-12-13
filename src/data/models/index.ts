@@ -63,6 +63,12 @@ export type Order = {
   flaggedExtraGrams?: number
   /** Customer pickup planned (shown in the risk alert). */
   pickup?: Date | null
+  /** Live AI-synced progress from Voice Call + RAG engine. */
+  aiWorkStage?: string | null
+  aiCompletionPct?: number | null
+  aiPromisedDeadline?: string | null
+  aiDelayCount?: number
+  aiVerified?: boolean
   /** Flagged extra loss added to the month-end settlement. */
   inSettlement?: boolean
   /** Optional customer contact for SMS/WhatsApp order updates. */

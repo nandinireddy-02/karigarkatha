@@ -249,6 +249,10 @@ class RtpEchoBridgeServer:
                 wf.setsampwidth(2)
                 wf.setframerate(8000)
                 wf.writeframes(bytes(self._recording_pcm))
+            if not os.getenv("PYTEST_CURRENT_TEST"):
+                from app.services.security.vault_crypto import encrypt_file_in_place
+
+                encrypt_file_in_place(wav_path)
             return f"/api/karigar-voice/call-logs/{safe_id}/audio"
         except Exception as exc:
             logger.warning("Failed to save WAV recording for %s: %s", safe_id, exc)
@@ -308,6 +312,11 @@ class RtpEchoBridgeServer:
         self._ai_speaking = False
         self._ignore_mic_until = 0.0
         self._speech_buffer.clear()
+        self._recording_pcm.clear()
+        self.call_turns.clear()
+        self.turns_completed = 0
+        self.call_started_at = None
+        self.mode = "echo"
         self._speech_frames = 0
         self._silence_frames = 0
         self._in_speech = False

@@ -274,18 +274,32 @@ class CallMemoryRAG:
         if not self._index_path.exists():
             return {"version": 1, "updated_at": "", "calls": {}, "chunks": []}
         try:
-            data = json.loads(self._index_path.read_text(encoding="utf-8"))
+            from app.services.security.vault_crypto import load_secure_json
+
+            data = load_secure_json(self._index_path, {})
             if isinstance(data, dict) and isinstance(data.get("calls"), dict):
                 data.setdefault("chunks", [])
                 return data
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning("Corrupt/unreadable RAG index %s (%s); backing up before reset.", self._index_path, exc)
+            try:
+                backup = self._index_path.with_suffix(f".corrupt.{int(time.time())}.json")
+                os.replace(self._index_path, backup)
+            except Exception as backup_exc:
+                logger.warning("Failed to back up corrupt RAG index: %s", backup_exc)
         return {"version": 1, "updated_at": "", "calls": {}, "chunks": []}
 
     def _save_index_unlocked(self, index: Dict[str, Any]) -> None:
-        self._index_path.parent.mkdir(parents=True, exist_ok=True)
         index["updated_at"] = datetime.now(timezone.utc).isoformat()
-        self._index_path.write_text(json.dumps(index, indent=2, ensure_ascii=False), encoding="utf-8")
+        if not os.getenv("PYTEST_CURRENT_TEST"):
+            from app.services.security.vault_crypto import save_secure_json
+
+            save_secure_json(self._index_path, index)
+            return
+        self._index_path.parent.mkdir(parents=True, exist_ok=True)
+        tmp_path = self._index_path.with_suffix(".json.tmp")
+        tmp_path.write_text(json.dumps(index, indent=2, ensure_ascii=False), encoding="utf-8")
+        os.replace(tmp_path, self._index_path)
 
     # ------------------------------------------------------------------
     # Layer 1: Noise cleaning, metadata extraction & dual-granularity chunking
@@ -467,17 +481,21 @@ class CallMemoryRAG:
 
         return card
 
-    def backfill_from_call_logs(self) -> Dict[str, int]:
+    def backfill_from_call_logs(self, prune_missing: bool = False) -> Dict[str, int]:
         """Idempotently backfill all completed calls from call_logs.json into call_rag_index.json."""
         if not self._call_logs_path.exists():
             return {"indexed": 0, "total_indexed_calls": 0}
         try:
-            records = json.loads(self._call_logs_path.read_text(encoding="utf-8"))
-        except Exception:
+            from app.services.security.vault_crypto import load_secure_json
+
+            records = load_secure_json(self._call_logs_path, [])
+        except Exception as exc:
+            logger.warning("Failed to read call_logs.json during RAG backfill: %s", exc)
             records = []
         if not isinstance(records, list):
             records = []
 
+        valid_ids = {str(r.get("call_id") or "").strip() for r in records if isinstance(r, dict) and r.get("call_id")}
         count = 0
         for rec in records:
             if isinstance(rec, dict) and rec.get("call_id"):
@@ -485,7 +503,12 @@ class CallMemoryRAG:
                     count += 1
 
         with self._lock:
-            total = len(self._load_index_unlocked().get("calls", {}))
+            index = self._load_index_unlocked()
+            if prune_missing and valid_ids:
+                index["calls"] = {cid: card for cid, card in index.get("calls", {}).items() if cid in valid_ids}
+                index["chunks"] = [c for c in index.get("chunks", []) if str(c.get("call_id") or "") in valid_ids]
+                self._save_index_unlocked(index)
+            total = len(index.get("calls", {}))
         return {"indexed": count, "total_indexed_calls": total}
 
     # ------------------------------------------------------------------

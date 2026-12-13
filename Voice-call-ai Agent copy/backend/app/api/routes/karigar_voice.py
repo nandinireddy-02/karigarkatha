@@ -4,18 +4,23 @@ from pathlib import Path
 import re
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, HTTPException, status
-from fastapi.responses import FileResponse
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from pydantic import BaseModel
 
+from app.core.security_guard import require_owner_auth
 from app.integrations.telephony.asterisk import AsteriskTelephonyProvider
 from app.integrations.telephony.asterisk_ari_listener import ari_event_manager
 from app.integrations.telephony.rtp_bridge import _RECORDINGS_DIR, rtp_echo_server
 from app.services.rag.call_memory_rag import call_memory_rag
+from app.services.security.vault_crypto import decrypt_file_bytes
 from app.services.speech.call_history_store import call_history_store
 
 logger = logging.getLogger(__name__)
-router = APIRouter(prefix="/karigar-voice", tags=["KarigarKhata Voice"])
+router = APIRouter(
+    prefix="/karigar-voice",
+    tags=["KarigarKhata Voice"],
+    dependencies=[Depends(require_owner_auth)],
+)
 
 
 class KarigarLocalCallRequest(BaseModel):
@@ -152,13 +157,21 @@ def save_karigar_call_log(payload: CallLogUpsertRequest) -> dict:
 
 
 @router.get("/call-logs/{call_id}/audio")
-def get_karigar_call_audio(call_id: str) -> FileResponse:
-    """Stream the recorded 8kHz mono WAV call audio for playback in Call History."""
+def get_karigar_call_audio(call_id: str) -> Response:
+    """Stream the decrypted 8kHz mono WAV call audio for playback in Call History."""
     safe_id = re.sub(r"[^A-Za-z0-9._-]", "_", call_id.strip())
     wav_path = (_RECORDINGS_DIR / f"{safe_id}.wav").resolve()
-    if not safe_id or not str(wav_path).startswith(str(_RECORDINGS_DIR.resolve())) or not wav_path.exists():
+    if not safe_id or not str(wav_path).startswith(str(_RECORDINGS_DIR.resolve())):
         raise HTTPException(status_code=404, detail="Call audio recording not found")
-    return FileResponse(path=wav_path, media_type="audio/wav", filename=f"{safe_id}.wav")
+    try:
+        raw = decrypt_file_bytes(wav_path)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail="Call audio recording not found") from exc
+    return Response(
+        content=raw,
+        media_type="audio/wav",
+        headers={"Content-Disposition": f'inline; filename="{safe_id}.wav"', "Cache-Control": "no-store"},
+    )
 
 
 @router.get("/rag-memory")
@@ -184,4 +197,4 @@ def get_karigar_rag_memory(
 @router.post("/rag-reindex")
 def reindex_karigar_rag_memory() -> dict:
     """Trigger safe idempotent backfill of call_logs.json into call_rag_index.json."""
-    return call_memory_rag.backfill_from_call_logs()
+    return call_memory_rag.backfill_from_call_logs(prune_missing=True)

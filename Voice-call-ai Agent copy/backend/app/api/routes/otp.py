@@ -1,13 +1,19 @@
 from typing import Literal, Optional
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
+
+from app.core.security_guard import require_owner_auth
 
 from app.core.config import settings
 from app.services.otp.otp_service import OtpError, otp_service
 from app.services.otp.sms_gateway import SmsGatewayError, sms_gateway_client
 
-router = APIRouter(prefix="/otp", tags=["SMS OTP"])
+router = APIRouter(
+    prefix="/otp",
+    tags=["SMS OTP"],
+    dependencies=[Depends(require_owner_auth)],
+)
 
 
 class OtpSendRequest(BaseModel):

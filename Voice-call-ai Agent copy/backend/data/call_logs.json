@@ -1,5 +1,28 @@
 [
   {
+    "call_id": "1797162726.12",
+    "contact_name": "Suresh Das",
+    "extension": "1002",
+    "context": "Deadline follow-up for Order #A-118 (Necklace, 132.45g, due 2026-11-30). Ask for exact work stage and ready date/time.",
+    "started_at": "2026-12-13T11:52:12.279022+00:00",
+    "ended_at": "2026-12-13T11:52:29.664636+00:00",
+    "duration_seconds": 17,
+    "turns": [
+      {
+        "role": "ai",
+        "text": "Namaste Suresh, calling from KarigarKhata — for your Necklace (Order #A-118), last call you mentioned ready by Tomorrow morning. What stage is it at now and when will it be ready?",
+        "timestamp": "2026-12-13T11:52:12.353603+00:00"
+      }
+    ],
+    "turns_completed": 0,
+    "lyzr_calls_made": 0,
+    "confirmed_deadline": "",
+    "language": "English",
+    "audio_url": "/api/karigar-voice/call-logs/1797162726.12/audio",
+    "summary": "Namaste Suresh, calling from KarigarKhata — for your Necklace (Order #A-118), last call you mentioned ready by Tomorrow morning. What stage is it at now and when will it be ready?",
+    "status": "completed"
+  },
+  {
     "call_id": "1797142337.8",
     "contact_name": "Local Caller",
     "extension": "1002",

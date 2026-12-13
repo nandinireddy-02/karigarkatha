@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react'
 import { createBrowserRouter, Navigate, type RouteObject } from 'react-router-dom'
 
 import { Screen14AddKarigar } from '../features/flow1-setup/Screen14AddKarigar'
@@ -15,10 +16,6 @@ import { Screen44ReceiveResult } from '../features/flow4-receive/Screen44Receive
 import { KarigarView } from '../features/flow6-karigar-view/KarigarView'
 import { SettingsScreen } from '../features/settings/SettingsScreen'
 import { AccountsPage } from '../accounts/AccountsPage'
-import { SettlementDetailPage } from '../accounts/SettlementDetailPage'
-import { OwnerProfilePage } from '../features/owner/OwnerProfilePage'
-import { OpsAgentPage } from '../features/ops-agent/OpsAgentPage'
-import { VoiceAiAgentPage } from '../features/voice/VoiceAiAgentPage'
 import { SignInPage } from '../auth/SignInPage'
 import { SignUpPage } from '../auth/SignUpPage'
 import { DeadlinesPage } from '../deadlines/DeadlinesPage'
@@ -31,6 +28,19 @@ import { KarigarProfile, ToProfile } from '../people/KarigarProfile'
 import { PeoplePage } from '../people/PeoplePage'
 import { SetupWizard } from '../setup/SetupWizard'
 import { AppShell } from './AppShell'
+
+const SettlementDetailPage = lazy(() =>
+  import('../accounts/SettlementDetailPage').then((m) => ({ default: m.SettlementDetailPage })),
+)
+const OwnerProfilePage = lazy(() =>
+  import('../features/owner/OwnerProfilePage').then((m) => ({ default: m.OwnerProfilePage })),
+)
+const OpsAgentPage = lazy(() =>
+  import('../features/ops-agent/OpsAgentPage').then((m) => ({ default: m.OpsAgentPage })),
+)
+const VoiceAiAgentPage = lazy(() =>
+  import('../features/voice/VoiceAiAgentPage').then((m) => ({ default: m.VoiceAiAgentPage })),
+)
 
 /** Dev-only design review. Not linked anywhere and not included in production builds. */
 const devRoutes: RouteObject[] = import.meta.env.DEV
@@ -57,7 +67,7 @@ export const router = createBrowserRouter([
       { path: 'people', element: <PeoplePage /> },
       { path: 'deadlines', element: <DeadlinesPage /> },
       { path: 'accounts', element: <AccountsPage /> },
-      { path: 'accounts/:karigarId', element: <SettlementDetailPage /> },
+      { path: 'accounts/:karigarId', element: <Suspense fallback={null}><SettlementDetailPage /></Suspense> },
       { path: 'orders', element: <Navigate to="/app/deadlines" replace /> },
       { path: 'orders/:orderId', element: <Screen32OrderDetail /> },
       { path: 'orders/:orderId/risk', element: <Screen33OrderRisk /> },
@@ -70,9 +80,9 @@ export const router = createBrowserRouter([
       { path: 'settle', element: <Navigate to="/app/accounts" replace /> },
       { path: 'settle/:karigarId', element: <ToProfile /> },
       { path: 'settings', element: <SettingsScreen /> },
-      { path: 'owner-profile', element: <OwnerProfilePage /> },
-      { path: 'voice-ai', element: <VoiceAiAgentPage /> },
-      { path: 'ops-agent', element: <OpsAgentPage /> },
+      { path: 'owner-profile', element: <Suspense fallback={null}><OwnerProfilePage /></Suspense> },
+      { path: 'voice-ai', element: <Suspense fallback={null}><VoiceAiAgentPage /></Suspense> },
+      { path: 'ops-agent', element: <Suspense fallback={null}><OpsAgentPage /></Suspense> },
       { path: 'issue', element: <Screen22IssueWho /> },
       { path: 'issue/terms', element: <Screen23IssueTerms /> },
       { path: 'issue/weigh', element: <Screen24IssueWeigh /> },

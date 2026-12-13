@@ -4,16 +4,18 @@ import {
   ArrowRight,
   Coins,
   ReceiptText,
+  Send,
   Users,
   Wallet,
 } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import { paths } from '../app/paths'
 import { today } from '../data/services/clock'
 import { useAppStore } from '../data/store'
 import { grams, greeting } from '../lib/format'
+import { sendOwnerMorningBriefing } from '../services/opsAgentApi'
 import { timing } from '../theme/tokens'
 import { useHomeStats } from './sections'
 
@@ -23,10 +25,51 @@ export function HomePage() {
   const karigars = useAppStore((s) => s.karigars)
   const orders = useAppStore((s) => s.orders)
   const settlements = useAppStore((s) => s.settlements)
+  const syncOrderProgressFromAI = useAppStore((s) => s.syncOrderProgressFromAI)
 
   const [hello] = useState(() => greeting(new Date()))
+  const [briefingBusy, setBriefingBusy] = useState(false)
+  const [briefingNotice, setBriefingNotice] = useState<string | null>(null)
   const stats = useHomeStats()
   const first = owner?.name.split(' ')[0]
+
+  useEffect(() => {
+    void syncOrderProgressFromAI()
+  }, [syncOrderProgressFromAI])
+
+  const handleMorningBriefing = async () => {
+    setBriefingBusy(true)
+    setBriefingNotice(null)
+    try {
+      const kNameMap = new Map(karigars.map((k) => [k.id, k.name]))
+      const payloadOrders = orders
+        .filter((o) => o.status !== 'returned')
+        .map((o) => ({
+          order_no: o.no,
+          karigar_name: kNameMap.get(o.karigarId) ?? 'Karigar',
+          due_date: o.due.toISOString().slice(0, 10),
+          wedding_date: o.wedding ? o.wedding.toISOString().slice(0, 10) : null,
+          status: o.status,
+        }))
+      const ownerPhone = owner?.mobile?.trim() || null
+      const res = await sendOwnerMorningBriefing({
+        owner_phone: ownerPhone,
+        orders: payloadOrders,
+        dry_run: !ownerPhone,
+      })
+      if (res.sent) {
+        setBriefingNotice('✓ Briefing sent to WhatsApp')
+      } else if (res.dry_run) {
+        setBriefingNotice(`✓ Briefing prepared (${res.due_count} due, ${res.rag_delay_alerts.length} RAG delays)`)
+      } else {
+        setBriefingNotice(res.error || 'Briefing dispatch failed')
+      }
+    } catch (err) {
+      setBriefingNotice(err instanceof Error ? err.message : 'Failed to send briefing')
+    } finally {
+      setBriefingBusy(false)
+    }
+  }
 
   const openOrdersCount = useMemo(
     () => orders.filter((o) => o.status !== 'returned').length,
@@ -48,12 +91,28 @@ export function HomePage() {
   return (
     <div className="mx-auto flex w-full max-w-[960px] flex-col gap-6 pt-1">
       {/* Greeting Header */}
-      <div>
-        <p className="text-[13px] font-medium text-muted">{format(today(), 'EEEE, d MMMM')}</p>
-        <h2 className="font-heading text-[24px] font-bold tracking-tight text-ink sm:text-[28px]">
-          {hello}
-          {first ? `, ${first}` : ''}
-        </h2>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="text-[13px] font-medium text-muted">{format(today(), 'EEEE, d MMMM')}</p>
+          <h2 className="font-heading text-[24px] font-bold tracking-tight text-ink sm:text-[28px]">
+            {hello}
+            {first ? `, ${first}` : ''}
+          </h2>
+        </div>
+        <div className="flex flex-col items-end gap-1.5">
+          <button
+            type="button"
+            disabled={briefingBusy}
+            onClick={() => void handleMorningBriefing()}
+            className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3.5 py-2 text-[12.5px] font-semibold text-primary transition-colors hover:bg-primary-tint disabled:opacity-60"
+          >
+            <Send className="size-3.5" aria-hidden="true" />
+            {briefingBusy ? 'Sending Briefing…' : 'Send Morning Briefing'}
+          </button>
+          {briefingNotice && (
+            <p className="text-[12px] font-medium text-primary">{briefingNotice}</p>
+          )}
+        </div>
       </div>
 
       {/* 4 Core Operations Cards (Gold handover, Orders & Jobs, Karigar Directory, Gold Settlement) */}

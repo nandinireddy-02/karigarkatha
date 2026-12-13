@@ -1,4 +1,4 @@
-import { ChevronRight, Send, ShieldCheck } from 'lucide-react'
+import { ChevronRight, FileDown, Send, ShieldCheck } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 
@@ -12,7 +12,11 @@ import { useAppStore } from '../data/store'
 import { SectionFrame } from '../home/SectionPage'
 import { cn } from '../lib/cn'
 import { grams, inr } from '../lib/format'
-import { runOpsTask } from '../services/opsAgentApi'
+import {
+  fetchSignedMediaUrl,
+  generateAndSendSettlementStatement,
+  runOpsTask,
+} from '../services/opsAgentApi'
 
 const cols = 'md:grid md:grid-cols-[minmax(0,1fr)_170px_140px_190px_20px] md:items-center md:gap-5'
 
@@ -40,6 +44,7 @@ export function AccountsPage() {
   const [otpTarget, setOtpTarget] = useState<{ k: Karigar; period: string; grams: number } | null>(null)
   const [draftNotice, setDraftNotice] = useState<string | null>(null)
   const [draftingId, setDraftingId] = useState<string | null>(null)
+  const [pdfBusyId, setPdfBusyId] = useState<string | null>(null)
 
   const rows = useMemo(
     () =>
@@ -138,10 +143,69 @@ export function AccountsPage() {
                     {draftingId === k.id ? 'Drafting...' : 'Draft & Send Settlement SMS'}
                   </button>
                   {st?.otpVerified ? (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-success-tint px-2.5 py-1 text-[11px] font-semibold text-success">
-                      <ShieldCheck className="size-3" />
-                      SMS OTP Verified
-                    </span>
+                    <>
+                      <span className="inline-flex items-center gap-1 rounded-full bg-success-tint px-2.5 py-1 text-[11px] font-semibold text-success">
+                        <ShieldCheck className="size-3" />
+                        SMS OTP Verified
+                      </span>
+                      <button
+                        type="button"
+                        disabled={pdfBusyId === k.id}
+                        onClick={async () => {
+                          setPdfBusyId(k.id)
+                          setDraftNotice(null)
+                          try {
+                            const res = await generateAndSendSettlementStatement({
+                              karigar_name: k.name,
+                              karigar_phone: k.phone,
+                              order_id: statement.period,
+                              pieces_returned: statement.piecesBack,
+                              gold_issued_g: statement.given,
+                              gold_returned_g: statement.pieceGrams,
+                              wastage_pct:
+                                statement.given > 0
+                                  ? Number(
+                                      (
+                                        ((statement.returned - statement.pieceGrams) / statement.given) *
+                                        100
+                                      ).toFixed(2),
+                                    )
+                                  : 0,
+                              pure_gold_balance_g: statement.closing,
+                              labour_inr: bill.toPay ?? 0,
+                              otp_verified_at: st.otpVerifiedAt,
+                              otp_id: st.verificationToken ?? 'SMS-OTP-VERIFIED',
+                              send_whatsapp: Boolean(k.phone),
+                            })
+                            let openUrl = res.pdf_url
+                            try {
+                              const signed = await fetchSignedMediaUrl('statement', res.filename)
+                              openUrl = signed.url
+                            } catch {
+                              // Fallback to direct URL if signed-url endpoint unavailable
+                            }
+                            window.open(openUrl, '_blank', 'noopener,noreferrer')
+                            if (res.delivery_mode === 'pdf_document' && res.whatsapp_sent) {
+                              setDraftNotice(`✓ PDF Bill Sent on WhatsApp (${res.filename})`)
+                            } else if (res.whatsapp_sent) {
+                              setDraftNotice(`✓ PDF (${res.filename}) downloaded & WhatsApp summary sent`)
+                            } else {
+                              setDraftNotice(
+                                `✓ PDF (${res.filename}) generated${res.whatsapp_error ? ` · WhatsApp: ${res.whatsapp_error}` : ''}`,
+                              )
+                            }
+                          } catch (err) {
+                            setDraftNotice(err instanceof Error ? err.message : 'PDF statement failed')
+                          } finally {
+                            setPdfBusyId(null)
+                          }
+                        }}
+                        className="inline-flex items-center gap-1 rounded-lg border border-primary bg-primary-tint px-2.5 py-1 text-[11px] font-semibold text-primary hover:bg-primary hover:text-on-dark disabled:opacity-60"
+                      >
+                        <FileDown className="size-3" />
+                        {pdfBusyId === k.id ? 'Generating PDF…' : 'Download PDF & Send on WhatsApp'}
+                      </button>
+                    </>
                   ) : (
                     <button
                       type="button"

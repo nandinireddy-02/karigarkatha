@@ -1,6 +1,10 @@
 from collections import defaultdict, deque
+import os
 from threading import Lock
 import time
+
+from fastapi import Request
+from fastapi.responses import JSONResponse
 
 
 class SlidingWindowRateLimiter:
@@ -32,3 +36,31 @@ class SlidingWindowRateLimiter:
 
 
 call_rate_limiter = SlidingWindowRateLimiter()
+api_rate_limiter = SlidingWindowRateLimiter()
+
+
+def _rate_rule_for_path(path: str) -> tuple[str, int] | None:
+    if path.startswith("/api/otp/"):
+        return ("otp", 5)
+    if path == "/api/karigar-voice/local-call":
+        return ("voice_call", 10)
+    if path.startswith("/api/ops-agent/"):
+        return ("ops_agent", 30)
+    return None
+
+
+async def rate_limit_middleware(request: Request, call_next):
+    if os.getenv("PYTEST_CURRENT_TEST") and os.getenv("ENFORCE_RATE_LIMIT_IN_TEST") != "1":
+        return await call_next(request)
+    rule = _rate_rule_for_path(request.url.path)
+    if rule is not None:
+        bucket, limit = rule
+        client_ip = request.client.host if request.client else "local"
+        allowed, retry_after = api_rate_limiter.check_and_consume(f"{client_ip}:{bucket}", limit, 60)
+        if not allowed:
+            return JSONResponse(
+                status_code=429,
+                content={"detail": f"Rate limit exceeded. Retry after {retry_after}s."},
+                headers={"Retry-After": str(retry_after)},
+            )
+    return await call_next(request)

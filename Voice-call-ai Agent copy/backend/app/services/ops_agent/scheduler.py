@@ -3,7 +3,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
-from datetime import date, datetime
+from datetime import date, datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
 
 from app.services.ops_agent.agent import karigar_ops_agent
@@ -32,6 +32,7 @@ class OpsDailyScheduler:
     def __init__(self) -> None:
         self._task: Optional[asyncio.Task] = None
         self._running = False
+        self._last_briefing_date: Optional[str] = None
 
     def status(self) -> Dict[str, Any]:
         state = scheduler_jobs_store.read_state()
@@ -181,10 +182,21 @@ class OpsDailyScheduler:
         return summary
 
     async def _loop(self) -> None:
+        ist = timezone(timedelta(hours=5, minutes=30))
         while self._running:
             try:
-                await asyncio.sleep(6 * 60 * 60)  # Check every 6 hours
-                if self._running:
+                await asyncio.sleep(60)
+                if not self._running:
+                    break
+                now_ist = datetime.now(ist)
+                today_key = now_ist.date().isoformat()
+                # Daily 09:00 AM IST Morning Briefing trigger (once per calendar day)
+                if now_ist.hour == 9 and self._last_briefing_date != today_key:
+                    self._last_briefing_date = today_key
+                    from app.services.ops_agent.morning_briefing import generate_and_send_morning_briefing
+
+                    await generate_and_send_morning_briefing(dry_run=True)
+                if now_ist.minute == 0 and now_ist.hour % 6 == 0:
                     await self.run_now(send_real_sms=False)
             except asyncio.CancelledError:
                 break

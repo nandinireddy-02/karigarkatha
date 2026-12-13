@@ -8,9 +8,10 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api.routes import auth, calls, customers, dashboard, karigar_voice, media_ws, ops_agent, otp, settings as settings_routes, webhooks
+from app.api.routes import auth, calls, customers, dashboard, karigar_voice, media_ws, ops_agent, otp, security, settings as settings_routes, vault, webhooks
 from app.core.config import settings
 from app.core.logging import setup_logging
+from app.core.rate_limit import rate_limit_middleware
 from app.database.session import SessionLocal
 from app.integrations.telephony.asterisk_ari_listener import ari_event_manager
 from app.integrations.telephony.rtp_bridge import rtp_echo_server
@@ -84,11 +85,12 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=settings.cors_origins_list,
+    allow_origins=[o for o in settings.cors_origins_list if o != "*"] or ["http://localhost:5173", "http://127.0.0.1:5173"],
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
 )
+app.middleware("http")(rate_limit_middleware)
 
 
 @app.exception_handler(RequestValidationError)
@@ -128,4 +130,6 @@ app.include_router(settings_routes.router, prefix=api_prefix)
 app.include_router(karigar_voice.router, prefix=api_prefix)
 app.include_router(otp.router, prefix=api_prefix)
 app.include_router(ops_agent.router, prefix=api_prefix)
+app.include_router(security.router, prefix=api_prefix)
+app.include_router(vault.router, prefix=api_prefix)
 app.include_router(media_ws.router)

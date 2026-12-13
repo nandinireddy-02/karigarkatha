@@ -8,6 +8,7 @@ import {
   type KarigarCallRecord,
 } from '../data/callHistory'
 import type { Karigar } from '../data/models'
+import { fetchSignedMediaUrl } from '../services/opsAgentApi'
 import { Card } from './Card'
 
 export type LiveCallState = 'idle' | 'greeting' | 'listening' | 'analyzing' | 'speaking'
@@ -428,20 +429,7 @@ export function KarigarCallHistoryList({
 
             {c.context && <p className="text-[12px] text-[#71717A]">{c.context}</p>}
 
-            {c.audioUrl && (
-              <div className="flex flex-col gap-1.5 rounded-xl border border-[#E4E4E7] bg-[#FAFAFA] px-3 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
-                <div className="flex items-center gap-2 text-[12px] font-semibold text-[#18181B]">
-                  <Volume2 className="size-4 shrink-0 text-[#18181B]" />
-                  <span>Voice Call Recording</span>
-                </div>
-                <audio
-                  controls
-                  preload="none"
-                  src={c.audioUrl}
-                  className="h-8 w-full sm:max-w-sm"
-                />
-              </div>
-            )}
+            {c.audioUrl && <SignedAudioPlayer callId={c.id} fallbackUrl={c.audioUrl} />}
 
             {compactByDefault && turnsList.length > 0 && (
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E4E4E7] bg-[#FAFAFA] px-3 py-2">
@@ -514,6 +502,41 @@ export function KarigarCallHistoryList({
           </Card>
         )
       })}
+    </div>
+  )
+}
+
+function SignedAudioPlayer({ callId, fallbackUrl }: { callId: string; fallbackUrl: string }) {
+  const [signedSrc, setSignedSrc] = useState<string | null>(null)
+
+  const handleLoadSigned = async () => {
+    if (signedSrc) return
+    try {
+      const res = await fetchSignedMediaUrl('recording', `${callId}.wav`)
+      setSignedSrc(res.url)
+    } catch {
+      setSignedSrc(fallbackUrl)
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-1.5 rounded-xl border border-[#E4E4E7] bg-[#FAFAFA] px-3 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+      <div className="flex items-center gap-2 text-[12px] font-semibold text-[#18181B]">
+        <Volume2 className="size-4 shrink-0 text-[#18181B]" />
+        <span>Voice Call Recording</span>
+      </div>
+      {signedSrc ? (
+        <audio controls autoPlay preload="none" src={signedSrc} className="h-8 w-full sm:max-w-sm" />
+      ) : (
+        <button
+          type="button"
+          onClick={() => void handleLoadSigned()}
+          className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-[11.5px] font-semibold text-on-dark hover:bg-primary-dark"
+        >
+          <Volume2 className="size-3.5" />
+          Decrypt &amp; Play Audio
+        </button>
+      )}
     </div>
   )
 }

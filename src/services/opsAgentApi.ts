@@ -428,3 +428,104 @@ export async function saveWatchConfig(payload: {
   if (!res.ok) throw new Error(data.detail || `Failed to save watch config (${res.status})`)
   return data
 }
+
+export type AiOrderProgressItem = {
+  order_id: string
+  karigar_name: string
+  work_stage?: string | null
+  completion_pct?: number | null
+  promised_deadline?: string | null
+  delay_count: number
+  last_call_timestamp?: string | null
+  ai_verified: boolean
+}
+
+export async function fetchAiOrderProgress(): Promise<{ orders: Record<string, AiOrderProgressItem> }> {
+  const res = await fetch('/api/ops-agent/order-progress')
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) throw new Error(data.detail || `Failed to fetch AI order progress (${res.status})`)
+  return data
+}
+
+export async function sendOwnerMorningBriefing(payload: {
+  owner_phone?: string | null
+  orders?: Array<Record<string, unknown>>
+  dry_run?: boolean
+}): Promise<{
+  ok: boolean
+  dry_run: boolean
+  sent: boolean
+  message: string
+  error?: string | null
+  due_count: number
+  wedding_risk_count: number
+  rag_delay_alerts: Array<Record<string, unknown>>
+}> {
+  const res = await fetch('/api/ops-agent/morning-briefing/send', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) throw new Error(data.detail || `Morning briefing failed (${res.status})`)
+  return data
+}
+
+export async function generateAndSendSettlementStatement(payload: {
+  karigar_name: string
+  karigar_phone?: string | null
+  order_id?: string
+  pieces_returned: number
+  gold_issued_g: number
+  gold_returned_g: number
+  wastage_pct: number
+  pure_gold_balance_g: number
+  labour_inr: number
+  otp_verified_at?: string | null
+  otp_id?: string | null
+  send_whatsapp?: boolean
+}): Promise<{
+  ok: boolean
+  filename: string
+  pdf_url: string
+  bytes: number
+  delivery_mode?: 'pdf_document' | 'text_fallback' | 'pdf_only'
+  media_id?: string | null
+  whatsapp_sent: boolean
+  whatsapp_message_id?: string | null
+  whatsapp_error?: string | null
+}> {
+  const res = await fetch('/api/ops-agent/settlement/statement', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) throw new Error(data.detail || `Settlement PDF generation failed (${res.status})`)
+  return data
+}
+
+export async function fetchSignedMediaUrl(
+  resourceType: 'recording' | 'statement',
+  filename: string,
+): Promise<{ url: string; expires_in: number }> {
+  const qs = new URLSearchParams({ resource_type: resourceType, filename })
+  const res = await fetch(`/api/security/signed-url?${qs.toString()}`)
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) throw new Error(data.detail || `Signed URL request failed (${res.status})`)
+  return data
+}
+
+export async function exportVaultBackupBundle(): Promise<{
+  ok: boolean
+  filename: string
+  mime_type: string
+  scope: string
+  bytes: number
+  encrypted_bundle: string
+}> {
+  const res = await fetch('/api/vault/backup-bundle', { method: 'POST' })
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) throw new Error(data.detail || `Backup export failed (${res.status})`)
+  return data
+}

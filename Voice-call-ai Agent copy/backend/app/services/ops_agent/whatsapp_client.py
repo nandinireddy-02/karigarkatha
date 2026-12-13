@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 import os
+from pathlib import Path
 import re
 from typing import Any, Dict, Optional
 
@@ -58,6 +59,9 @@ class MetaWhatsAppClient:
 
     def _endpoint(self) -> str:
         return f"https://graph.facebook.com/{self._api_version()}/{self._phone_number_id()}/messages"
+
+    def _media_endpoint(self) -> str:
+        return f"https://graph.facebook.com/{self._api_version()}/{self._phone_number_id()}/media"
 
     async def _post_message(self, payload: Dict[str, Any]) -> Dict[str, Any]:
         if not self.is_configured():
@@ -203,5 +207,96 @@ class MetaWhatsAppClient:
             }
         )
 
+    async def send_document(
+        self,
+        to_phone: str,
+        pdf_path: str,
+        filename: str,
+        caption: str,
+    ) -> Dict[str, Any]:
+        """Upload PDF to Meta WhatsApp Cloud /media and send as a native document attachment."""
+        try:
+            normalized = normalize_whatsapp_phone(to_phone)
+        except ValueError as exc:
+            return {
+                "ok": False,
+                "provider": "meta_whatsapp_cloud",
+                "message_id": None,
+                "media_id": None,
+                "delivery_mode": "text_fallback",
+                "error_code": 400,
+                "error": str(exc),
+                "needs_24h_unlock": False,
+            }
+
+        media_id: Optional[str] = None
+        upload_error: Optional[str] = None
+
+        if not self.is_configured():
+            upload_error = "WhatsApp Cloud API is not configured in backend/.env."
+        else:
+            try:
+                from app.services.security.vault_crypto import decrypt_file_bytes
+
+                pdf_bytes = decrypt_file_bytes(Path(pdf_path))
+                headers = {"Authorization": f"Bearer {self._token()}"}
+                async with httpx.AsyncClient(timeout=20.0) as client:
+                    upload_resp = await client.post(
+                        self._media_endpoint(),
+                        headers=headers,
+                        data={"messaging_product": "whatsapp", "type": "application/pdf"},
+                        files={"file": (filename, pdf_bytes, "application/pdf")},
+                    )
+                if 200 <= upload_resp.status_code < 300:
+                    parsed = upload_resp.json()
+                    if isinstance(parsed, dict) and parsed.get("id"):
+                        media_id = str(parsed["id"])
+                    else:
+                        upload_error = "Meta media upload returned no media id"
+                else:
+                    upload_error = f"Meta media upload failed ({upload_resp.status_code})"
+            except Exception as exc:
+                upload_error = f"Meta media upload error: {type(exc).__name__}"
+
+        if media_id:
+            doc_res = await self._post_message(
+                {
+                    "messaging_product": "whatsapp",
+                    "to": normalized,
+                    "type": "document",
+                    "document": {
+                        "id": media_id,
+                        "filename": filename,
+                        "caption": caption,
+                    },
+                }
+            )
+            if doc_res.get("ok"):
+                return {**doc_res, "media_id": media_id, "delivery_mode": "pdf_document"}
+            upload_error = doc_res.get("error") or upload_error
+
+        logger.warning("WhatsApp PDF document send failed (%s); falling back to text summary.", upload_error)
+        fallback_res = await self.send_text(to_phone=to_phone, body=caption)
+        return {
+            **fallback_res,
+            "media_id": media_id,
+            "delivery_mode": "text_fallback",
+            "upload_error": upload_error,
+        }
+
 
 whatsapp_client = MetaWhatsAppClient()
+
+
+async def send_whatsapp_document(
+    to_phone: str,
+    pdf_path: str,
+    filename: str,
+    caption: str,
+) -> Dict[str, Any]:
+    return await whatsapp_client.send_document(
+        to_phone=to_phone,
+        pdf_path=pdf_path,
+        filename=filename,
+        caption=caption,
+    )

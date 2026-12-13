@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 import hashlib
 import hmac
 import json
+import os
 from pathlib import Path
 import secrets
 import threading
@@ -111,12 +112,19 @@ class OtpService:
         if not self._audit_path.exists():
             return []
         try:
-            data = json.loads(self._audit_path.read_text(encoding="utf-8"))
+            from app.services.security.vault_crypto import load_secure_json
+
+            data = load_secure_json(self._audit_path, [])
             return data if isinstance(data, list) else []
         except Exception:
             return []
 
     def _write_audit_unlocked(self, records: List[Dict[str, Any]]) -> None:
+        if not os.getenv("PYTEST_CURRENT_TEST"):
+            from app.services.security.vault_crypto import save_secure_json
+
+            save_secure_json(self._audit_path, records[:100])
+            return
         self._audit_path.parent.mkdir(parents=True, exist_ok=True)
         self._audit_path.write_text(json.dumps(records[:100], indent=2, ensure_ascii=False), encoding="utf-8")
 

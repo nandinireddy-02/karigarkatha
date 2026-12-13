@@ -100,6 +100,10 @@ type AppState = {
   markPaid: (karigarId: string, period: string) => void
   /** Back to the sample data (keeps the app language). */
   resetSampleData: () => void
+  /** Syncs latest AI call stage, %, promised deadline & RAG delay count onto Order cards. */
+  syncOrderProgressFromAI: () => Promise<void>
+  /** Hydrates decrypted business state from SQLite Vault (/api/vault/state). */
+  hydrateFromVault: () => Promise<void>
 }
 
 function upsertSettlement(list: Settlement[], karigarId: string, period: string, patch: Partial<Settlement>): Settlement[] {
@@ -533,6 +537,113 @@ export const useAppStore = create<AppState>()(
     set({ ...data, shop: { ...data.shop, appLanguage, setupDone, name, city, state, owner, signedIn, plan, boxTested } })
     void sealSeedLedger()
   },
+
+  syncOrderProgressFromAI: async () => {
+    try {
+      const res = await fetch('/api/ops-agent/order-progress')
+      if (!res.ok) return
+      const payload = (await res.json()) as {
+        orders?: Record<
+          string,
+          {
+            work_stage?: string | null
+            completion_pct?: number | null
+            promised_deadline?: string | null
+            delay_count?: number
+            ai_verified?: boolean
+          }
+        >
+      }
+      const map = payload.orders ?? {}
+      if (Object.keys(map).length === 0) return
+      set((s) => ({
+        orders: s.orders.map((o) => {
+          const key = o.no.trim().toUpperCase()
+          const ai = map[key] ?? map[key.startsWith('#') ? key : `#${key}`]
+          if (!ai) return o
+          let nextDue = o.due
+          if (ai.promised_deadline && /^\d{4}-\d{2}-\d{2}/.test(ai.promised_deadline)) {
+            const parsed = new Date(ai.promised_deadline.slice(0, 10))
+            if (!Number.isNaN(parsed.getTime())) nextDue = parsed
+          }
+          return {
+            ...o,
+            due: nextDue,
+            aiWorkStage: ai.work_stage ?? o.aiWorkStage ?? null,
+            aiCompletionPct: ai.completion_pct ?? o.aiCompletionPct ?? null,
+            aiPromisedDeadline: ai.promised_deadline ?? o.aiPromisedDeadline ?? null,
+            aiDelayCount: ai.delay_count ?? o.aiDelayCount ?? 0,
+            aiVerified: Boolean(ai.ai_verified),
+          }
+        }),
+      }))
+    } catch {
+      // Offline / backend unreachable — keep existing local order state
+    }
+  },
+
+  hydrateFromVault: async () => {
+    try {
+      const res = await fetch('/api/vault/state')
+      if (!res.ok) return
+      const payload = (await res.json()) as {
+        has_data?: boolean
+        state?: Partial<AppState> | null
+      }
+      if (!payload.has_data || !payload.state) {
+        // Seed initial encrypted SQLite vault from current local workspace
+        const cur = get()
+        await fetch('/api/vault/state', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            shop: cur.shop,
+            karigars: cur.karigars,
+            orders: cur.orders,
+            ledger: cur.ledger,
+            savedContacts: cur.savedContacts,
+            settlements: cur.settlements,
+          }),
+        }).catch(() => {})
+        return
+      }
+      const p = payload.state
+      const toDate = (v: unknown) => {
+        if (v instanceof Date) return Number.isNaN(v.getTime()) ? undefined : v
+        if (!v) return undefined
+        const d = new Date(String(v))
+        return Number.isNaN(d.getTime()) ? undefined : d
+      }
+      set((cur) => ({
+        shop: { ...cur.shop, ...(p.shop ?? {}) },
+        karigars: Array.isArray(p.karigars) && p.karigars.length > 0 ? p.karigars : cur.karigars,
+        savedContacts: Array.isArray(p.savedContacts) && p.savedContacts.length > 0 ? p.savedContacts : cur.savedContacts,
+        orders:
+          Array.isArray(p.orders) && p.orders.length > 0
+            ? p.orders.map((o) => ({
+                ...o,
+                due: toDate(o.due) ?? now(),
+                wedding: o.wedding ? (toDate(o.wedding) ?? null) : null,
+                pickup: o.pickup ? (toDate(o.pickup) ?? null) : o.pickup,
+              }))
+            : cur.orders,
+        ledger:
+          Array.isArray(p.ledger) && p.ledger.length > 0
+            ? p.ledger.map((e) => ({ ...e, at: toDate(e.at) ?? now() }))
+            : cur.ledger,
+        settlements: Array.isArray(p.settlements)
+          ? p.settlements.map((st) => ({
+              ...st,
+              ownerApprovedAt: toDate(st.ownerApprovedAt),
+              karigarApprovedAt: toDate(st.karigarApprovedAt),
+              paidAt: toDate(st.paidAt),
+            }))
+          : cur.settlements,
+      }))
+    } catch {
+      // Offline / Vault locked — keep local state
+    }
+  },
 }),
     {
       name: 'karigarkhata-shop',
@@ -548,7 +659,12 @@ export const useAppStore = create<AppState>()(
       }),
       merge: (persisted, current) => {
         const p = (persisted as Partial<AppState> | undefined) ?? {}
-        const toDate = (v: unknown) => (v instanceof Date ? v : v ? new Date(String(v)) : undefined)
+        const toDate = (v: unknown) => {
+          if (v instanceof Date) return Number.isNaN(v.getTime()) ? undefined : v
+          if (!v) return undefined
+          const d = new Date(String(v))
+          return Number.isNaN(d.getTime()) ? undefined : d
+        }
         return {
           ...current,
           shop: { ...current.shop, ...(p.shop ?? {}) },
@@ -605,4 +721,38 @@ async function sealAndGet(index: number): Promise<string> {
 export async function sealSeedLedger() {
   const last = useAppStore.getState().ledger.at(-1)
   if (last && !last.hash) await sealEntry(last.no)
+}
+
+// Debounced sync of business state to encrypted SQLite vault (/api/vault/state)
+let _vaultSyncTimer: number | undefined
+if (typeof window !== 'undefined') {
+  useAppStore.subscribe((state, prev) => {
+    if (
+      state.shop === prev.shop &&
+      state.karigars === prev.karigars &&
+      state.orders === prev.orders &&
+      state.ledger === prev.ledger &&
+      state.savedContacts === prev.savedContacts &&
+      state.settlements === prev.settlements
+    ) {
+      return
+    }
+    const token = sessionStorage.getItem('karigarkhata_vault_jwt')
+    if (!token) return
+    window.clearTimeout(_vaultSyncTimer)
+    _vaultSyncTimer = window.setTimeout(() => {
+      void fetch('/api/vault/state', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          shop: state.shop,
+          karigars: state.karigars,
+          orders: state.orders,
+          ledger: state.ledger,
+          savedContacts: state.savedContacts,
+          settlements: state.settlements,
+        }),
+      }).catch(() => {})
+    }, 800)
+  })
 }

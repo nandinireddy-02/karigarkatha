@@ -597,7 +597,9 @@ function HisWork({ karigarId }: { karigarId: string }) {
       flags: r.flags,
     })
       .then(setRecord)
-      .catch(() => {})
+      .catch((err) => {
+        console.warn('Karigar calls sync failed:', err)
+      })
   }, [karigarId, karigar?.name, r.jobsDone, r.onTimePct, r.avgWastagePct, r.flags])
 
   const stats = [
