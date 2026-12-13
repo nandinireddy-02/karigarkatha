@@ -1,27 +1,27 @@
 <div align="center">
-  <img src="public/favicon.svg" width="84" height="84" alt="KarigarKhata — Deep Forest Emerald & Antique Gold" />
+  <img src="public/favicon.svg" width="88" height="88" alt="KarigarKhata — Deep Forest Emerald & Antique Gold" />
 
   <h1>KarigarKhata</h1>
 
   <p>
     <strong>Every Gram. One Shared Record. Zero Trust. Zero Amnesia.</strong><br />
-    <sub>Voice-First AI Workshop OS · 4-Layer Hybrid Call-Memory RAG · Meta WhatsApp PDF &amp; Auto-Pilot · AES-256-GCM Security Vault</sub>
+    <sub>Production Voice-AI Workshop OS · 4-Layer Hybrid Call-Memory RAG · Meta WhatsApp Native PDFs · AES-256-GCM Encrypted SQLite Vault</sub>
   </p>
 
   <p>
-    <img src="https://img.shields.io/badge/AI_Memory-4--Layer_Hybrid_RAG_(0ms_Live_Lag)-0F3D2E?style=for-the-badge&labelColor=06140F" alt="4-Layer Hybrid RAG" />
-    <img src="https://img.shields.io/badge/Security-AES--256--GCM_Vault_%2B_PBKDF2_%2B_JWT-D4AF37?style=for-the-badge&labelColor=111827" alt="AES-256-GCM Security Vault" />
-    <img src="https://img.shields.io/badge/Voice_AI-Asterisk_ARI_%2B_Edge--TTS_%2B_Lyzr-0F3D2E?style=for-the-badge&labelColor=06140F" alt="Asterisk ARI + Edge-TTS + Lyzr" />
-    <img src="https://img.shields.io/badge/WhatsApp_Cloud-v25.0_Native_PDF_%26_Auto--Dispatch-14532D?style=for-the-badge" alt="WhatsApp Cloud v25.0" />
-    <img src="https://img.shields.io/badge/Tests-44%2F44_Pytest_%2B_0_TS_Errors-D4AF37?style=for-the-badge&labelColor=111827" alt="44/44 Pytest Passing" />
+    <img src="https://img.shields.io/badge/RAG_Engine-4--Layer_Hybrid_(0ms_Live_Lag)-0F3D2E?style=for-the-badge&labelColor=06140F" alt="4-Layer Hybrid RAG" />
+    <img src="https://img.shields.io/badge/Security-AES--256--GCM_%2B_PBKDF2_310k_%2B_JWT-D4AF37?style=for-the-badge&labelColor=111827" alt="AES-256-GCM Security Vault" />
+    <img src="https://img.shields.io/badge/Voice_Stack-Asterisk_ARI_%2B_Edge--TTS_%2B_Lyzr-0F3D2E?style=for-the-badge&labelColor=06140F" alt="Asterisk ARI + Edge-TTS + Lyzr" />
+    <img src="https://img.shields.io/badge/WhatsApp_Cloud-v25.0_PDF_Media_%26_Auto--Pilot-14532D?style=for-the-badge" alt="WhatsApp Cloud v25.0" />
+    <img src="https://img.shields.io/badge/React_19_%2B_FastAPI-44%2F44_Pytest_%7C_0_TS_Errors-D4AF37?style=for-the-badge&labelColor=111827" alt="44/44 Pytest Passing" />
   </p>
 
   <p>
-    <a href="#-flagship-innovations">Flagship Innovations</a> •
-    <a href="#-4-layer-hybrid-call-memory-rag">4-Layer RAG</a> •
+    <a href="#-engineering-telemetry--benchmarks">Benchmarks</a> •
+    <a href="#-end-to-end-lifecycle-sequence">Lifecycle</a> •
+    <a href="#-4-layer-hybrid-call-memory-rag-engine">4-Layer RAG</a> •
     <a href="#-zero-trust-security-vault-5-pillars">Security Vault</a> •
-    <a href="#-system-architecture">Architecture</a> •
-    <a href="#-complete-feature-matrix">All Features</a> •
+    <a href="#-voice-ai--autonomous-ops-pipeline">Voice &amp; Ops</a> •
     <a href="#-api-endpoints-reference">API Reference</a> •
     <a href="#-quick-start--verification">Quick Start</a>
   </p>
@@ -29,119 +29,171 @@
   <br />
   <img src="docs/assets/rag-architecture.jpg" alt="KarigarKhata — 4-Layer Hybrid Call-Memory RAG Architecture" width="100%" />
   <br />
-  <sub><em>KarigarKhata 4-Layer Hybrid Call-Memory RAG Pipeline — 0ms live-turn latency, strict Karigar isolation, and automatic post-call re-indexing.</em></sub>
+  <sub><em>KarigarKhata 4-Layer Hybrid Call-Memory RAG Architecture — offline-capable dense + BM25 + recency retrieval, strict Karigar isolation, and 0ms pre-call prompt injection.</em></sub>
 </div>
 
 ---
 
-## Why KarigarKhata?
+## 📊 Engineering Telemetry & Benchmarks
 
-Across India's jewellery manufacturing ecosystem, gold is issued by weight to independent **karigars** (artisans), crafted into ornaments, and settled at month-end — yet most workshops still rely on one-sided paper notebooks and endless phone calls.
-
-| Real-World Workshop Pain | Traditional Workflow | **KarigarKhata Engineering Solution** |
+| Subsystem | Verified Metric / Spec | Implementation |
 | :--- | :--- | :--- |
-| **Gold weight & wastage disputes** | Manual notebook entries, informal loss limits | **Milligram-precision (`0.000 g`) SHA-256 hash-chained ledger** + deterministic wastage rule (`given × wastage%`) |
-| **Voice AI with amnesia** | AI repeats *"How is the work going?"* or stalls mid-call querying DBs | **4-Layer Hybrid Call-Memory RAG** injects a grounded 3-line `[PRE-CALL MEMORY BRIEF]` into `prewarm_greeting()` **before pickup (`0 ms` live lag)** |
-| **Manual customer follow-ups** | Owner calls karigar, then manually texts customer | **2-second autonomous call watcher** analyzes spoken facts (zero hallucination) & dispatches **WhatsApp Cloud API (`v25.0`)** updates automatically |
-| **Stale Order cards** | Staff manually type stage & dates after every call | **Auto-Sync Order Progress** updates Order cards with live AI pills (`Polishing · 85%`) and `Delay xN` badges |
-| **Settlement & OTP trust gaps** | Verbal approvals, unencrypted local files | **Android SMS Gateway 6-digit OTP** + **1-Tap Verified PDF Bill** uploaded natively to WhatsApp + **AES-256-GCM encrypted SQLite & media vault** |
+| **Pre-Call RAG Retrieval** | **`2.27 ms` – `6.98 ms`** (`0 ms` on live turns) | `call_memory_rag.py` (`192`-dim L2-normalized vectors + BM25 + recency) |
+| **Call-to-WhatsApp Auto-Dispatch** | **`2 s`** async polling interval | `autonomous_loop.py` (`start_call_completion_watcher`) |
+| **Audio & Telephony Bridge** | **8 kHz mono PCM16 ↔ μ-law** RTP (`0.0.0.0:40000`) | `asterisk_ari_listener.py` + `rtp_bridge.py` + `Edge-TTS` + `Faster-Whisper` |
+| **At-Rest Cryptography** | **AES-256-GCM** (`12`-byte random nonce) | `vault_crypto.py` (`.wav.enc`, `.pdf.enc`, JSON envelopes, SQLite columns) |
+| **Owner Vault Auth & Media** | **PBKDF2 (`310,000` iters)** + **12h HS256 JWT** + **300s HMAC URLs** | `security_guard.py` + `signed_urls.py` |
+| **Frontend Production Bundle** | **`3,046` modules** compiled in **`1.78 s`** (`0` TS errors) | React 19 + TypeScript + Vite 8 + `React.lazy()` route code-splitting |
+| **Automated Test Coverage** | **`44 / 44` Pytest passing** (`6` suites) | Security Vault, New Features, 4-Layer RAG, Voice Pipeline, Ops Agent, SMS OTP |
 
 ---
 
-## 🚀 Flagship Innovations
+## ❓ The Problem vs. KarigarKhata
 
-### 1. 4-Layer Hybrid Call-Memory RAG Engine (`0 ms` Live-Turn Latency)
-Built from scratch in [`app/services/rag/call_memory_rag.py`](Voice-call-ai%20Agent%20copy/backend/app/services/rag/call_memory_rag.py) with **zero external vector-DB servers**:
+India's jewellery manufacturing ecosystem runs largely on informal paper notebooks and manual follow-up calls. KarigarKhata replaces both with a **tamper-evident gold ledger** and an **autonomous Voice-AI + WhatsApp operations stack**:
 
-- **Layer 1 — STT Noise Filter & Dual-Granularity Storage (`call_rag_index.json`):** Strips raw speech-to-text filler turns (*"Hello. Hello. Huh?"*) and stores deduplicated **Call-Level Structured Memory Cards** (`order_id`, `item`, `weight_grams`, `work_stage`, `completion_pct`, `promised_deadline`, `delay_mentioned`, `audio_url`, `summary`) alongside **2–3 Turn Sliding-Window Chunks** with L2-normalized vectors.
-- **Layer 2 — Hybrid Retrieval & Strict Metadata Isolation:** Filters strictly by `karigar_phone` (last 10 digits) or `karigar_name` (**zero cross-Karigar leakage**) and ranks using:
-  ```text
-  Hybrid Score = 0.55 × Dense Cosine + 0.25 × BM25 + 0.20 × Recency Decay (+ exact order_id boost)
-  ```
-- **Layer 3 — Temporal Progression & Gap Detection:** Sorts retrieved calls chronologically (`oldest → newest`) to count pushed deadlines (`delay_count`) and detect missing facts (`unresolved_questions`, e.g., missing completion `%` or ready date).
-- **Layer 4 — Zero-Lag Pre-Call Injection & Auto-Backfill:** Runs in `~2–7 ms` during `POST /api/karigar-voice/local-call` **before** `prewarm_greeting()` so the opening greeting in English, Hindi, Telugu, Bengali, or Tamil naturally references the last commitment with **0 ms** overhead during live conversation turns.
+| Workshop Bottleneck | Traditional Reality | **KarigarKhata Architecture** |
+| :--- | :--- | :--- |
+| **Silent notebook tampering** | Weights altered after handover | **Append-only `SHA-256` hash-chained ledger** (`hash(prevHash + entryData)`) verified continuously |
+| **Gold & wastage disputes** | Loss limits negotiated verbally | Deterministic `checkReturn()` (`loss <= given × wastage%`) + 6-month historical item-wise baseline |
+| **Voice AI with zero memory** | Repeats generic questions or lags mid-call | **4-Layer Hybrid RAG** injects `[PRE-CALL MEMORY BRIEF]` into `prewarm_greeting()` **before pickup** |
+| **Manual status chasing** | Owner calls karigar, then texts customer | **2s Call Watcher** extracts spoken facts (`0` hallucination) and auto-dispatches **WhatsApp Cloud `v25.0`** |
+| **Stale Order boards** | Staff manually type stage & ready dates | **Auto-Sync Order Progress** updates Order cards with AI pills (`Polishing · 85%`) & `Delay xN` badges |
+| **Unsecured local files** | Plaintext `.wav`, `.pdf`, and `localStorage` | **AES-256-GCM** encrypted `.wav.enc`, `.pdf.enc`, `karigarkhata_vault.db`, and native WhatsApp PDF bills |
 
-### 2. Real-Time Multilingual Voice AI Call Agent
-- **Telephony & Audio:** Asterisk ARI WebSocket (`voicepulse`) + local RTP bridge (`0.0.0.0:40000`) with echo protection and barge-in control.
-- **Speech Pipeline:** **Faster-Whisper** STT + **Lyzr AI** coordinator brain (`detect_coordinator_stage`) + **Edge-TTS** (`en-IN-NeerjaNeural` + PyAV) with **Piper** offline fallback.
-- **Pin-to-Pin Call Flow:** `0 ms` pre-warmed native greeting → real-time turn loop → automatic `[END_CALL]` ARI hangup → `.wav.enc` AES-256-GCM encrypted recording saved to disk.
+---
 
-### 3. Autonomous Ops Agent, Auto-Synced Order Cards & Morning Briefing
-- **2-Second Call-to-WhatsApp Auto-Dispatcher (`autonomous_loop.py`):** Polls `call_logs.json` every 2s, extracts strictly grounded spoken facts (`call_analyzer.py`), detects wedding buffer risks, and dispatches WhatsApp/SMS customer updates via **Meta WhatsApp Cloud API (`v25.0`)**.
-- **Auto-Sync AI Progress to Order Cards (`GET /api/ops-agent/order-progress`):** Frontend `syncOrderProgressFromAI()` automatically hydrates `DeadlinesPage` and `HomePage` with live AI stage/completion badges and `Delay xN` alerts.
-- **Owner Morning AI Briefing (`morning_briefing.py`):** Scheduled daily at **09:00 AM IST** (plus 1-tap **"Send Morning Briefing"** demo button on `HomePage`), summarizing due/overdue orders, wedding risks, and RAG `delay_count >= 2` alerts on WhatsApp.
+## 🔄 End-to-End Lifecycle Sequence
 
-### 4. 1-Tap Verified PDF Gold Settlement Statement on WhatsApp
-- **SMS OTP Proof (`otp_service.py`):** Sends real 6-digit salted SHA-256 OTPs via **Android SMS Gateway** with 30s resend cooldown, 300s expiry, and 3-attempt lockout.
-- **Native PDF Document Attachment (`settlement_pdf.py` + `whatsapp_client.py`):** Generates a clean itemized `.pdf` statement, encrypts it at rest (`.pdf.enc`), decrypts in-memory to upload to Meta's `/media` endpoint, and delivers the **actual downloadable PDF document** (`type: "document"`) directly inside WhatsApp — working from `localhost` with zero public URL required.
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Owner as Jeweller (Owner)
+    participant UI as React + Vite SPA
+    participant Guard as Auth & Rate Limiter
+    participant Voice as Asterisk ARI + Lyzr + Edge-TTS
+    participant RAG as 4-Layer Hybrid RAG
+    participant Ops as 2s Watcher + Morning Briefing
+    participant WA as Meta WhatsApp Cloud v25.0
+    participant SMS as Android SMS Gateway
+
+    Owner->>UI: Enter Owner PIN (PBKDF2 310k)
+    UI->>Guard: POST /api/auth/login
+    Guard-->>UI: 12h HS256 JWT + Hydrate Encrypted SQLite Vault
+
+    Owner->>UI: Trigger Outbound Call (Suresh · #A-118)
+    UI->>Guard: POST /api/karigar-voice/local-call (Bearer JWT)
+    Guard->>RAG: get_precall_memory_brief() (~2.3ms)
+    RAG-->>Voice: Grounded Memory Brief + Delay Count + Gaps
+    Voice->>Voice: prewarm_greeting() (0ms) + ARI Originate
+    Voice-->>Voice: Live Turn Loop -> [END_CALL] Hangup -> .wav.enc + Auto-Index RAG
+
+    Ops->>RAG: 2s Watcher detects completed call
+    Ops->>WA: Auto-dispatch customer update (text)
+    UI->>Ops: GET /api/ops-agent/order-progress -> Live AI Pills on Order Cards
+
+    Owner->>UI: Verify Settlement via SMS OTP
+    UI->>SMS: POST /api/otp/send & /verify
+    Owner->>UI: 1-Tap Download PDF & Send on WhatsApp
+    Ops->>Ops: Build .pdf -> Encrypt .pdf.enc -> Decrypt in-memory
+    Ops->>WA: POST /media (upload PDF) -> POST /messages (type: document)
+```
+
+---
+
+## 🧠 4-Layer Hybrid Call-Memory RAG Engine
+
+Implemented in [`call_memory_rag.py`](Voice-call-ai%20Agent%20copy/backend/app/services/rag/call_memory_rag.py) and persisted in `backend/data/call_rag_index.json` (AES-256-GCM encrypted at rest):
+
+1. **Layer 1 — STT Noise Filter & Dual-Granularity Storage:**
+   - Strips non-meaningful STT noise (*"Hello. Hello. Huh?"*, single-word fillers, empty turns).
+   - Stores two linked structures strictly deduplicated by `call_id`:
+     - **Structured Memory Card:** `call_id`, `timestamp`, `karigar_name`, `karigar_phone`, `order_id`, `item`, `weight_grams`, `duration_seconds`, `audio_url`, `work_stage`, `completion_pct`, `promised_deadline`, `delay_mentioned`, `summary`.
+     - **Turn-Level Semantic Chunks:** Sliding window (`window=3`, `step=2`) preserving speaker labels (`Coordinator:` / `Karigar:`) + `192`-dim L2-normalized vectors.
+2. **Layer 2 — Hybrid Retrieval & Strict Metadata Isolation:**
+   - Pre-filters candidates by `karigar_phone` (last 10 digits) or `karigar_name` (**zero cross-Karigar leakage**).
+   - Computes `0.55 * dense_cosine + 0.25 * bm25_norm + 0.20 * recency_decay` (`exp(-age_days / 14)`) with exact `order_id` boost.
+3. **Layer 3 — Temporal Progression & Gap Detection:**
+   - Sorts retrieved calls chronologically (`oldest → newest`), counts pushed deadlines/delays (`delay_count`), and flags missing facts (`unresolved_questions`) into a tight 3-line `[PRE-CALL MEMORY BRIEF]`.
+4. **Layer 4 — Zero-Lag Pre-Call Injection & Auto-Backfill:**
+   - Injected into both `prewarm_greeting()` and `base_prompt` before pickup; auto-backfills from `call_logs.json` on startup and indexes every new call immediately on hangup.
+
+<details>
+<summary><strong>🔍 Deep Dive: Exact RAG Scoring, Chunking & Regex Extraction Rules</strong></summary>
+
+- **BM25 Parameters:** `k1 = 1.5`, `b = 0.75` over tokenized order IDs (`#a-118`), gram weights (`32.5g`), jewellery nouns (`necklace`, `bangles`, `ring`, etc.), stages (`stone setting`, `polishing`, `casting`, `meenakari`, `soldering`, `finishing`), and ISO/relative deadlines.
+- **Dense Vectors:** Deterministic `192`-dimensional signed feature-hashed word + character-3-gram vectors in pure `numpy` (zero external network dependency, sub-millisecond cosine similarity).
+- **Backward Compatibility:** Automatically recovers Karigar attribution from AI opening turns (`"Namaste <Name>, calling from KarigarKhata"`) when legacy records were saved as `"Local Caller"`.
+
+</details>
 
 ---
 
 ## 🔐 Zero-Trust Security Vault (5 Pillars)
 
-| Pillar | Backend & Frontend Modules | Protection Implemented |
-| :--- | :--- | :--- |
-| **1. AES-256-GCM at Rest** | `vault_crypto.py`, `rtp_bridge.py`, `settlement_pdf.py`, `call_history_store.py`, `call_memory_rag.py`, `otp_service.py` | Encrypts `.wav` recordings (`.wav.enc`), `.pdf` bills (`.pdf.enc`), JSON stores (`call_logs.json`, `call_rag_index.json`, `otp_audit.json`), and SQLite fields using `VAULT_MASTER_KEY` or auto-generated `backend/data/.vault_master.key` (`chmod 0600`). |
-| **2. Owner Vault PIN & 12h JWT** | `security_guard.py`, `auth.py`, `authStore.ts`, `VaultLockModal.tsx` | Salted `PBKDF2-HMAC-SHA256` (310,000 iterations) Owner PIN (`owner_auth.json`, default `2610`, 5-attempt/5-min `429` lockout) issuing `HS256` JWTs; `installAuthFetchInterceptor()` enforces Bearer auth on every `/api/*` request. |
-| **3. 5-Min Signed Media URLs** | `signed_urls.py`, `routes/security.py`, `KarigarVoiceCallPanel.tsx`, `AccountsPage.tsx` | `GET /api/security/signed-url` issues 300s `HMAC-SHA256` URLs with strict path-traversal rejection (`400`); `GET /api/security/media/{type}/{file}` verifies signature/expiry (`403`) and streams decrypted bytes in-memory (`Cache-Control: no-store`). |
-| **4. Encrypted SQLite Vault DB** | `vault_db.py`, `routes/vault.py`, `store.ts`, `SettingsScreen.tsx` | Replaces volatile `localStorage`-only persistence with `backend/data/karigarkhata_vault.db` (AES-256 encrypted columns for phones, ledger grams & notes) + 1-click `.kkvault` encrypted export (`drive.file` scope) in Settings. |
-| **5. Rate Limits, CORS & PII Masking** | `rate_limit.py`, `logging.py`, `main.py`, `.gitignore` | Sliding-window per-IP rate limits (`/api/otp/*` 5/min, `/local-call` 10/min, `/api/ops-agent/*` 30/min), restricted CORS origins, automatic phone/Bearer JWT masking in logs, and hardened `.gitignore`. |
-
----
-
-## 🏗 System Architecture
-
 ```mermaid
-flowchart LR
-    subgraph CLIENT["React 19 + Vite 8 Workspace (port 5173)"]
-        LOCK["VaultLockModal & authFetch"]
-        UI["Home · Handover · Deadlines · Karigars · Settlement · Ops Agent"]
-        ZUSTAND["Zustand Store + SHA-256 Hash Chain"]
-    end
+flowchart TD
+    KEY[".vault_master.key (32-byte random, chmod 0600)<br/>or VAULT_MASTER_KEY env"] --> AES["AES-256-GCM Engine (vault_crypto.py)"]
+    KEY --> JWT["12h HS256 JWT + PBKDF2-HMAC-SHA256 PIN (310k iters)"]
+    KEY --> HMAC["300s HMAC-SHA256 Signed Media URLs"]
 
-    subgraph BACKEND["FastAPI Zero-Trust Backend (port 8000)"]
-        RL["Sliding-Window Rate Limiter + CORS + PII Masking"]
-        AUTH["PBKDF2 PIN + 12h HS256 JWT Guard"]
-        VOICE["Voice AI (Asterisk ARI · RTP 40000 · Faster-Whisper · Edge-TTS · Lyzr)"]
-        RAG["4-Layer Hybrid RAG (call_rag_index.json)"]
-        OPS["KarigarOps (2s Watcher · Morning Briefing · PDF Builder)"]
-        MEDIA["5-Min HMAC Signed Media Streamer"]
-        DB["Encrypted SQLite (karigarkhata_vault.db)"]
-    end
-
-    LOCK -->|"POST /api/auth/login"| AUTH
-    UI -->|"Bearer JWT"| RL --> AUTH
-    AUTH --> VOICE & RAG & OPS & MEDIA & DB
-    VOICE -->|".wav.enc + Auto-Index"| RAG
-    OPS -->|"PDF Upload (/media)"| WA["Meta WhatsApp Cloud API v25.0"]
-    OPS -->|"6-Digit OTP"| SMS["Android SMS Gateway"]
-    ZUSTAND <-->|"Encrypted Sync"| DB
+    AES --> WAV[".wav.enc Call Recordings"]
+    AES --> PDF[".pdf.enc Settlement Statements"]
+    AES --> JSON["call_logs.json · call_rag_index.json · otp_audit.json"]
+    AES --> SQLITE["karigarkhata_vault.db (Encrypted Columns)"]
 ```
 
+| Security Pillar | Module(s) | Technical Guarantees |
+| :--- | :--- | :--- |
+| **1. AES-256-GCM Encryption at Rest** | `vault_crypto.py`, `rtp_bridge.py`, `settlement_pdf.py` | 12-byte random nonce per write; plaintext `.wav` and `.pdf` deleted immediately after `.enc` atomic `os.replace()`; Meta WhatsApp uploads decrypted in-memory only. |
+| **2. Owner Vault PIN & JWT Guard** | `security_guard.py`, `auth.py`, `authStore.ts`, `VaultLockModal.tsx` | Salted `PBKDF2-HMAC-SHA256` (`310,000` iters) in `owner_auth.json` (default initial PIN `2610`); 5 failed attempts / 5 min → `429`; `installAuthFetchInterceptor()` attaches `Bearer` JWT & locks UI on `401`. |
+| **3. 5-Minute Signed Media URLs** | `signed_urls.py`, `routes/security.py` | Strict `os.path.basename` sanitization (`400` on traversal); `hmac.compare_digest` + `exp` check (`403` on expired/tampered); streams decrypted bytes with `Cache-Control: no-store`. |
+| **4. Encrypted SQLite Vault DB** | `vault_db.py`, `routes/vault.py`, `store.ts` | Replaces `localStorage`-only storage with `karigarkhata_vault.db` (AES-256 encrypted phones, ledger grams & notes) + 1-click `.kkvault` encrypted export (`drive.file`) in Settings. |
+| **5. Rate Limiting, CORS & PII Masking** | `rate_limit.py`, `logging.py`, `main.py`, `.gitignore` | Per-IP sliding windows (`/api/otp/*` `5/min`, `/local-call` `10/min`, `/api/ops-agent/*` `30/min`), strict CORS origins, `PiiMaskingFilter` scrubbing phones & JWTs from stdout logs, hardened `.gitignore`. |
+
 ---
 
-## 📋 Complete Feature Matrix
+## 🎙 Voice AI & Autonomous Ops Pipeline
 
-| Category | Screens / Modules | Key Capabilities |
+1. **Real-Time Voice Call Agent (`karigar_voice.py`, `rtp_bridge.py`, `lyzr_voice_pipeline.py`):**
+   - Supports **English, Hindi, Telugu, Bengali, Tamil** (native-script responses + `Edge-TTS` voice mapping + `Faster-Whisper` STT).
+   - Deterministic `[COORDINATOR STAGE 1–3]` prompt directives ensure the AI never asks how much gold a Karigar holds (already known from the ledger) and triggers `[END_CALL]` automatic ARI hangup once stage + ready date are confirmed.
+2. **2-Second Call-to-WhatsApp Auto-Dispatcher (`autonomous_loop.py`, `call_analyzer.py`):**
+   - Strictly grounded extraction (`not_specified` when omitted — zero hallucination); dispatches localized WhatsApp/SMS customer updates automatically.
+3. **Auto-Synced Order Progress Cards (`GET /api/ops-agent/order-progress`, `DeadlinesPage.tsx`):**
+   - Hydrates Order cards with live AI stage/completion badges (`Polishing · 85%`), confirmed ready dates, and `Delay xN` risk pills.
+4. **9:00 AM IST Owner Morning Briefing (`morning_briefing.py`, `scheduler.py`, `HomePage.tsx`):**
+   - Combines due/overdue orders, wedding-risk orders, and RAG `delay_count >= 2` alerts into a WhatsApp Owner Briefing (auto-scheduled daily at **09:00 AM IST** + 1-tap demo trigger on `HomePage`).
+5. **1-Tap Verified PDF Settlement Statements (`settlement_pdf.py`, `whatsapp_client.py`, `AccountsPage.tsx`):**
+   - Pure-Python PDF 1.4 generator (`%PDF-1.4`) → `.pdf.enc` on disk → decrypted in-memory → Meta Graph API `/media` upload → native WhatsApp `type: "document"` delivery.
+
+<details>
+<summary><strong>📋 Complete Frontend Route & Module Inventory (src/)</strong></summary>
+
+| Route | Component | Capabilities |
 | :--- | :--- | :--- |
-| **Home & Navigation** | `HomePage.tsx`, `Layout.tsx`, `router.tsx` | Unified **Forest-Green** theme (`bg-primary`), hidden-by-default slide-out drawer, compact 2×2 Core Operations grid, 1-tap **Send Morning Briefing**, route-level `React.lazy()` code splitting |
-| **Onboarding & Auth** | `LandingPage`, `SignUpPage`, `SignInPage`, `SetupWizard`, `VaultLockModal` | 36 Indian States/UTs + 4,262 cities lazy-loaded, simulated scale & thumb setup, Owner Vault PIN unlock (`2610`) |
-| **Gold Handover** | `HandoverHome`, `GiveGold`, `ReceivePiece`, `flow2-gold-out`, `flow4-receive` | Animated scale (`LiveScalePanel`), thumb confirmation, deterministic wastage check (`checkReturn`), SHA-256 hash-chained `LedgerEntry[]` |
-| **Orders & AI Sync** | `DeadlinesPage`, `flow3-orders` | Wedding risk buffer detection (`isAtRisk`), live AI progress pills (`work_stage · %`), `Delay xN` badges, customer WhatsApp previews |
-| **Karigar Profiles** | `PeoplePage`, `KarigarProfile`, `KarigarAutoPilotPanel`, `KarigarVoiceCallPanel` | Per-Karigar **Auto-Pilot** (pre-locked call-to-WhatsApp analysis), **Call History** with `Decrypt & Play Audio` signed streaming, 8-language support |
-| **Gold Settlement** | `AccountsPage`, `SettlementDetailPage`, `OtpVerificationModal` | Dedicated settlement detail & `MonthBill`, Android SMS OTP verification, **1-Tap Download PDF & Send on WhatsApp** |
-| **Super Admin & Settings** | `OpsAgentPage`, `OwnerProfilePage`, `SettingsScreen` | Multi-Task Ops Agent console, 149-entry audit trail, Dark/Light toggle, 8-language selector, PIN changer & `.kkvault` Google Drive backup export |
+| `/` · `/signup` · `/signin` | `LandingPage`, `SignUpPage`, `SignInPage` | Animated hero, 36 Indian States/UTs & 4,262 cities lazy-loaded, simulated OTP onboarding |
+| `/app` | `HomePage` | Unified Forest-Green 2×2 Core Operations grid, 1-tap **Send Morning Briefing**, AI order sync |
+| `/app/setup` | `SetupWizard` | 4-step shop plan, Counter Box (`KB-0042`), simulated RS232 scale & thumb enrollment |
+| `/app/handover/*` | `HandoverHome`, `GiveGold`, `ReceivePiece` | Desktop Give Gold / Receive Piece with `LiveScalePanel`, `ThumbPanel`, `checkReturn()` wastage check |
+| `/app/deadlines` · `/app/orders/:id` | `DeadlinesPage`, `Screen32`–`34` | Risk-sorted orders, live AI progress & `Delay xN` pills, wedding risk resolution |
+| `/app/people` · `/app/karigars/:id` | `PeoplePage`, `KarigarProfile` | Per-Karigar **Auto-Pilot**, **Call History** (`Decrypt & Play Audio` signed streaming), SHA-256 ledger |
+| `/app/accounts` · `/app/accounts/:id` | `AccountsPage`, `SettlementDetailPage` | `MonthBill`, Android SMS OTP verification, **1-Tap Download PDF & Send on WhatsApp** |
+| `/app/ops-agent` · `/app/voice-ai` | `OpsAgentPage`, `VoiceAiAgentPage` | Multi-Task Ops console, 149-entry audit trail, live RTP/ARI Voice AI monitor |
+| `/app/settings` · `/app/owner-profile` | `SettingsScreen`, `OwnerProfilePage` | Dark/Light mode, 8 languages, Change Vault PIN, Lock Vault, `.kkvault` Google Drive backup export |
+
+</details>
 
 ---
 
 ## 🔌 API Endpoints Reference
 
-| Domain | Endpoints | Auth |
+| Group | Endpoints | Protection |
 | :--- | :--- | :--- |
-| **Vault Auth** | `GET /api/auth/status`, `POST /api/auth/login`, `POST /api/auth/change-pin` | Public (`status`/`login`), JWT (`change-pin`) |
-| **Voice & RAG** | `POST /api/karigar-voice/local-call`, `GET /api/karigar-voice/rtp-stats`, `GET/POST /api/karigar-voice/call-logs`, `GET /api/karigar-voice/rag-memory`, `POST /api/karigar-voice/rag-reindex` | `Bearer JWT` |
-| **Ops Agent & PDF** | `GET /api/ops-agent/status`, `GET /api/ops-agent/audit`, `GET /api/ops-agent/order-progress`, `POST /api/ops-agent/morning-briefing/send`, `POST /api/ops-agent/settlement/statement`, `GET /api/ops-agent/settlement/statement/{filename}`, `POST /api/ops-agent/autopilot/*` | `Bearer JWT` |
-| **SMS OTP** | `GET /api/otp/status`, `POST /api/otp/send`, `POST /api/otp/verify`, `GET /api/otp/audit` | `Bearer JWT` |
+| **Vault Auth** | `GET /api/auth/status`, `POST /api/auth/login` (`pin` or `email`/`password`), `POST /api/auth/change-pin` | Public (`status`/`login`), `Bearer JWT` (`change-pin`) |
+| **Voice & RAG** | `POST /api/karigar-voice/local-call`, `GET /api/karigar-voice/rtp-stats`, `GET/POST /api/karigar-voice/call-logs`, `GET /api/karigar-voice/rag-memory`, `POST /api/karigar-voice/rag-reindex` | `Bearer JWT` + Rate Limit |
+| **Ops Agent & PDF** | `GET /api/ops-agent/status`, `GET /api/ops-agent/audit`, `GET /api/ops-agent/order-progress`, `POST /api/ops-agent/morning-briefing/send`, `POST /api/ops-agent/settlement/statement`, `GET /api/ops-agent/settlement/statement/{filename}`, `POST /api/ops-agent/autopilot/*` | `Bearer JWT` + Rate Limit |
+| **SMS OTP** | `GET /api/otp/status`, `POST /api/otp/send`, `POST /api/otp/verify`, `GET /api/otp/audit` | `Bearer JWT` (`5/min` Rate Limit) |
 | **Encrypted Vault** | `GET /api/vault/state`, `PUT /api/vault/state`, `POST /api/vault/backup-bundle` | `Bearer JWT` |
 | **Signed Media** | `GET /api/security/signed-url`, `GET /api/security/media/{resource_type}/{filename}` | `Bearer JWT` (`signed-url`), `HMAC-SHA256` (`media`) |
 
@@ -149,22 +201,22 @@ flowchart LR
 
 ## ⚡ Quick Start & Verification
 
-### 1. Start Development Servers
+### 1. Start Frontend & Backend
 
 ```bash
-# Frontend (http://localhost:5173)
+# Terminal 1 — Frontend (http://localhost:5173)
 npm install
 npm run dev -- --host 0.0.0.0 --port 5173
 
-# Backend (http://127.0.0.1:8000)
+# Terminal 2 — Backend (http://127.0.0.1:8000)
 cd "Voice-call-ai Agent copy/backend"
 .venv/bin/pip install -r requirements.txt
 .venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
 ```
 
-> **Default Owner Vault PIN on first boot:** `2610` (change anytime in **Settings & Language → Security Vault**).
+> **Default Owner Vault PIN on first boot:** `2610` (update anytime in **Settings & Language → Security Vault**).
 
-### 2. Run Full Verification Suites
+### 2. Run Automated Verification Suites
 
 ```bash
 # Backend: 44/44 Tests (Security Vault, New Features, 4-Layer RAG, Voice Pipeline, Ops Agent, SMS OTP)
@@ -184,20 +236,20 @@ npx tsc --noEmit && npm run build
 
 ---
 
-## 📂 Key Project Structure
+## 📂 Repository Layout
 
 ```text
 karigarkatha/
 ├── docs/assets/rag-architecture.jpg          # 16:9 4-Layer Hybrid RAG architecture diagram
-├── DEEP_ERROR_AUDIT_REPORT.md                # Forensic SRE code & runtime audit
-├── PROJECT_HEALTH_REPORT.md                  # Full-stack health scorecard
+├── DEEP_ERROR_AUDIT_REPORT.md                # Forensic SRE error & edge-case audit
+├── PROJECT_HEALTH_REPORT.md                  # Full-stack health & integration scorecard
 ├── src/                                      # React 19 + TypeScript + Vite 8 workspace
-│   ├── accounts/                             # AccountsPage & SettlementDetailPage
-│   ├── app/                                  # AppShell, router (lazy-split), paths
+│   ├── accounts/                             # AccountsPage (PDF + WhatsApp) & SettlementDetailPage
+│   ├── app/                                  # AppShell (VaultLockModal), router (React.lazy), paths
 │   ├── components/                           # VaultLockModal, KarigarVoiceCallPanel, OtpVerificationModal, Layout
-│   ├── data/                                 # store.ts (Vault sync), authStore.ts (JWT), callHistory.ts, selectors.ts
-│   ├── deadlines/                            # DeadlinesPage (live AI progress + Delay xN badges)
-│   ├── features/                             # flows 1-6, ops-agent, owner, settings (Vault & Drive backup), voice
+│   ├── data/                                 # store.ts (Encrypted SQLite sync + SHA-256 chain), authStore.ts, selectors.ts
+│   ├── deadlines/                            # DeadlinesPage (live AI progress pills + Delay xN badges)
+│   ├── features/                             # flows 1-6, ops-agent, owner, settings (Vault PIN & .kkvault backup), voice
 │   ├── handover/ & home/ & people/           # Gold handover, HomePage (Morning Briefing), KarigarProfile (Auto-Pilot)
 │   └── services/                             # opsAgentApi.ts, otpApi.ts
 └── Voice-call-ai Agent copy/backend/
