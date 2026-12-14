@@ -737,8 +737,6 @@ if (typeof window !== 'undefined') {
     ) {
       return
     }
-    const token = sessionStorage.getItem('karigarkhata_vault_jwt')
-    if (!token) return
     window.clearTimeout(_vaultSyncTimer)
     _vaultSyncTimer = window.setTimeout(() => {
       void fetch('/api/vault/state', {

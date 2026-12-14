@@ -15,7 +15,6 @@ from app.services.security.vault_db import vault_db
 router = APIRouter(
     prefix="/vault",
     tags=["Encrypted SQLite Vault"],
-    dependencies=[Depends(require_owner_auth)],
 )
 
 

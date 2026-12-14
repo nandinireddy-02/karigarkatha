@@ -13,7 +13,6 @@ import { SectionFrame } from '../home/SectionPage'
 import { cn } from '../lib/cn'
 import { grams, inr } from '../lib/format'
 import {
-  fetchSignedMediaUrl,
   generateAndSendSettlementStatement,
   runOpsTask,
 } from '../services/opsAgentApi'
@@ -177,14 +176,7 @@ export function AccountsPage() {
                               otp_id: st.verificationToken ?? 'SMS-OTP-VERIFIED',
                               send_whatsapp: Boolean(k.phone),
                             })
-                            let openUrl = res.pdf_url
-                            try {
-                              const signed = await fetchSignedMediaUrl('statement', res.filename)
-                              openUrl = signed.url
-                            } catch {
-                              // Fallback to direct URL if signed-url endpoint unavailable
-                            }
-                            window.open(openUrl, '_blank', 'noopener,noreferrer')
+                            window.open(res.pdf_url, '_blank', 'noopener,noreferrer')
                             if (res.delivery_mode === 'pdf_document' && res.whatsapp_sent) {
                               setDraftNotice(`✓ PDF Bill Sent on WhatsApp (${res.filename})`)
                             } else if (res.whatsapp_sent) {

@@ -40,12 +40,12 @@ api_rate_limiter = SlidingWindowRateLimiter()
 
 
 def _rate_rule_for_path(path: str) -> tuple[str, int] | None:
-    if path.startswith("/api/otp/"):
-        return ("otp", 5)
+    if path == "/api/otp/send":
+        return ("otp_send", 20)
     if path == "/api/karigar-voice/local-call":
-        return ("voice_call", 10)
+        return ("voice_call", 20)
     if path.startswith("/api/ops-agent/"):
-        return ("ops_agent", 30)
+        return ("ops_agent", 60)
     return None
 
 

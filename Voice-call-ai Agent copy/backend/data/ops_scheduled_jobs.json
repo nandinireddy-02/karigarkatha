@@ -1,8 +1,8 @@
 {
   "lead_days": 3,
-  "last_run_at": "2026-12-13T12:30:34.821061+00:00",
+  "last_run_at": "2026-12-13T18:30:40.269823+00:00",
   "last_run_summary": {
-    "reference_date": "2026-12-13",
+    "reference_date": "2026-12-14",
     "lead_days": 3,
     "send_real_sms": false,
     "jobs_checked": 21,
@@ -12,31 +12,31 @@
       {
         "order_no": "#A-118",
         "karigar_name": "Suresh Das",
-        "days_until_due": -13,
+        "days_until_due": -14,
         "wedding_risk": true
       },
       {
         "order_no": "#A-121",
         "karigar_name": "Suresh Das",
-        "days_until_due": -3,
+        "days_until_due": -4,
         "wedding_risk": false
       },
       {
         "order_no": "#A-115",
         "karigar_name": "Ramesh M.",
-        "days_until_due": -12,
+        "days_until_due": -13,
         "wedding_risk": false
       },
       {
         "order_no": "#A-104",
         "karigar_name": "Ramesh M.",
-        "days_until_due": -7,
+        "days_until_due": -8,
         "wedding_risk": false
       },
       {
         "order_no": "#A-130",
         "karigar_name": "Kalu B.",
-        "days_until_due": 2,
+        "days_until_due": 1,
         "wedding_risk": false
       }
     ],

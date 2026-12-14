@@ -42,7 +42,6 @@ from app.services.otp.sms_gateway import mask_phone, normalize_indian_phone, sms
 router = APIRouter(
     prefix="/ops-agent",
     tags=["KarigarOps Multi-Task Agent"],
-    dependencies=[Depends(require_owner_auth)],
 )
 
 

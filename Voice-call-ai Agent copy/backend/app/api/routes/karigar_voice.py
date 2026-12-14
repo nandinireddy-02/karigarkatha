@@ -19,7 +19,6 @@ logger = logging.getLogger(__name__)
 router = APIRouter(
     prefix="/karigar-voice",
     tags=["KarigarKhata Voice"],
-    dependencies=[Depends(require_owner_auth)],
 )
 
 

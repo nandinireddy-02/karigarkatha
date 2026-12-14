@@ -147,6 +147,13 @@ async def generate_and_send_morning_briefing(
         }
 
     res = await whatsapp_client.send_text(to_phone=owner_phone.strip(), body=message)
+    delivery_mode = "text"
+    if not res.get("ok") and res.get("needs_24h_unlock"):
+        tpl_res = await whatsapp_client.send_template(to_phone=owner_phone.strip())
+        if tpl_res.get("ok"):
+            res = tpl_res
+            delivery_mode = "template_unlock"
+
     masked = f"***{owner_phone.strip()[-4:]}" if len(owner_phone.strip()) >= 4 else "owner"
     ops_audit_store.append(
         task_type="owner_morning_briefing",
@@ -155,7 +162,7 @@ async def generate_and_send_morning_briefing(
         recipient_masked=masked,
         channel="whatsapp",
         status="sent" if res.get("ok") else "failed",
-        summary=f"9:00 AM Owner Briefing ({len(due_today_or_overdue)} due, {len(rag_delay_alerts)} RAG delays)",
+        summary=f"9:00 AM Owner Briefing ({delivery_mode}: {len(due_today_or_overdue)} due, {len(rag_delay_alerts)} RAG delays)",
         wedding_risk=bool(wedding_risks),
         output_preview=res.get("error") or message[:240],
         message_id=res.get("message_id"),
@@ -164,6 +171,7 @@ async def generate_and_send_morning_briefing(
         "ok": bool(res.get("ok")),
         "dry_run": False,
         "sent": bool(res.get("ok")),
+        "delivery_mode": delivery_mode,
         "message": message,
         "message_id": res.get("message_id"),
         "error": res.get("error"),

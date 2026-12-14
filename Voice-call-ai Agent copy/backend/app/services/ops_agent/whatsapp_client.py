@@ -125,13 +125,13 @@ class MetaWhatsAppClient:
         err_code: Optional[int] = err_obj.get("code")
         raw_msg = str(err_obj.get("message") or f"HTTP {resp.status_code}")
 
-        if err_code == 131047:
+        if err_code in (131047, 131000):
             return {
                 "ok": False,
                 "provider": "meta_whatsapp_cloud",
                 "message_id": None,
-                "error_code": 131047,
-                "error": "24-hour WhatsApp window closed — ask recipient to reply 'Hi' once to your Meta test number or send the unlock template first.",
+                "error_code": err_code,
+                "error": "24-hour WhatsApp window closed — reply 'Hi' once to your Meta test number or send the unlock template first.",
                 "needs_24h_unlock": True,
             }
 

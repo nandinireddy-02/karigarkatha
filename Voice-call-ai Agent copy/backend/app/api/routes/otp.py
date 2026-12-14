@@ -12,7 +12,6 @@ from app.services.otp.sms_gateway import SmsGatewayError, sms_gateway_client
 router = APIRouter(
     prefix="/otp",
     tags=["SMS OTP"],
-    dependencies=[Depends(require_owner_auth)],
 )
 
 
