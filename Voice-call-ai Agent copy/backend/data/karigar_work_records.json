@@ -16,16 +16,16 @@
   "suresh": {
     "karigar_id": "suresh",
     "karigar_name": "Suresh Das",
-    "jobs_done": 6,
-    "on_time_pct": 83.33333333333334,
-    "avg_wastage_pct": 1.338888888888892,
+    "jobs_done": 8,
+    "on_time_pct": 87.5,
+    "avg_wastage_pct": 1.2291666666666685,
     "flags": 0,
     "notes": "",
     "consent_granted": false,
     "consent_verified_at": null,
     "consent_token": null,
     "consent_masked_phone": null,
-    "updated_at": "2026-12-14T05:53:58.919573+00:00"
+    "updated_at": "2026-12-14T09:43:41.680473+00:00"
   },
   "k1": {
     "karigar_id": "k1",
@@ -40,5 +40,47 @@
     "consent_token": null,
     "consent_masked_phone": null,
     "updated_at": "2026-12-14T06:59:46.371376+00:00"
+  },
+  "anil": {
+    "karigar_id": "anil",
+    "karigar_name": "Anil P.",
+    "jobs_done": 3,
+    "on_time_pct": 100.0,
+    "avg_wastage_pct": 2.0925925925925966,
+    "flags": 1,
+    "notes": "",
+    "consent_granted": false,
+    "consent_verified_at": null,
+    "consent_token": null,
+    "consent_masked_phone": null,
+    "updated_at": "2026-12-14T09:06:56.370134+00:00"
+  },
+  "arun": {
+    "karigar_id": "arun",
+    "karigar_name": "Arun",
+    "jobs_done": 0,
+    "on_time_pct": 100.0,
+    "avg_wastage_pct": 0.0,
+    "flags": 0,
+    "notes": "",
+    "consent_granted": false,
+    "consent_verified_at": null,
+    "consent_token": null,
+    "consent_masked_phone": null,
+    "updated_at": "2026-12-14T08:58:27.417228+00:00"
+  },
+  "arun-goud": {
+    "karigar_id": "arun-goud",
+    "karigar_name": "Arun Goud",
+    "jobs_done": 0,
+    "on_time_pct": 100.0,
+    "avg_wastage_pct": 0.0,
+    "flags": 0,
+    "notes": "",
+    "consent_granted": false,
+    "consent_verified_at": null,
+    "consent_token": null,
+    "consent_masked_phone": null,
+    "updated_at": "2026-12-14T09:44:09.420921+00:00"
   }
 }

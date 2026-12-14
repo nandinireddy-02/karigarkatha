@@ -9,6 +9,7 @@ import {
 } from '../data/callHistory'
 import type { Karigar } from '../data/models'
 import { Card } from './Card'
+import { LiveVoiceTranslator } from './LiveVoiceTranslator'
 
 export type LiveCallState = 'idle' | 'greeting' | 'listening' | 'analyzing' | 'speaking'
 
@@ -274,6 +275,13 @@ export function KarigarVoiceCallPanel({
           {callError}
         </p>
       )}
+
+      {/* Owner Live Voice Translator (Telugu -> Karigar Language) */}
+      <LiveVoiceTranslator
+        compact
+        karigarName={karigar.name}
+        targetLanguage={stats?.rtp.active_language || karigar.language || 'English'}
+      />
 
       {/* Turn-by-turn Live Conversation Transcript */}
       <div className="rounded-xl border border-[#E4E4E7] bg-white p-3">

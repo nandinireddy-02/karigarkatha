@@ -9,6 +9,7 @@ from typing import Any, Dict, List, Literal, Optional
 import httpx
 
 from app.core.config import settings
+from app.services.ops_agent.date_extract import extract_delivery_commitment
 
 _INTERNAL_LEAK_PATTERNS = re.compile(
     r"\b(?:excuse|argument|dispute|wastage|labour|labor|making\s*charge|shortage|panic|karigar\s*blamed|supplier\s*fault|delayed\s*because\s*of\s*karigar|extra\s*loss|power\s*cut|worker\s*absent)\b",
@@ -393,6 +394,43 @@ def _deterministic_analyze(
     }
 
 
+def _apply_commitment(
+    res: Dict[str, Any],
+    commitment: Dict[str, Any],
+    order_context: Dict[str, Any],
+) -> Dict[str, Any]:
+    """Force the exact delivery date/time the karigar promised into the analysis + customer message."""
+    d = commitment.get("date")
+    display = commitment.get("display")
+    if not d or not display:
+        return res
+    due_d = _parse_date(order_context.get("due_date"), d)
+    wedding_str = order_context.get("wedding_date")
+    wedding_d = _parse_date(wedding_str) if wedding_str else None
+
+    res["expected_ready_date"] = d.isoformat()
+    res["confirmed_deadline"] = str(display)
+    res["promised_delivery_date"] = str(display)
+    res["date_confirmed_in_call"] = True
+    res["on_track_for_deadline"] = d <= due_d
+    res["wedding_date_risk"] = bool(wedding_d and d >= wedding_d)
+    if isinstance(res.get("missing_details"), list):
+        res["missing_details"] = [m for m in res["missing_details"] if "date" not in str(m).lower()]
+    summary = str(res.get("customer_safe_work_summary") or "")
+    summary = re.sub(r"(Expected ready|Scheduled due)\s.*$", "", summary).rstrip(" ·")
+    res["customer_safe_work_summary"] = f"{summary} · Expected ready {display}".strip(" ·")
+
+    date_line = f"📅 *Expected Ready:* *{display}*"
+    lines = [ln for ln in str(res.get("customer_whatsapp_message") or "").splitlines() if "📅" not in ln]
+    sig = next((i for i, ln in enumerate(lines) if ln.strip().startswith("_—")), None)
+    if sig is None:
+        lines.extend(["", date_line])
+    else:
+        lines[sig:sig] = [date_line, ""]
+    res["customer_whatsapp_message"] = re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
+    return res
+
+
 def _extract_json_block(raw_text: str) -> Optional[Dict[str, Any]]:
     text = (raw_text or "").strip()
     if text.startswith("```"):
@@ -497,6 +535,10 @@ async def _try_llm_analyze(
     if not openai_key and not gemini_key and not (lyzr_key and lyzr_agent_id):
         return None
 
+    _c = extract_delivery_commitment(_extract_karigar_speech(transcript))
+    commitment_hint = (
+        f"{_c['display']} (ISO {_c['iso']}, spoken as '{_c['phrase']}')" if _c.get("date") else ""
+    )
     prompt = (
         "Analyze this jewellery workshop Karigar call transcript and return STRICT JSON ONLY (no markdown) with keys:\n"
         "- work_stage: one of casting|setting|polishing|finishing|ready_for_pickup|delayed|in_progress|not_specified\n"
@@ -512,7 +554,13 @@ async def _try_llm_analyze(
         "- customer_whatsapp_message: warm KarigarKhata WhatsApp update starting with '✨ *KarigarKhata — Live Craftsmanship Update*' "
         "(or 'Order Ready for Pickup' / 'Delivery Schedule Update'), ending with '_— Team KarigarKhata_'. "
         "ZERO karigar excuses, ZERO wastage/labour figures, exact gold weight & date.\n\n"
-        "STRICT GROUNDING RULE: Base your analysis EXCLUSIVELY on the provided transcript. "
+        + (
+            f"KARIGAR-STATED DELIVERY (verified from transcript): {commitment_hint}. expected_ready_date MUST be this date, "
+            "date_confirmed_in_call MUST be true, and customer_whatsapp_message MUST state this exact date/time on a '📅 *Expected Ready:*' line.\n\n"
+            if commitment_hint
+            else ""
+        )
+        + "STRICT GROUNDING RULE: Base your analysis EXCLUSIVELY on the provided transcript. "
         "NEVER invent, guess, or assume a work stage (like setting/polishing/casting), a completion percentage, "
         "or a delivery confirmation if the Karigar did NOT explicitly say it in the transcript. "
         "If omitted, set work_stage to 'in_progress' (if general positive update) or 'not_specified', "
@@ -584,9 +632,13 @@ async def analyze_karigar_call(
     stage: Literal["pre_deadline", "on_deadline"] = "pre_deadline",
 ) -> Dict[str, Any]:
     """Analyze a Karigar call transcript and produce separate Owner private insight + Customer-safe WhatsApp text."""
+    karigar_speech = _extract_karigar_speech(transcript)
+    commitment = extract_delivery_commitment(karigar_speech)
+    if not commitment.get("date") and order_context.get("confirmed_deadline"):
+        commitment = extract_delivery_commitment(str(order_context["confirmed_deadline"]))
     llm_res = await _try_llm_analyze(transcript, order_context, stage)
     if llm_res:
-        return llm_res
+        return _apply_commitment(llm_res, commitment, order_context)
     res = _deterministic_analyze(transcript, order_context, stage)
     res["llm_provider"] = "deterministic"
-    return res
+    return _apply_commitment(res, commitment, order_context)

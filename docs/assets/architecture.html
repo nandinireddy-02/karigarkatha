@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>KarigarKhata Architecture</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:1800px;margin:0;background:#06140F;color:#EAF3EE;font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;padding:48px}
+h1{font-size:44px;color:#D4AF37;text-align:center}
+.sub{text-align:center;color:#9DB8AA;font-size:20px;margin:8px 0 36px}
+.sec{background:#0B2218;border:2px solid #1E5A42;border-radius:22px;padding:28px 32px;margin-bottom:36px}
+.sec h2{font-size:30px;color:#D4AF37;margin-bottom:4px}
+.sec .d{color:#9DB8AA;font-size:17px;margin-bottom:22px}
+.row{display:flex;align-items:stretch;gap:0}
+.box{flex:1;background:#0F3D2E;border:2px solid #2E8B62;border-radius:14px;padding:14px 16px;font-size:16px;line-height:1.4;min-width:0}
+.box b{display:block;color:#fff;font-size:18px;margin-bottom:4px}
+.box small{color:#B8D4C4;font-size:14px;display:block}
+.gold{background:#3A2F0B;border-color:#D4AF37}
+.blue{background:#0E2A44;border-color:#4C9AE0}
+.red{background:#3F1717;border-color:#E06C6C}
+.purple{background:#2A1A44;border-color:#A583E0}
+.ar{flex:0 0 46px;display:flex;align-items:center;justify-content:center;color:#D4AF37;font-size:30px}
+.col{display:flex;flex-direction:column;gap:12px;flex:1}
+.down{text-align:center;color:#D4AF37;font-size:28px;line-height:1;margin:8px 0}
+.tag{display:inline-block;background:#D4AF37;color:#06140F;border-radius:20px;padding:2px 12px;font-size:13px;font-weight:700;margin-right:6px}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.note{margin-top:18px;background:#102F23;border-left:5px solid #D4AF37;padding:12px 18px;border-radius:8px;font-size:17px;color:#D8E8DF}
+.flow{display:flex;gap:10px;align-items:stretch;margin-top:6px}
+</style></head><body>
+<h1>KarigarKhata — System Architecture</h1>
+<div class="sub">3 core systems: Voice-Call AI · 4-Layer Hybrid RAG · Multi-Agent Ops &nbsp;|&nbsp; React 19 + FastAPI + Asterisk + Lyzr + WhatsApp Cloud</div>
+
+<!-- OVERVIEW -->
+<div class="sec">
+<h2>0 · Big Picture (3 systems ఎలా కలుస్తాయి)</h2>
+<div class="d">Owner dashboard → Voice call to Karigar → RAG gives memory → Ops Agents act on call result</div>
+<div class="row">
+ <div class="box blue"><b>Owner (Jeweller)</b><small>React + Vite SPA<br>Orders · Karigars · Gold ledger</small></div><div class="ar">➜</div>
+ <div class="box"><b>① Voice-Call AI</b><small>Calls karigar, talks in their language, records transcript</small></div><div class="ar">⇄</div>
+ <div class="box gold"><b>② 4-Layer RAG Memory</b><small>Past calls → [PRE-CALL MEMORY BRIEF] before pickup</small></div><div class="ar">➜</div>
+ <div class="box purple"><b>③ Multi-Agent Ops</b><small>Call watcher + 8 task agents → WhatsApp / SMS / PDF</small></div><div class="ar">➜</div>
+ <div class="box blue"><b>Karigar + Customer</b><small>WhatsApp Cloud v25 · SMS · PDF bills</small></div>
+</div>
+<div class="note">🔒 Everything stored in AES-256-GCM encrypted vault (.wav.enc, .pdf.enc, SQLite) · Owner auth: PBKDF2 310k + JWT 12h · Media URLs: HMAC signed 300s</div>
+</div>
+
+<!-- 1 VOICE -->
+<div class="sec">
+<h2>1 · Voice-Call AI Agent</h2>
+<div class="d">Real phone call: Asterisk ARI ↔ RTP bridge (8 kHz μ-law) ↔ STT → LLM brain → TTS, వినడం-ఆలోచించడం-మాట్లాడటం loop</div>
+<div class="row">
+ <div class="box blue"><b>Trigger</b><small>Owner clicks “Call Karigar” in KarigarVoiceCallPanel<br><i>POST /karigar_voice</i></small></div><div class="ar">➜</div>
+ <div class="box gold"><b>Pre-warm</b><small>prewarm_greeting() fetches RAG brief + order context → system prompt ready <b style="display:inline">before pickup</b></small></div><div class="ar">➜</div>
+ <div class="box"><b>Telephony</b><small>Asterisk ARI listener<br>Exotel / LiveKit SIP / Mock providers<br>Dial karigar phone</small></div><div class="ar">➜</div>
+ <div class="box"><b>RTP Bridge</b><small>rtp_bridge.py<br>0.0.0.0:40000<br>μ-law ⇄ PCM16 8k/16k</small></div>
+</div>
+<div class="down">▼ live conversation loop (every turn)</div>
+<div class="row">
+ <div class="box"><b>🎤 STT</b><small>Faster-Whisper (int8, offline)<br>Language code + initial prompt<br>Telugu / Hindi / Tamil / English…</small></div><div class="ar">➜</div>
+ <div class="box purple"><b>🧠 Lyzr Brain</b><small>CreditSafeLyzrBrain<br>LLM reply constrained by RAG brief<br>(0 ms RAG lag on live turns)</small></div><div class="ar">➜</div>
+ <div class="box"><b>🌐 Translate</b><small>translate_text_async<br>digit-safe (weights, dates, amounts)</small></div><div class="ar">➜</div>
+ <div class="box"><b>🔊 TTS</b><small>Edge-TTS / Piper / Kokoro<br>voice per language → μ-law back to RTP</small></div>
+</div>
+<div class="down">▼ call ends</div>
+<div class="row">
+ <div class="box"><b>Transcript + audio</b><small>call_logs.json · encrypted .wav.enc</small></div><div class="ar">➜</div>
+ <div class="box gold"><b>→ RAG real-time index (Layer 4)</b><small>call becomes memory for next call</small></div><div class="ar">➜</div>
+ <div class="box purple"><b>→ Call Watcher (Multi-Agent)</b><small>detects finished call within 2 s</small></div>
+</div>
+<div class="note">Files: karigar_voice.py · asterisk_ari_listener.py · rtp_bridge.py · lyzr_voice_pipeline.py · kokoro_tts.py · call_history_store.py</div>
+</div>
+
+<!-- 2 RAG -->
+<div class="sec">
+<h2>2 · 4-Layer Hybrid Call-Memory RAG</h2>
+<div class="d">పాత calls గుర్తుపెట్టుకుని, ప్రతి కొత్త call కి ముందే “memory brief” ఇస్తుంది — external vector DB అవసరం లేదు, 2–7 ms retrieval</div>
+<div class="row">
+ <div class="box"><b><span class="tag">L1</span>Ingestion</b><small>Read call_logs.json<br>STT noise cleaning<br>Dual-granularity chunks: Card + 2-3 turn chunks<br>Metadata: karigar, order, item, date</small></div><div class="ar">➜</div>
+ <div class="box"><b>Embedding + Index</b><small>192-dim L2-normalized hash vectors (numpy)<br>BM25 term stats<br>→ call_rag_index.json</small></div><div class="ar">➜</div>
+ <div class="box gold"><b><span class="tag">L2</span>Hybrid Retrieval</b><small>Dense cosine + BM25 + Recency decay<br><b style="display:inline">Strict karigar isolation</b> (exact identity filter → no cross-leak)</small></div><div class="ar">➜</div>
+ <div class="box"><b><span class="tag">L3</span>Temporal Progression</b><small>Sort oldest→newest<br>Delay counter (“Delay x3”)<br>Gap detection, promised vs delivered</small></div><div class="ar">➜</div>
+ <div class="box purple"><b>[PRE-CALL MEMORY BRIEF]</b><small>Compact text injected into prewarm_greeting() system prompt</small></div>
+</div>
+<div class="down">▲ <span class="tag">L4</span> Auto-backfill on startup + real-time index after every finished call (feedback loop)</div>
+<div class="grid">
+ <div class="box blue"><b>Input</b><small>Karigar phone/name + order</small></div>
+ <div class="box blue"><b>Query</b><small>“last status, promises, delays”</small></div>
+ <div class="box blue"><b>Output</b><small>Brief → Voice agent greeting</small></div>
+ <div class="box blue"><b>Also feeds</b><small>Karigar profile timeline in UI</small></div>
+</div>
+<div class="note">File: services/rag/call_memory_rag.py (745 lines) · Result: agent never “forgets” — asks “పోయిన సారి 15న ఇస్తానన్నారు, ఏమైంది?” instead of generic questions</div>
+</div>
+
+<!-- 3 MULTI-AGENT -->
+<div class="sec">
+<h2>3 · Multi-Agent Ops System (KarigarOps)</h2>
+<div class="d">Call అయిపోయాక automatic గా: analyze → decide → notify. Voice agent తో zero coupling — standalone agents</div>
+<div class="row">
+ <div class="box purple"><b>Agent 1 · Call Watcher</b><small>autonomous_loop.py<br>polls call_logs every 2 s<br>match watch config → new finished call</small></div><div class="ar">➜</div>
+ <div class="box purple"><b>Agent 2 · Call Analyzer</b><small>call_analyzer.py<br>Deterministic rules + LLM JSON<br>extract: progress %, ready date, delay, wastage<br>date_extract.py (0 hallucination)</small></div><div class="ar">➜</div>
+ <div class="box gold"><b>Agent 3 · Orchestrator</b><small>KarigarOpsAgent.run_task()<br>routes task_type → tool</small></div>
+</div>
+<div class="down">▼ 8 task agents (task_tools.py)</div>
+<div class="grid">
+ <div class="box"><b>karigar_deadline_reminder</b><small>SMS/WA reminder to karigar</small></div>
+ <div class="box"><b>customer_work_update</b><small>Safe summary to customer</small></div>
+ <div class="box"><b>sync_deadline_notify_both</b><small>Notify karigar + customer together</small></div>
+ <div class="box"><b>karigar_reply_parse</b><small>Understand karigar’s reply</small></div>
+ <div class="box"><b>wastage_check_notify</b><small>loss ≤ given × wastage%</small></div>
+ <div class="box"><b>settlement_draft_notify</b><small>Settlement PDF + send</small></div>
+ <div class="box"><b>work_record_guard</b><small>Tamper check on records</small></div>
+ <div class="box"><b>translate_digit_safe</b><small>Multi-language, digits preserved</small></div>
+</div>
+<div class="down">▼ outputs</div>
+<div class="row">
+ <div class="box blue"><b>WhatsApp Cloud v25</b><small>text + native PDF bills</small></div><div class="ar"></div>
+ <div class="box blue"><b>Android SMS gateway / OTP</b><small>fallback + verification</small></div><div class="ar"></div>
+ <div class="box"><b>Auto-sync Order board</b><small>“Polishing · 85%”, Delay xN badge</small></div><div class="ar"></div>
+ <div class="box red"><b>Audit log</b><small>ops_agent_audit.json<br>masked phone, status, preview</small></div><div class="ar"></div>
+ <div class="box"><b>Morning Briefing + Scheduler</b><small>Daily owner summary, deadline follow-ups</small></div>
+</div>
+<div class="note">Files: agent.py · task_tools.py · autonomous_loop.py · call_analyzer.py · whatsapp_client.py · settlement_pdf.py · morning_briefing.py · scheduler.py · audit_store.py</div>
+</div>
+
+<!-- LOOP -->
+<div class="sec">
+<h2>The Complete Loop</h2>
+<div class="flow">
+ <div class="box">① RAG brief built</div><div class="ar">➜</div>
+ <div class="box">② Voice call (STT→LLM→TTS)</div><div class="ar">➜</div>
+ <div class="box">③ Transcript saved</div><div class="ar">➜</div>
+ <div class="box">④ Watcher (2 s) + Analyzer</div><div class="ar">➜</div>
+ <div class="box">⑤ Agents notify WhatsApp/SMS + update order</div><div class="ar">➜</div>
+ <div class="box gold">⑥ RAG indexes call → smarter next call ↻</div>
+</div>
+</div>
+</body></html>

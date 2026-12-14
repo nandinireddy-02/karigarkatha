@@ -20,6 +20,7 @@ import {
   triggerKarigarAiCall,
   type KarigarRtpStatsResponse,
 } from '../../components/KarigarVoiceCallPanel'
+import { LiveVoiceTranslator } from '../../components/LiveVoiceTranslator'
 import { useCallHistoryStore } from '../../data/callHistory'
 import type { Karigar } from '../../data/models'
 import { balanceOf, channelShort } from '../../data/selectors'
@@ -336,7 +337,20 @@ export function VoiceAiAgentPage() {
               </div>
             </div>
           )}
+          <div className="mt-4">
+            <LiveVoiceTranslator
+              karigarName={activeCall.name}
+              targetLanguage={rtpStats?.rtp.active_language || activeCall.language || 'English'}
+            />
+          </div>
         </section>
+      )}
+
+      {/* Standalone Live Telugu -> Karigar Language Translator when no call is active */}
+      {!activeCall && (
+        <LiveVoiceTranslator
+          targetLanguage="Bengali"
+        />
       )}
 
       {/* Karigar Voice Calling Directory Table */}

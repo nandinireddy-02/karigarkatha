@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion'
-import { ArrowDownLeft, ArrowLeft, ArrowUpRight, Bot, Check, Eye, History, Loader2, Lock, Send, Share2, ShieldCheck, Smartphone } from 'lucide-react'
+import { ArrowDownLeft, ArrowLeft, ArrowUpRight, Bot, Check, Coins, Eye, History, Loader2, Lock, QrCode, Send, Share2, ShieldCheck, Smartphone } from 'lucide-react'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link, Navigate, useLocation, useParams } from 'react-router-dom'
 
@@ -10,6 +10,7 @@ import {
   resolveKarigarExtension,
 } from '../components/KarigarVoiceCallPanel'
 import { OtpVerificationModal } from '../components/OtpVerificationModal'
+import { UpiQrPayCard } from '../components/UpiQrPayCard'
 import { useCallHistoryStore } from '../data/callHistory'
 import type { Karigar, Settlement } from '../data/models'
 import { balanceOf, channelShort, firstName, goldLines, monthBill, monthStatement, workRecord, type GoldLine } from '../data/selectors'
@@ -25,6 +26,7 @@ import {
   type OpsSmsDelivery,
   type OpsWorkRecord,
 } from '../services/opsAgentApi'
+import { AssignGoldPanel } from './AssignGoldPanel'
 import { KarigarAutoPilotPanel } from './KarigarAutoPilotPanel'
 import { useRouteKarigar } from '../features/flow5-settle/useRouteKarigar'
 import { cn } from '../lib/cn'
@@ -50,6 +52,8 @@ export function KarigarProfile() {
   }, [karigars, syncFromBackend])
 
   const [activeCallId, setActiveCallId] = useState<string | null>(null)
+  const [assigningGold, setAssigningGold] = useState(false)
+  const [assignedMsg, setAssignedMsg] = useState<string | null>(null)
   const [editingPhone, setEditingPhone] = useState(false)
   const [phoneDraft, setPhoneDraft] = useState('')
   const [msgChannel, setMsgChannel] = useState<OpsChannel>('whatsapp')
@@ -236,6 +240,14 @@ export function KarigarProfile() {
               <div className="mt-1 flex flex-wrap items-center gap-3">
                 <button
                   type="button"
+                  onClick={() => setAssigningGold(true)}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-1.5 text-[12px] font-semibold text-[#B45309] transition-colors hover:bg-amber-100"
+                >
+                  <Coins className="size-3.5" aria-hidden="true" />
+                  Assign Gold
+                </button>
+                <button
+                  type="button"
                   onClick={() => setActivePanel((prev) => (prev === 'autopilot' ? 'none' : 'autopilot'))}
                   className={cn(
                     'inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-1.5 text-[12px] font-semibold transition-colors',
@@ -419,6 +431,15 @@ export function KarigarProfile() {
         <KarigarAutoPilotPanel karigar={karigar} balance={balance} />
       )}
 
+      {assignedMsg && (
+        <p
+          role="status"
+          className="rounded-xl border border-success-border bg-success-tint px-4 py-3 text-[14px] font-semibold text-success"
+        >
+          {assignedMsg}
+        </p>
+      )}
+
       {/* Step 4: Hash-Linked Gold Ledger & Settlement */}
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_400px]">
         <GoldGivenReturned karigar={karigar} />
@@ -427,6 +448,15 @@ export function KarigarProfile() {
           <MonthBill karigar={karigar} />
         </div>
       </div>
+
+      <AssignGoldPanel
+        karigar={assigningGold ? karigar : null}
+        onClose={() => setAssigningGold(false)}
+        onAssigned={({ orderNo, grams: g }) => {
+          setAssigningGold(false)
+          setAssignedMsg(`${grams(g)} gold assigned · Order ${orderNo}`)
+        }}
+      />
     </div>
   )
 }
@@ -715,9 +745,11 @@ export function MonthBill({ karigar }: { karigar: Karigar }) {
   const statement = useMemo(() => monthStatement(ledger, orders, karigar.id, today()), [ledger, orders, karigar.id])
   const settlement = useAppStore((s) => s.settlements.find((x) => x.karigarId === karigar.id && x.period === statement.period))
   const approveAndPay = useAppStore((s) => s.approveAndPay)
+  const markPaid = useAppStore((s) => s.markPaid)
   const markSettlementOtpVerified = useAppStore((s) => s.markSettlementOtpVerified)
   const updateKarigarPhone = useAppStore((s) => s.updateKarigarPhone)
   const [otpOpen, setOtpOpen] = useState(false)
+  const [showQr, setShowQr] = useState(false)
   const bill = monthBill(statement, karigar)
   const status: Settlement['status'] = settlement?.status ?? 'draft'
   const first = firstName(karigar)
@@ -779,6 +811,33 @@ export function MonthBill({ karigar }: { karigar: Karigar }) {
           </span>
           Waiting for {first} to approve
         </p>
+      )}
+
+      {Boolean(bill.toPay) && status !== 'paid' && (
+        <div className="flex flex-col gap-2.5">
+          <button
+            type="button"
+            onClick={() => setShowQr((v) => !v)}
+            className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-primary bg-primary-tint px-4 py-2.5 text-[14px] font-semibold text-primary transition-colors hover:bg-primary hover:text-on-dark"
+          >
+            <QrCode className="size-4" aria-hidden="true" />
+            {showQr ? 'Hide UPI QR Code' : `Pay via UPI QR (${inr(bill.toPay)})`}
+          </button>
+          {showQr && (
+            <UpiQrPayCard
+              karigarId={karigar.id}
+              karigarName={karigar.name}
+              karigarPhone={karigar.phone}
+              period={statement.period}
+              amountInr={bill.toPay ?? 0}
+              isPaid={false}
+              onMarkPaid={() => {
+                markPaid(karigar.id, statement.period)
+                setShowQr(false)
+              }}
+            />
+          )}
+        </div>
       )}
 
       {settlement?.otpVerified ? (

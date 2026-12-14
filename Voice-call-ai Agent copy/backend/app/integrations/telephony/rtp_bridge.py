@@ -617,6 +617,58 @@ class RtpEchoBridgeServer:
                 await asyncio.sleep(delay)
         self._recording_pcm.extend(b"\x00" * 2400)
 
+    async def speak_translated_owner_message(
+        self,
+        source_text: str,
+        source_language: str = "Telugu",
+        target_language: Optional[str] = None,
+        speak_on_call: bool = True,
+        return_audio: bool = True,
+    ) -> dict:
+        """Translate owner's spoken/typed message (e.g. Telugu) into the Karigar's language and speak it on the live call."""
+        import base64
+        from datetime import datetime, timezone
+        from app.services.speech.lyzr_voice_pipeline import (
+            normalize_language_name,
+            translate_text_async,
+        )
+
+        src_lang = normalize_language_name(source_language or "Telugu")
+        tgt_lang = normalize_language_name(target_language or self.active_language or "English")
+        translated = await translate_text_async(source_text, src_lang, tgt_lang)
+
+        spoken_on_call = False
+        if speak_on_call and self.mode == "ai_voice" and self.last_peer is not None:
+            self.cancel_playback()
+            self.call_turns.append(
+                {
+                    "role": "ai",
+                    "text": f"[Owner {src_lang}→{tgt_lang}] {translated}",
+                    "timestamp": datetime.now(timezone.utc).isoformat(),
+                }
+            )
+            self.last_ai_reply = translated
+            self._playback_task = asyncio.create_task(
+                self._speak_text(translated, allow_barge_in=False, language=tgt_lang)
+            )
+            spoken_on_call = True
+
+        audio_b64 = ""
+        if return_audio and translated:
+            mp3_bytes = await lyzr_voice_pipeline.tts.synthesize_mp3_async(translated, language=tgt_lang)
+            if mp3_bytes:
+                audio_b64 = base64.b64encode(mp3_bytes).decode("ascii")
+
+        return {
+            "source_text": source_text,
+            "source_language": src_lang,
+            "translated_text": translated,
+            "target_language": tgt_lang,
+            "spoken_on_call": spoken_on_call,
+            "active_call_id": self.call_id if spoken_on_call else None,
+            "audio_base64": audio_b64,
+        }
+
     async def start(self) -> None:
         if self._transport is not None:
             return

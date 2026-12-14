@@ -10,6 +10,7 @@ import type {
   LedgerEntry,
   Order,
   OrderEvent,
+  Purity,
   ReceiveDraft,
   ReceiveResult,
   SavedContact,
@@ -71,6 +72,7 @@ type AppState = {
     due: Date
     weightGrams?: number
     wastagePct?: number
+    purity?: Purity
     customerName?: string
     customerPhone?: string
   }) => Order
@@ -281,7 +283,7 @@ export const useAppStore = create<AppState>()(
     }))
   },
 
-  createOrder: ({ karigarId, item, wedding, due, weightGrams, wastagePct, customerName, customerPhone }) => {
+  createOrder: ({ karigarId, item, wedding, due, weightGrams, wastagePct, purity, customerName, customerPhone }) => {
     const { orders, ledger } = get()
     const top = orders.reduce((m, o) => Math.max(m, Number(o.no.match(/\d+/)?.[0] ?? 0)), 0)
     const hasWeight = typeof weightGrams === 'number' && weightGrams > 0
@@ -290,7 +292,7 @@ export const useAppStore = create<AppState>()(
       item: item.trim() || null,
       karigarId,
       status: hasWeight ? 'inProgress' : 'new',
-      purity: '22K',
+      purity: purity ?? '22K',
       wastagePct: typeof wastagePct === 'number' ? wastagePct : 2,
       due,
       wedding,
@@ -668,7 +670,12 @@ export const useAppStore = create<AppState>()(
         return {
           ...current,
           shop: { ...current.shop, ...(p.shop ?? {}) },
-          karigars: Array.isArray(p.karigars) && p.karigars.length > 0 ? p.karigars : current.karigars,
+          karigars: Array.isArray(p.karigars) && p.karigars.length > 0
+            ? p.karigars.map((k) =>
+                // Suresh's demo language moved from Bengali to English; update older saved copies.
+                k.id === 'suresh' && k.language === 'Bengali' ? { ...k, language: 'English' } : k,
+              )
+            : current.karigars,
           savedContacts: Array.isArray(p.savedContacts) && p.savedContacts.length > 0 ? p.savedContacts : current.savedContacts,
           orders: Array.isArray(p.orders) && p.orders.length > 0
             ? p.orders.map((o) => ({

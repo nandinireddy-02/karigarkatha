@@ -197,3 +197,28 @@ def get_karigar_rag_memory(
 def reindex_karigar_rag_memory() -> dict:
     """Trigger safe idempotent backfill of call_logs.json into call_rag_index.json."""
     return call_memory_rag.backfill_from_call_logs(prune_missing=True)
+
+
+class TranslateSpeakRequest(BaseModel):
+    text: str
+    source_language: str = "Telugu"
+    target_language: Optional[str] = None
+    speak_on_call: bool = True
+    return_audio: bool = True
+
+
+@router.post("/translate-speak")
+async def translate_and_speak_on_call(payload: TranslateSpeakRequest) -> dict:
+    """
+    Immediately translate owner speech/text (e.g. Telugu) into the Karigar's call language
+    (e.g. Bengali, Hindi, Tamil) and speak it into the live SIP/RTP call + return MP3 audio.
+    """
+    if not payload.text or not payload.text.strip():
+        raise HTTPException(status_code=400, detail="Text is required for translation.")
+    return await rtp_echo_server.speak_translated_owner_message(
+        source_text=payload.text.strip(),
+        source_language=payload.source_language,
+        target_language=payload.target_language,
+        speak_on_call=payload.speak_on_call,
+        return_audio=payload.return_audio,
+    )

@@ -36,6 +36,27 @@ interface Props {
   balance: number
 }
 
+type DeliveryLike = {
+  sent?: boolean
+  status?: string
+  error?: string | null
+  masked_phone?: string
+  message_id?: string | null
+  needs_24h_unlock?: boolean
+  whatsapp_result?: Record<string, unknown> | null
+  sms_result?: Record<string, unknown> | null
+}
+
+/** Exact, user-readable reason a delivery failed (never a generic "failed"). */
+function deliveryErrorText(d: DeliveryLike | null | undefined): string {
+  if (!d) return 'No delivery result returned by the server — the backend may be offline.'
+  const wa = d.whatsapp_result as { error?: string; error_code?: number | string } | null | undefined
+  const base = d.error || wa?.error || 'Message delivery failed'
+  const code = wa?.error_code ? ` [Meta code ${wa.error_code}]` : ''
+  const unlock = d.needs_24h_unlock ? ' Ask the customer to message your WhatsApp number once, then retry.' : ''
+  return `${base}${code}${unlock}`
+}
+
 function formatCallTime(iso: string | null): string {
   if (!iso) return '—'
   const d = new Date(iso)
@@ -120,6 +141,21 @@ export function KarigarAutoPilotPanel({ karigar, balance }: Props) {
       }
     )
   }, [recipientOptions, recipientPhone, selectedOrder])
+
+  // The dropdown must always contain the active recipient, otherwise it shows the first option
+  // while the header / backend use a different number.
+  const selectOptions = useMemo(() => {
+    const digits = activeRecipient.phone.replace(/\D/g, '').slice(-10)
+    const has = recipientOptions.some((r) => r.phone.replace(/\D/g, '').slice(-10) === digits)
+    return has ? recipientOptions : [activeRecipient, ...recipientOptions]
+  }, [recipientOptions, activeRecipient])
+
+  // Re-sync the recipient whenever the selected order (and its saved customer) changes.
+  useEffect(() => {
+    const next = selectedOrder?.customerPhone || recipientOptions[0]?.phone
+    if (next) setRecipientPhone(next)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedOrder?.no, selectedOrder?.customerPhone])
 
   const [addingNumber, setAddingNumber] = useState(false)
   const [newLabel, setNewLabel] = useState('')
@@ -228,6 +264,23 @@ export function KarigarAutoPilotPanel({ karigar, balance }: Props) {
     }).catch(() => undefined)
   }, [orderNo, orderItem, orderWeight, orderDue, orderWedding, karigar.name, karigar.phone, activeRecipient.label, activeRecipient.phone, channel, autoSend, stage])
 
+  // Poll Auto-Pilot state so background Auto-Send results (success OR failure) are visible in real time.
+  useEffect(() => {
+    let alive = true
+    const tick = () => {
+      fetchAutopilotState(orderNo)
+        .then((st) => {
+          if (alive && st) setAutopilotState(st)
+        })
+        .catch(() => undefined)
+    }
+    const id = window.setInterval(tick, 5000)
+    return () => {
+      alive = false
+      window.clearInterval(id)
+    }
+  }, [orderNo])
+
   const handleSaveNewNumber = () => {
     const cleanPhone = newPhone.trim()
     if (cleanPhone.replace(/\D/g, '').length < 10) return
@@ -284,8 +337,12 @@ export function KarigarAutoPilotPanel({ karigar, balance }: Props) {
     setSending(true)
     setStatusBanner(null)
     try {
-      if (editingMsg && messageDraft.trim()) {
-        const res = await runOpsTask<{ delivery?: { sent?: boolean; error?: string | null; masked_phone?: string } }>(
+      if (activeRecipient.phone.replace(/\D/g, '').length < 10) {
+        setStatusBanner({ ok: false, text: `Invalid customer phone "${activeRecipient.phone}" — enter a valid 10-digit mobile number.` })
+        return
+      }
+      if (messageDraft.trim()) {
+        const res = await runOpsTask<{ delivery?: DeliveryLike }>(
           'customer_work_update',
           {
             order_no: orderNo,
@@ -303,7 +360,7 @@ export function KarigarAutoPilotPanel({ karigar, balance }: Props) {
         if (res.delivery?.sent) {
           setStatusBanner({ ok: true, text: `Customer update sent to ${res.delivery.masked_phone || activeRecipient.phone}` })
         } else {
-          setStatusBanner({ ok: false, text: res.delivery?.error || 'Message delivery failed' })
+          setStatusBanner({ ok: false, text: deliveryErrorText(res.delivery) })
         }
       } else {
         const res = await analyzeAndNotifyAutopilot({
@@ -332,10 +389,7 @@ export function KarigarAutoPilotPanel({ karigar, balance }: Props) {
             text: `Customer update sent via ${channel.toUpperCase()} to ${res.delivery.masked_phone || activeRecipient.phone}`,
           })
         } else {
-          setStatusBanner({
-            ok: false,
-            text: res.delivery?.error || 'Message delivery failed',
-          })
+          setStatusBanner({ ok: false, text: deliveryErrorText(res.delivery) })
         }
       }
     } catch (err) {
@@ -417,14 +471,14 @@ export function KarigarAutoPilotPanel({ karigar, balance }: Props) {
               value={activeRecipient.phone}
               onChange={(e) => {
                 setRecipientPhone(e.target.value)
-                const match = recipientOptions.find((r) => r.phone === e.target.value)
+                const match = selectOptions.find((r) => r.phone === e.target.value)
                 if (match && selectedOrder) {
                   updateOrderCustomer(selectedOrder.no, { customerName: match.label, customerPhone: match.phone })
                 }
               }}
               className="h-10 min-w-0 flex-1 rounded-xl border border-line bg-canvas px-3 text-[13px] font-medium text-ink"
             >
-              {recipientOptions.map((r) => (
+              {selectOptions.map((r) => (
                 <option key={r.phone} value={r.phone}>
                   {r.label} · {r.phone}
                 </option>
@@ -645,6 +699,19 @@ export function KarigarAutoPilotPanel({ karigar, balance }: Props) {
 
         <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0 flex-1">
+            {autopilotState?.delivery && (
+              <p
+                className={cn(
+                  'mb-1.5 text-[11.5px] font-medium',
+                  autopilotState.delivery.sent ? 'text-emerald-700' : 'text-danger',
+                )}
+              >
+                Last delivery ({autopilotState.auto_dispatched ? 'auto' : 'manual'}):{' '}
+                {autopilotState.delivery.sent
+                  ? `sent to ${autopilotState.delivery.masked_phone}${autopilotState.delivery.message_id ? ` · id ${String(autopilotState.delivery.message_id).slice(-10)}` : ''}`
+                  : deliveryErrorText(autopilotState.delivery)}
+              </p>
+            )}
             {statusBanner && (
               <p
                 className={cn(

@@ -107,7 +107,7 @@ export const seedShop: Shop = {
 }
 
 export const seedKarigars: Karigar[] = [
-  { id: 'suresh', name: 'Suresh Das', language: 'Bengali', channel: 'whatsapp', phone: null, thumbEnrolled: true, labourPerGram: LABOUR_PER_GRAM },
+  { id: 'suresh', name: 'Suresh Das', language: 'English', channel: 'whatsapp', phone: null, thumbEnrolled: true, labourPerGram: LABOUR_PER_GRAM },
   { id: 'ramesh', name: 'Ramesh M.', language: 'Hindi', channel: 'sms', phone: null, thumbEnrolled: true, labourPerGram: LABOUR_PER_GRAM },
   { id: 'anil', name: 'Anil P.', language: null, channel: 'voice', phone: null, thumbEnrolled: true, labourPerGram: LABOUR_PER_GRAM },
   { id: 'kalu', name: 'Kalu B.', language: null, channel: 'none', phone: null, thumbEnrolled: true, labourPerGram: LABOUR_PER_GRAM },

@@ -362,6 +362,7 @@ class CreditSafeLyzrBrain:
             rag_memory
             and int(rag_memory.get("matched_calls_count") or 0) > 0
             and (rag_memory.get("last_promised_deadline") or rag_memory.get("last_stated_progress"))
+            and (rag_memory.get("retrieved_calls") or [])
         ):
             name_part = f"{first} " if first else ""
             item_str = str((order_record or {}).get("item") or "work")
@@ -501,11 +502,17 @@ class CreditSafeLyzrBrain:
             r"\b(\d{1,2}(?::\d{2})?\s*(?:am|pm|గంటలకు|बजे))\b",
         )
         latest: Optional[str] = None
+        from app.services.ops_agent.date_extract import extract_delivery_commitment
+
         for turn in turns:
             if turn.get("role") != "caller":
                 continue
             text = str(turn.get("text") or "").strip()
             if not text:
+                continue
+            commitment = extract_delivery_commitment(text)
+            if commitment.get("date"):
+                latest = str(commitment["display"])
                 continue
             for pat in patterns:
                 m = re.search(pat, text, flags=re.IGNORECASE)
@@ -906,6 +913,85 @@ class LocalPiperTts:
             logger.warning("Edge-TTS (%s) failed (%s); falling back to local Piper/say", voice_name, exc)
         self.last_provider = "piper"
         return await asyncio.to_thread(self._synthesize_local_ulaw, cleaned)
+
+    async def synthesize_mp3_async(self, text: str, language: str = "English") -> bytes:
+        """Synthesize natural Edge-TTS MP3 audio for browser playback in the target language."""
+        cleaned = (text or "").strip()
+        if not cleaned:
+            return b""
+        voice_name = resolve_edge_voice_for_language(language)
+        try:
+            return await self._stream_edge_mp3_bytes(cleaned, voice_name)
+        except Exception as exc:
+            logger.warning("Edge-TTS MP3 (%s) failed: %s", voice_name, exc)
+            return b""
+
+
+async def translate_text_async(
+    text: str,
+    source_language: str = "Telugu",
+    target_language: str = "English",
+) -> str:
+    """Translate text immediately from source_language (e.g. Telugu) to target_language (e.g. Bengali)."""
+    cleaned = (text or "").strip()
+    if not cleaned:
+        return ""
+    src_name = normalize_language_name(source_language)
+    tgt_name = normalize_language_name(target_language)
+    if src_name == tgt_name:
+        return cleaned
+
+    src_code = resolve_whisper_language_code(src_name)
+    tgt_code = resolve_whisper_language_code(tgt_name)
+
+    try:
+        import httpx
+
+        async with httpx.AsyncClient(timeout=3.5) as client:
+            resp = await client.get(
+                "https://translate.googleapis.com/translate_a/single",
+                params={
+                    "client": "gtx",
+                    "sl": src_code,
+                    "tl": tgt_code,
+                    "dt": "t",
+                    "q": cleaned,
+                },
+            )
+            if resp.status_code == 200:
+                payload = resp.json()
+                if isinstance(payload, list) and payload and isinstance(payload[0], list):
+                    translated = "".join(
+                        str(seg[0]) for seg in payload[0] if isinstance(seg, list) and seg and seg[0]
+                    ).strip()
+                    if translated:
+                        return translated
+    except Exception as exc:
+        logger.warning("Fast translate (%s->%s) failed: %s", src_code, tgt_code, exc)
+
+    if settings.is_lyzr_configured:
+        try:
+            agent_id = settings.LYZR_AGENT_ID.strip()
+            prompt = (
+                f"Translate ONLY the following {src_name} message into natural spoken {tgt_name} "
+                f"written in native {tgt_name} script. Output ONLY the translated text, nothing else."
+            )
+            resp = await lyzr_voice_service.run_conversation_turn(
+                call_id=f"{agent_id}-translate-{src_code}-{tgt_code}",
+                customer_name="Owner",
+                customer_utterance=cleaned,
+                business_name="KarigarKhata",
+                call_purpose="Live Call Translation",
+                base_prompt=prompt,
+                agent_id_override=agent_id,
+                current_language=tgt_name,
+            )
+            if resp.success and resp.response_text and resp.response_text.strip():
+                return resp.response_text.strip()
+        except Exception as exc:
+            logger.warning("Lyzr translate fallback failed: %s", exc)
+
+    return cleaned
 
 
 class LyzrVoicePipeline:

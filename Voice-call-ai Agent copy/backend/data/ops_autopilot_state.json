@@ -33,29 +33,27 @@
   },
   "#A-118": {
     "order_id": "#A-118",
-    "stage_status": "pre_deadline_sent",
-    "latest_stage": "pre_deadline",
+    "stage_status": "final_customer_update_sent",
+    "latest_stage": "on_deadline",
     "latest_analysis": {
       "work_stage": "not_specified",
       "completion_pct": null,
-      "date_confirmed_in_call": false,
       "on_track_for_deadline": false,
-      "expected_ready_date": null,
+      "expected_ready_date": "2026-12-15",
+      "date_confirmed_in_call": true,
       "wedding_date_risk": true,
-      "extracted_work_facts": "Karigar did not provide any update on current work stage or completion status in this transcript excerpt",
-      "customer_safe_work_summary": "Necklace status awaiting karigar confirmation.",
+      "extracted_work_facts": "No specific work update was spoken in the call.",
+      "customer_safe_work_summary": "Order active with workshop · Expected ready 15 Dec 2026",
       "missing_details": [
-        "current work stage (casting/setting/polishing/finishing)",
-        "completion percentage",
-        "confirmed ready date and time",
-        "explicit acknowledgment of 'tomorrow morning' commitment from previous call"
+        "specific work stage",
+        "completion %"
       ],
-      "owner_private_summary": "CRITICAL: Order #A-118 (132.45g necklace) is OVERDUE as of Dec 13, 2026 (original due: Nov 30, 2026). Wedding date risk HIGH (wedding Dec 2, 2026 — already passed). Karigar Suresh Das gave no verbal response in this transcript. Previous commitment was 'tomorrow morning' but no current stage or time confirmed. Immediate follow-up required to establish actual completion status and expedited delivery plan.",
-      "customer_whatsapp_message": "✨ *KarigarKhata — Live Craftsmanship Update* We're checking the final status of your Necklace (Order #A-118, 132.45g) with Suresh Das right now. We'll confirm your exact pickup time within the hour. Thank you for your patience. _— Team KarigarKhata_\n📅 *Scheduled Due Date:* *30 Nov 2026*",
-      "llm_provider": "lyzr"
+      "owner_private_summary": "[ON DEADLINE] Order #A-118 (Necklace, 10.0g) — Stage: 'not_specified' (% not stated in call). Confirmed ready: 15 Dec 2026. Spoken work update: \"No specific work update was spoken in the call.\". ALERT: Expected 15 Dec 2026 is on/after wedding (02 Dec 2026).",
+      "customer_whatsapp_message": "✨ *KarigarKhata — Delivery Schedule Update*\nNamaste Arun Goud garu 🙏,\nWe just checked in with our artisan on your *Necklace* (10.0g) · Order *#A-118* to ensure the finest finish.\n🔨 *Current Stage:* Careful Handcrafting in Progress\n📅 *Expected Ready:* *15 Dec 2026*\nThank you for your patience — we'll notify you as soon as your piece is ready for pickup.\n_— Team KarigarKhata_",
+      "llm_provider": "deterministic"
     },
-    "owner_private_summary": "CRITICAL: Order #A-118 (132.45g necklace) is OVERDUE as of Dec 13, 2026 (original due: Nov 30, 2026). Wedding date risk HIGH (wedding Dec 2, 2026 — already passed). Karigar Suresh Das gave no verbal response in this transcript. Previous commitment was 'tomorrow morning' but no current stage or time confirmed. Immediate follow-up required to establish actual completion status and expedited delivery plan.",
-    "customer_whatsapp_message": "✨ *KarigarKhata — Live Craftsmanship Update* We're checking the final status of your Necklace (Order #A-118, 132.45g) with Suresh Das right now. We'll confirm your exact pickup time within the hour. Thank you for your patience. _— Team KarigarKhata_\n📅 *Scheduled Due Date:* *30 Nov 2026*",
+    "owner_private_summary": "[ON DEADLINE] Order #A-118 (Necklace, 10.0g) — Stage: 'not_specified' (% not stated in call). Confirmed ready: 15 Dec 2026. Spoken work update: \"No specific work update was spoken in the call.\". ALERT: Expected 15 Dec 2026 is on/after wedding (02 Dec 2026).",
+    "customer_whatsapp_message": "✨ *KarigarKhata — Delivery Schedule Update*\nNamaste Arun Goud garu 🙏,\nWe just checked in with our artisan on your *Necklace* (10.0g) · Order *#A-118* to ensure the finest finish.\n🔨 *Current Stage:* Careful Handcrafting in Progress\n📅 *Expected Ready:* *15 Dec 2026*\nThank you for your patience — we'll notify you as soon as your piece is ready for pickup.\n_— Team KarigarKhata_",
     "delivery": {
       "sent": true,
       "channel": "whatsapp",
@@ -63,24 +61,25 @@
       "status": "sent",
       "masked_phone": "+91 ******8895",
       "gateway_message_id": null,
-      "message_id": "wamid.HBgMOTE3ODkzMDg4ODk1FQIAERgSMTU4QThERjA2RUIyODc3NzI0AA==",
+      "message_id": "wamid.HBgMOTE3ODkzMDg4ODk1FQIAERgSOEU3OEYxMkFFN0M0NEIyQjQ2AA==",
       "needs_24h_unlock": false,
       "sms_result": null,
       "whatsapp_result": {
         "ok": true,
         "provider": "meta_whatsapp_cloud",
-        "message_id": "wamid.HBgMOTE3ODkzMDg4ODk1FQIAERgSMTU4QThERjA2RUIyODc3NzI0AA==",
+        "message_id": "wamid.HBgMOTE3ODkzMDg4ODk1FQIAERgSOEU3OEYxMkFFN0M0NEIyQjQ2AA==",
         "error_code": null,
         "error": null,
-        "needs_24h_unlock": false
+        "needs_24h_unlock": false,
+        "attempts": 1
       },
       "error": null
     },
-    "call_id": "1797162726.12",
+    "call_id": "1797239610.20",
     "transcript_source": "call_logs",
-    "updated_at": "2026-12-13T11:52:38.429328+00:00",
+    "updated_at": "2026-12-14T09:45:17.757598+00:00",
     "auto_dispatched": true,
-    "sent_at": "2026-12-13T11:52:38.428754+00:00",
+    "sent_at": "2026-12-14T09:45:14.034461+00:00",
     "last_dispatch_error": null
   },
   "processed_call_ids": [
@@ -104,38 +103,47 @@
     "1797139486.0",
     "1797139931.4",
     "1797142337.8",
-    "1797162726.12"
+    "1797162726.12",
+    "1797238383.0",
+    "1797238638.4",
+    "1797238910.8",
+    "1797239183.12",
+    "1797239364.16",
+    "1797239610.20",
+    "1797239995.24",
+    "1797240320.28",
+    "1797241454.33"
   ],
   "watch_configs": {
     "#A-118": {
       "order_id": "#A-118",
       "item": "Necklace",
-      "weight_grams": 132.45,
+      "weight_grams": 10.0,
       "due_date": "2026-11-30",
       "wedding_date": "2026-12-02",
       "karigar_name": "Suresh Das",
       "karigar_phone": null,
-      "customer_name": "Arun Sudhaveni",
+      "customer_name": "Arun Goud",
       "customer_phone": "7893088895",
       "channel": "whatsapp",
       "auto_send": true,
       "stage": "pre_deadline",
-      "updated_at": "2026-12-13T11:51:55.131522+00:00"
+      "updated_at": "2026-12-14T09:43:44.400610+00:00"
     },
     "#A-109": {
       "order_id": "#A-109",
       "item": "Bangles (pair)",
-      "weight_grams": 50.0,
+      "weight_grams": 0.5,
       "due_date": "2026-11-24",
       "wedding_date": null,
       "karigar_name": "Anil P.",
       "karigar_phone": null,
-      "customer_name": "Nandini",
-      "customer_phone": "+91 7893088895",
+      "customer_name": "Arun Goud",
+      "customer_phone": "7893088895",
       "channel": "whatsapp",
       "auto_send": true,
-      "stage": "on_deadline",
-      "updated_at": "2026-12-11T21:45:27.019672+00:00"
+      "stage": "pre_deadline",
+      "updated_at": "2026-12-14T09:07:22.668500+00:00"
     },
     "#A-121": {
       "order_id": "#A-121",
@@ -166,30 +174,48 @@
       "auto_send": true,
       "stage": "pre_deadline",
       "updated_at": "2026-12-11T21:53:39.095024+00:00"
+    },
+    "#A-131": {
+      "order_id": "#A-131",
+      "item": "JUMMAks",
+      "weight_grams": 50.0,
+      "due_date": "2026-12-11",
+      "wedding_date": null,
+      "karigar_name": "Arun Goud",
+      "karigar_phone": "7893088895",
+      "customer_name": "Arun Goud",
+      "customer_phone": "7893088895",
+      "channel": "whatsapp",
+      "auto_send": true,
+      "stage": "pre_deadline",
+      "updated_at": "2026-12-14T09:44:11.306454+00:00"
     }
   },
   "#A-109": {
     "order_id": "#A-109",
-    "stage_status": "final_customer_update_sent",
-    "latest_stage": "on_deadline",
+    "stage_status": "pre_deadline_sent",
+    "latest_stage": "pre_deadline",
     "latest_analysis": {
-      "work_stage": "not_specified",
+      "work_stage": "in_progress",
       "completion_pct": null,
-      "on_track_for_deadline": true,
-      "expected_ready_date": "2026-11-24",
-      "date_confirmed_in_call": false,
+      "on_track_for_deadline": false,
+      "expected_ready_date": "2026-12-15",
+      "date_confirmed_in_call": true,
       "wedding_date_risk": false,
-      "extracted_work_facts": "Yeah, my work is too bad. I need to work more on that. I didn't need at least one one at a time. I hope by the next month. End of the next month.",
+      "extracted_work_facts": "That was almost completed now, completed that work. Bye. End of this day or tomorrow morning",
+      "customer_safe_work_summary": "Work progressing well (confirmed by artisan) · Expected ready 15 Dec 2026, morning",
       "missing_details": [
         "specific work stage",
-        "completion %",
-        "confirmed ready date"
+        "completion %"
       ],
-      "owner_private_summary": "[ON DEADLINE] Order #A-109 (Bangles (pair), 50.0g) — Stage: 'not_specified' (% not stated in call). Scheduled due: 24 Nov 2026 (not reconfirmed in call). Karigar said: \"Yeah, my work is too bad. I need to work more on that. I didn't need at least one one at a time. I hope by the next month. End of the next month.\".",
-      "customer_whatsapp_message": "✨ *KarigarKhata — Live Craftsmanship Update*\nNamaste Nandini garu 🙏,\nYour *Bangles (pair)* (50.0g) · Order *#A-109* is active with our workshop.\n🔨 *Work Status:* Order active — a detailed progress update will follow shortly\n📅 *Scheduled Due Date:* *24 Nov 2026*\nThank you for your patience; we'll confirm the exact stage after our next artisan check-in.\n_— Team KarigarKhata_"
+      "owner_private_summary": "[PRE DEADLINE] Order #A-109 (Bangles (pair), 0.5g) — Stage: 'in_progress' (% not stated in call). Confirmed ready: 15 Dec 2026. Spoken work update: \"That was almost completed now, completed that work. Bye. End of this day or tomorrow morning\".",
+      "customer_whatsapp_message": "✨ *KarigarKhata — Delivery Schedule Update*\nNamaste Arun Goud garu 🙏,\nWe just checked in with our artisan on your *Bangles (pair)* (0.5g) · Order *#A-109* to ensure the finest finish.\n🔨 *Current Stage:* Careful Handcrafting in Progress\nThank you for your patience — we'll notify you as soon as your piece is ready for pickup.\n📅 *Expected Ready:* *15 Dec 2026, morning*\n\n_— Team KarigarKhata_",
+      "llm_provider": "deterministic",
+      "confirmed_deadline": "15 Dec 2026, morning",
+      "promised_delivery_date": "15 Dec 2026, morning"
     },
-    "owner_private_summary": "[ON DEADLINE] Order #A-109 (Bangles (pair), 50.0g) — Stage: 'not_specified' (% not stated in call). Scheduled due: 24 Nov 2026 (not reconfirmed in call). Karigar said: \"Yeah, my work is too bad. I need to work more on that. I didn't need at least one one at a time. I hope by the next month. End of the next month.\".",
-    "customer_whatsapp_message": "✨ *KarigarKhata — Live Craftsmanship Update*\nNamaste Nandini garu 🙏,\nYour *Bangles (pair)* (50.0g) · Order *#A-109* is active with our workshop.\n🔨 *Work Status:* Order active — a detailed progress update will follow shortly\n📅 *Scheduled Due Date:* *24 Nov 2026*\nThank you for your patience; we'll confirm the exact stage after our next artisan check-in.\n_— Team KarigarKhata_",
+    "owner_private_summary": "[PRE DEADLINE] Order #A-109 (Bangles (pair), 0.5g) — Stage: 'in_progress' (% not stated in call). Confirmed ready: 15 Dec 2026. Spoken work update: \"That was almost completed now, completed that work. Bye. End of this day or tomorrow morning\".",
+    "customer_whatsapp_message": "✨ *KarigarKhata — Delivery Schedule Update*\nNamaste Arun Goud garu 🙏,\nWe just checked in with our artisan on your *Bangles (pair)* (0.5g) · Order *#A-109* to ensure the finest finish.\n🔨 *Current Stage:* Careful Handcrafting in Progress\nThank you for your patience — we'll notify you as soon as your piece is ready for pickup.\n📅 *Expected Ready:* *15 Dec 2026, morning*\n\n_— Team KarigarKhata_",
     "delivery": {
       "sent": true,
       "channel": "whatsapp",
@@ -197,23 +223,77 @@
       "status": "sent",
       "masked_phone": "+91 ******8895",
       "gateway_message_id": null,
-      "message_id": "wamid.HBgMOTE3ODkzMDg4ODk1FQIAERgSRDdCRDZDREJBQzAxNUEyRDA2AA==",
+      "message_id": "wamid.HBgMOTE3ODkzMDg4ODk1FQIAERgSMzUyRkE1QkY3MjA4ODFDMTYxAA==",
       "needs_24h_unlock": false,
       "sms_result": null,
       "whatsapp_result": {
         "ok": true,
         "provider": "meta_whatsapp_cloud",
-        "message_id": "wamid.HBgMOTE3ODkzMDg4ODk1FQIAERgSRDdCRDZDREJBQzAxNUEyRDA2AA==",
+        "message_id": "wamid.HBgMOTE3ODkzMDg4ODk1FQIAERgSMzUyRkE1QkY3MjA4ODFDMTYxAA==",
         "error_code": null,
         "error": null,
-        "needs_24h_unlock": false
+        "needs_24h_unlock": false,
+        "attempts": 1
       },
       "error": null
     },
-    "call_id": "1797025526.4",
+    "call_id": "1797239183.12",
     "transcript_source": "call_logs",
-    "updated_at": "2026-12-11T21:46:33.679908+00:00",
-    "auto_dispatched": false,
-    "sent_at": "2026-12-11T21:46:33.679127+00:00"
+    "updated_at": "2026-12-14T09:24:05.407028+00:00",
+    "auto_dispatched": true,
+    "sent_at": "2026-12-14T09:24:05.406314+00:00",
+    "last_dispatch_error": null
+  },
+  "#A-131": {
+    "order_id": "#A-131",
+    "stage_status": "final_customer_update_sent",
+    "latest_stage": "on_deadline",
+    "latest_analysis": {
+      "work_stage": "not_specified",
+      "completion_pct": null,
+      "on_track_for_deadline": true,
+      "expected_ready_date": "2026-12-11",
+      "date_confirmed_in_call": false,
+      "wedding_date_risk": false,
+      "extracted_work_facts": "It's completed",
+      "customer_safe_work_summary": "Order active with workshop · Scheduled due 11 Dec 2026",
+      "missing_details": [
+        "specific work stage",
+        "completion %",
+        "confirmed ready date"
+      ],
+      "owner_private_summary": "[ON DEADLINE] Order #A-131 (JUMMAks, 50.0g) — Stage: 'not_specified' (% not stated in call). Scheduled due: 11 Dec 2026 (not reconfirmed in call). Spoken work update: \"It's completed\".",
+      "customer_whatsapp_message": "✨ *KarigarKhata — Live Craftsmanship Update*\nNamaste Arun Goud garu 🙏,\nYour *JUMMAks* (50.0g) · Order *#A-131* is active with our workshop.\n🔨 *Work Status:* Order active — a detailed progress update will follow shortly\n📅 *Scheduled Due Date:* *11 Dec 2026*\nThank you for your patience; we'll confirm the exact stage after our next artisan check-in.\n_— Team KarigarKhata_",
+      "llm_provider": "deterministic"
+    },
+    "owner_private_summary": "[ON DEADLINE] Order #A-131 (JUMMAks, 50.0g) — Stage: 'not_specified' (% not stated in call). Scheduled due: 11 Dec 2026 (not reconfirmed in call). Spoken work update: \"It's completed\".",
+    "customer_whatsapp_message": "✨ *KarigarKhata — Live Craftsmanship Update*\nNamaste Arun Goud garu 🙏,\nYour *JUMMAks* (50.0g) · Order *#A-131* is active with our workshop.\n🔨 *Work Status:* Order active — a detailed progress update will follow shortly\n📅 *Scheduled Due Date:* *11 Dec 2026*\nThank you for your patience; we'll confirm the exact stage after our next artisan check-in.\n_— Team KarigarKhata_",
+    "delivery": {
+      "sent": true,
+      "channel": "whatsapp",
+      "delivery_mode": "meta_whatsapp_cloud",
+      "status": "sent",
+      "masked_phone": "+91 ******8895",
+      "gateway_message_id": null,
+      "message_id": "wamid.HBgMOTE3ODkzMDg4ODk1FQIAERgSODFCQTRCRkZFM0Q0NjdCRjc1AA==",
+      "needs_24h_unlock": false,
+      "sms_result": null,
+      "whatsapp_result": {
+        "ok": true,
+        "provider": "meta_whatsapp_cloud",
+        "message_id": "wamid.HBgMOTE3ODkzMDg4ODk1FQIAERgSODFCQTRCRkZFM0Q0NjdCRjc1AA==",
+        "error_code": null,
+        "error": null,
+        "needs_24h_unlock": false,
+        "attempts": 1
+      },
+      "error": null
+    },
+    "last_dispatch_error": null,
+    "call_id": "1797241454.33",
+    "transcript_source": "call_logs",
+    "auto_dispatched": true,
+    "sent_at": "2026-12-14T09:45:06.505745+00:00",
+    "updated_at": "2026-12-14T09:45:06.506843+00:00"
   }
 }

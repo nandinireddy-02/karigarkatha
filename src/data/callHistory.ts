@@ -37,7 +37,7 @@ const SEED_CALLS: KarigarCallRecord[] = [
     karigarName: 'Suresh Das',
     extension: '1002',
     startedAt: new Date(Date.now() - 1000 * 60 * 60 * 3).toISOString(),
-    context: 'Gold balance: 32.450 g • 1 open job • Language: Bengali',
+    context: 'Gold balance: 32.450 g • 1 open job • Language: English',
     callerTranscript: 'Namaste, necklace polishing is almost done, I will bring it tomorrow morning.',
     aiReply: 'Thank you Suresh ji. I have noted that the necklace will be ready tomorrow morning.',
     turns: 2,

@@ -181,6 +181,17 @@ class MetaWhatsAppClient:
                 "needs_24h_unlock": True,
             }
 
+        if err_code == 131030:
+            return {
+                "ok": False,
+                "provider": "meta_whatsapp_cloud",
+                "message_id": None,
+                "error_code": 131030,
+                "fbtrace_id": fbtrace_id,
+                "error": "Recipient number is not in your Meta test-number allowed list — add it under WhatsApp > API Setup > 'To' and verify it.",
+                "needs_24h_unlock": False,
+            }
+
         if err_code == 190:
             return {
                 "ok": False,

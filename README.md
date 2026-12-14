@@ -124,6 +124,8 @@ Implemented in [`call_memory_rag.py`](Voice-call-ai%20Agent%20copy/backend/app/s
 - **BM25 Parameters:** `k1 = 1.5`, `b = 0.75` over tokenized order IDs (`#a-118`), gram weights (`32.5g`), jewellery nouns (`necklace`, `bangles`, `ring`, etc.), stages (`stone setting`, `polishing`, `casting`, `meenakari`, `soldering`, `finishing`), and ISO/relative deadlines.
 - **Dense Vectors:** Deterministic `192`-dimensional signed feature-hashed word + character-3-gram vectors in pure `numpy` (zero external network dependency, sub-millisecond cosine similarity).
 - **Backward Compatibility:** Automatically recovers Karigar attribution from AI opening turns (`"Namaste <Name>, calling from KarigarKhata"`) when legacy records were saved as `"Local Caller"`.
+- **Exact Identity & Order Isolation:** Matches by exact phone digits first (falling back to name only without phone) and scopes to `order_id` when provided so fresh calls never pull stale `"last call you mentioned…"` prompts.
+- **Verified Live Check (`GET /api/karigar-voice/rag-memory`):** Confirmed active on `:8000` with `total_indexed_calls: 30`, `matched_calls_count: 4` (for `Arun Goud` / `#A-131`), `delay_count: 1`, and `latency_ms: 48.14`.
 
 </details>
 
@@ -155,11 +157,12 @@ flowchart TD
 
 ## 🎙 Voice AI & Autonomous Ops Pipeline
 
-1. **Real-Time Voice Call Agent (`karigar_voice.py`, `rtp_bridge.py`, `lyzr_voice_pipeline.py`):**
-   - Supports **English, Hindi, Telugu, Bengali, Tamil** (native-script responses + `Edge-TTS` voice mapping + `Faster-Whisper` STT).
+1. **Real-Time Voice Call Agent & Live Translator (`karigar_voice.py`, `rtp_bridge.py`, `lyzr_voice_pipeline.py`, `LiveVoiceTranslator.tsx`):**
+   - Supports **English, Hindi, Telugu, Bengali, Tamil, Marathi, Gujarati, Kannada** (native-script responses + `Edge-TTS` voice mapping + `Faster-Whisper` STT).
+   - **Live Owner Voice Translator (`Telugu → Karigar Language`):** Speak or type in Telugu (or any language) in `KarigarVoiceCallPanel` / `VoiceAiAgentPage`; `POST /api/karigar-voice/translate-speak` immediately translates and injects natural spoken audio into the active SIP/RTP call + plays a browser voice preview.
    - Deterministic `[COORDINATOR STAGE 1–3]` prompt directives ensure the AI never asks how much gold a Karigar holds (already known from the ledger) and triggers `[END_CALL]` automatic ARI hangup once stage + ready date are confirmed.
-2. **2-Second Call-to-WhatsApp Auto-Dispatcher (`autonomous_loop.py`, `call_analyzer.py`):**
-   - Strictly grounded extraction (`not_specified` when omitted — zero hallucination); dispatches localized WhatsApp/SMS customer updates automatically.
+2. **2-Second Call-to-WhatsApp Auto-Dispatcher (`autonomous_loop.py`, `call_analyzer.py`, `date_extract.py`):**
+   - Reads AES-256-GCM encrypted `call_logs.json` via `load_secure_json`, extracts exact promised dates/times (including Telugu, Hindi, and Bengali date phrases), and dispatches localized WhatsApp/SMS customer updates automatically.
 3. **Auto-Synced Order Progress Cards (`GET /api/ops-agent/order-progress`, `DeadlinesPage.tsx`):**
    - Hydrates Order cards with live AI stage/completion badges (`Polishing · 85%`), confirmed ready dates, and `Delay xN` risk pills.
 4. **9:00 AM IST Owner Morning Briefing (`morning_briefing.py`, `scheduler.py`, `HomePage.tsx`):**
@@ -177,7 +180,7 @@ flowchart TD
 | `/app/setup` | `SetupWizard` | 4-step shop plan, Counter Box (`KB-0042`), simulated RS232 scale & thumb enrollment |
 | `/app/handover/*` | `HandoverHome`, `GiveGold`, `ReceivePiece` | Desktop Give Gold / Receive Piece with `LiveScalePanel`, `ThumbPanel`, `checkReturn()` wastage check |
 | `/app/deadlines` · `/app/orders/:id` | `DeadlinesPage`, `Screen32`–`34` | Risk-sorted orders, live AI progress & `Delay xN` pills, wedding risk resolution |
-| `/app/people` · `/app/karigars/:id` | `PeoplePage`, `KarigarProfile` | Per-Karigar **Auto-Pilot**, **Call History** (`Decrypt & Play Audio` signed streaming), SHA-256 ledger |
+| `/app/people` · `/app/karigars/:id` | `PeoplePage`, `KarigarProfile`, `AssignGoldPanel` | Direct **Assign Gold** drawer, per-Karigar **Auto-Pilot**, **Call History** (`Decrypt & Play Audio` signed streaming), SHA-256 ledger |
 | `/app/accounts` · `/app/accounts/:id` | `AccountsPage`, `SettlementDetailPage` | `MonthBill`, Android SMS OTP verification, **1-Tap Download PDF & Send on WhatsApp** |
 | `/app/ops-agent` · `/app/voice-ai` | `OpsAgentPage`, `VoiceAiAgentPage` | Multi-Task Ops console, 149-entry audit trail, live RTP/ARI Voice AI monitor |
 | `/app/settings` · `/app/owner-profile` | `SettingsScreen`, `OwnerProfilePage` | Dark/Light mode, 8 languages, Change Vault PIN, Lock Vault, `.kkvault` Google Drive backup export |
@@ -191,7 +194,7 @@ flowchart TD
 | Group | Endpoints | Protection |
 | :--- | :--- | :--- |
 | **Vault Auth** | `GET /api/auth/status`, `POST /api/auth/login` (`pin` or `email`/`password`), `POST /api/auth/change-pin` | Public (`status`/`login`), `Bearer JWT` (`change-pin`) |
-| **Voice & RAG** | `POST /api/karigar-voice/local-call`, `GET /api/karigar-voice/rtp-stats`, `GET/POST /api/karigar-voice/call-logs`, `GET /api/karigar-voice/rag-memory`, `POST /api/karigar-voice/rag-reindex` | `Bearer JWT` + Rate Limit |
+| **Voice & RAG** | `POST /api/karigar-voice/local-call`, `POST /api/karigar-voice/translate-speak`, `GET /api/karigar-voice/rtp-stats`, `GET/POST /api/karigar-voice/call-logs`, `GET /api/karigar-voice/rag-memory`, `POST /api/karigar-voice/rag-reindex` | `Bearer JWT` + Rate Limit |
 | **Ops Agent & PDF** | `GET /api/ops-agent/status`, `GET /api/ops-agent/audit`, `GET /api/ops-agent/order-progress`, `POST /api/ops-agent/morning-briefing/send`, `POST /api/ops-agent/settlement/statement`, `GET /api/ops-agent/settlement/statement/{filename}`, `POST /api/ops-agent/autopilot/*` | `Bearer JWT` + Rate Limit |
 | **SMS OTP** | `GET /api/otp/status`, `POST /api/otp/send`, `POST /api/otp/verify`, `GET /api/otp/audit` | `Bearer JWT` (`5/min` Rate Limit) |
 | **Encrypted Vault** | `GET /api/vault/state`, `PUT /api/vault/state`, `POST /api/vault/backup-bundle` | `Bearer JWT` |
@@ -225,6 +228,7 @@ cd "Voice-call-ai Agent copy/backend"
   tests/test_security_vault.py \
   tests/test_new_features.py \
   tests/test_call_rag.py \
+  tests/test_call_fixes.py \
   tests/test_voice_pipeline.py \
   tests/test_ops_agent.py \
   tests/test_otp_service.py \

@@ -20,6 +20,7 @@ import { useAppStore } from '../data/store'
 import { cn } from '../lib/cn'
 import { grams } from '../lib/format'
 import { timing } from '../theme/tokens'
+import { AssignGoldPanel } from './AssignGoldPanel'
 import { KarigarForm } from './KarigarForm'
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
@@ -36,6 +37,13 @@ export function PeoplePage() {
   const [query, setQuery] = useState(searchParams.get('q') ?? '')
   const [adding, setAdding] = useState(false)
   const [added, setAdded] = useState<{ id: string; name: string } | null>(null)
+  const [assigningTo, setAssigningTo] = useState<Karigar | null>(null)
+  const [assignedNotice, setAssignedNotice] = useState<{
+    karigarId: string
+    karigarName: string
+    orderNo: string
+    grams: number
+  } | null>(null)
   const [callingId, setCallingId] = useState<string | null>(null)
   const [activeCall, setActiveCall] = useState<{
     recordId: string
@@ -173,6 +181,30 @@ export function PeoplePage() {
 
       <AnimatePresence>
         {added && (
+          <motion.div
+            role="status"
+            initial={{ opacity: 0, y: -6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-success-border bg-success-tint px-4 py-3 text-[14px] font-semibold text-success"
+          >
+            <span>
+              {added.name} added · gold account opened at {grams(0)}
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                const k = karigars.find((item) => item.id === added.id)
+                if (k) setAssigningTo(k)
+              }}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-[12px] font-semibold text-white transition-colors hover:bg-primary-dark"
+            >
+              <Coins className="size-3.5" aria-hidden="true" />
+              Assign gold now
+            </button>
+          </motion.div>
+        )}
+        {assignedNotice && (
           <motion.p
             role="status"
             initial={{ opacity: 0, y: -6 }}
@@ -180,7 +212,8 @@ export function PeoplePage() {
             exit={{ opacity: 0 }}
             className="rounded-xl border border-success-border bg-success-tint px-4 py-3 text-[14px] font-semibold text-success"
           >
-            {added.name} added · gold account opened at {grams(0)}
+            {grams(assignedNotice.grams)} gold assigned to {assignedNotice.karigarName} · Order{' '}
+            {assignedNotice.orderNo}
           </motion.p>
         )}
       </AnimatePresence>
@@ -251,6 +284,14 @@ export function PeoplePage() {
                   </td>
                   <td className="px-5 py-4 align-middle text-right">
                     <div className="inline-flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setAssigningTo(k)}
+                        className="inline-flex items-center gap-1 rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-[12px] font-semibold text-[#B45309] transition hover:bg-amber-100"
+                      >
+                        <Coins className="size-3.5" aria-hidden="true" />
+                        Assign Gold
+                      </button>
                       <KarigarAiCallButton
                         calling={callingId === k.id}
                         active={activeCall?.karigar.id === k.id}
@@ -290,6 +331,22 @@ export function PeoplePage() {
           setAdding(false)
           setQuery('')
           setAdded(k)
+          setAssignedNotice(null)
+        }}
+      />
+
+      <AssignGoldPanel
+        karigar={assigningTo}
+        onClose={() => setAssigningTo(null)}
+        onAssigned={({ karigar, orderNo, grams: g }) => {
+          setAssigningTo(null)
+          setAdded(null)
+          setAssignedNotice({
+            karigarId: karigar.id,
+            karigarName: karigar.name,
+            orderNo,
+            grams: g,
+          })
         }}
       />
     </div>

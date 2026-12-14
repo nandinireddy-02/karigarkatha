@@ -567,19 +567,24 @@ class CallMemoryRAG:
 
         total_indexed = len(all_calls)
 
-        # Layer 2: Strict metadata isolation by karigar_phone OR karigar_name
+        # Layer 2: Strict metadata isolation by exact karigar identity.
+        # Phone is authoritative when both sides have one; name is only used when a phone is unavailable.
+        # Never fall back to calls of other karigars.
         isolated_calls: List[Dict[str, Any]] = []
-        for card in all_calls:
-            c_phone = _normalize_phone_last10(card.get("karigar_phone"))
-            c_name = card.get("karigar_name")
-            phone_match = bool(norm_phone and c_phone and norm_phone == c_phone)
-            name_match = _names_match(karigar_name, c_name)
-            if norm_phone and c_phone:
-                if phone_match or name_match:
+        if norm_phone or (karigar_name and str(karigar_name).strip()):
+            for card in all_calls:
+                c_phone = _normalize_phone_last10(card.get("karigar_phone"))
+                if norm_phone and c_phone:
+                    if norm_phone == c_phone:
+                        isolated_calls.append(card)
+                elif _names_match(karigar_name, card.get("karigar_name")):
                     isolated_calls.append(card)
-            elif karigar_name:
-                if name_match:
-                    isolated_calls.append(card)
+
+        # A different order is a fresh conversation: only reference prior calls for the same order.
+        if norm_order:
+            isolated_calls = [
+                c for c in isolated_calls if _normalize_order_id(c.get("order_id")) == norm_order
+            ]
 
         if not isolated_calls:
             latency_ms = round((time.perf_counter() - t0) * 1000.0, 2)
@@ -697,8 +702,6 @@ class CallMemoryRAG:
             last_stated_progress = str(last_stage)
         elif last_pct is not None:
             last_stated_progress = f"{last_pct}% completed"
-        elif newest.get("summary"):
-            last_stated_progress = str(newest["summary"])[:100]
 
         deadlines = [c["promised_deadline"] for c in progression_calls if c.get("promised_deadline")]
         last_promised_deadline = deadlines[-1] if deadlines else None

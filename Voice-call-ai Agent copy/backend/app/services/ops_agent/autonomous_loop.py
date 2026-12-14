@@ -142,8 +142,10 @@ def _read_call_logs_raw() -> List[Dict[str, Any]]:
     if not CALL_LOGS_FILE.exists():
         return []
     try:
-        raw = json.loads(CALL_LOGS_FILE.read_text(encoding="utf-8"))
-        calls = raw if isinstance(raw, list) else raw.get("calls", [])
+        from app.services.security.vault_crypto import load_secure_json
+
+        raw = load_secure_json(CALL_LOGS_FILE, [])
+        calls = raw if isinstance(raw, list) else (raw.get("calls", []) if isinstance(raw, dict) else [])
         return [c for c in calls if isinstance(c, dict)]
     except Exception:
         return []
@@ -273,10 +275,12 @@ async def analyze_and_notify(payload: Dict[str, Any]) -> Dict[str, Any]:
                 "audit": None,
             }
         transcript = str(resolved["transcript"])
+        logged_deadline = str(resolved.get("confirmed_deadline") or "")
         call_id = resolved.get("call_id")
         transcript_source = "call_logs"
 
     order_context = {
+        "confirmed_deadline": locals().get("logged_deadline", ""),
         "order_id": order_id,
         "item": payload.get("item") or payload.get("item_name") or "Jewellery piece",
         "weight_grams": payload.get("weight_grams") or payload.get("gold_grams") or 0.0,
@@ -321,7 +325,11 @@ async def analyze_and_notify(payload: Dict[str, Any]) -> Dict[str, Any]:
         send_live=True,
     )
 
-    stage_status = "final_customer_update_sent" if stage == "on_deadline" else "pre_deadline_sent"
+    if delivery.get("sent"):
+        stage_status = "final_customer_update_sent" if stage == "on_deadline" else "pre_deadline_sent"
+    else:
+        # Never claim "sent" when the gateway rejected / skipped the message.
+        stage_status = "dispatch_failed"
     auto_dispatched = bool(payload.get("auto_dispatched", False))
     sent_at = _utc_now_iso() if delivery.get("sent") else None
     last_dispatch_error = None if delivery.get("sent") else (delivery.get("error") or "Delivery failed")
