@@ -93,6 +93,39 @@ class OpsAuditStore:
         _store.write_json(self.path, items)
         return entry
 
+    _DELIVERY_RANK = {"sent": 1, "delivered": 2, "read": 3, "failed": 3}
+
+    def update_delivery(
+        self,
+        message_id: str,
+        delivery_status: str,
+        *,
+        timestamp: Optional[str] = None,
+        error: Optional[str] = None,
+    ) -> bool:
+        """Apply a WhatsApp webhook status to the audit row with this wamid (never downgrades)."""
+        rank = self._DELIVERY_RANK.get(delivery_status)
+        if not message_id or rank is None:
+            return False
+        with _store._lock:
+            items = _store.read_json(self.path, [])
+            if not isinstance(items, list):
+                return False
+            for entry in reversed(items):
+                if entry.get("message_id") != message_id:
+                    continue
+                current = self._DELIVERY_RANK.get(str(entry.get("delivery_status") or ""), 0)
+                if rank < current or (rank == current and delivery_status == entry.get("delivery_status")):
+                    return True  # duplicate / out-of-order event: already recorded
+                entry["delivery_status"] = delivery_status
+                entry["delivery_updated_at"] = timestamp or _utc_now_iso()
+                if delivery_status == "failed":
+                    entry["status"] = "failed"
+                    entry["delivery_error"] = (error or "")[:200]
+                _store.write_json(self.path, items)
+                return True
+        return False
+
     def list_recent(self, limit: int = 50) -> List[Dict[str, Any]]:
         items = _store.read_json(self.path, [])
         if not isinstance(items, list):
@@ -183,6 +216,33 @@ class SchedulerJobsStore:
             state["lead_days"] = max(1, min(14, int(lead_days)))
         _store.write_json(self.path, state)
         return state
+
+    _MAX_BRIEFING_ATTEMPTS = 3
+
+    def claim_briefing(self, day: str) -> bool:
+        """Reserve today's briefing send. False if already sent or retry budget used (survives restarts)."""
+        with _store._lock:
+            state = self.read_state()
+            b = state.get("briefing") or {}
+            if b.get("date") == day:
+                if b.get("status") == "sent" or int(b.get("attempts", 0)) >= self._MAX_BRIEFING_ATTEMPTS:
+                    return False
+                b["attempts"] = int(b.get("attempts", 0)) + 1
+            else:
+                b = {"date": day, "status": "pending", "attempts": 1}
+            state["briefing"] = b
+            _store.write_json(self.path, state)
+            return True
+
+    def finish_briefing(self, day: str, ok: bool) -> None:
+        with _store._lock:
+            state = self.read_state()
+            b = state.get("briefing") or {}
+            if b.get("date") == day:
+                b["status"] = "sent" if ok else "pending"
+                b["updated_at"] = _utc_now_iso()
+                state["briefing"] = b
+                _store.write_json(self.path, state)
 
     def record_run(self, summary: Dict[str, Any], lead_days: Optional[int] = None) -> Dict[str, Any]:
         state = self.read_state()

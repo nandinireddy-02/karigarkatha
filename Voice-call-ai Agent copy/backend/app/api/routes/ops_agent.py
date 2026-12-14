@@ -1,8 +1,12 @@
 from __future__ import annotations
 
+import hashlib
+import hmac
+import logging
+import os
 import re
 from typing import Any, Dict, List, Optional
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel
 
 from app.core.security_guard import require_owner_auth
@@ -38,6 +42,8 @@ from app.services.ops_agent.models import (
 from app.services.ops_agent.scheduler import ops_daily_scheduler
 from app.services.ops_agent.whatsapp_client import send_whatsapp_document, whatsapp_client
 from app.services.otp.sms_gateway import mask_phone, normalize_indian_phone, sms_gateway_client
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(
     prefix="/ops-agent",
@@ -359,6 +365,56 @@ async def create_and_send_settlement_statement(payload: SettlementStatementReque
         "whatsapp_message_id": whatsapp_message_id,
         "whatsapp_error": whatsapp_error,
     }
+
+
+@router.get("/whatsapp/webhook")
+def whatsapp_webhook_verify(
+    mode: str = Query("", alias="hub.mode"),
+    token: str = Query("", alias="hub.verify_token"),
+    challenge: str = Query("", alias="hub.challenge"),
+) -> Response:
+    """Meta subscription handshake. Set WHATSAPP_VERIFY_TOKEN in the environment."""
+    expected = (os.getenv("WHATSAPP_VERIFY_TOKEN") or "").strip()
+    if mode == "subscribe" and expected and hmac.compare_digest(token, expected):
+        return Response(content=challenge, media_type="text/plain")
+    raise HTTPException(status_code=403, detail="Webhook verification failed")
+
+
+@router.post("/whatsapp/webhook")
+async def whatsapp_webhook_events(request: Request) -> dict:
+    """Receive Meta delivery receipts (sent/delivered/read/failed) and record them in the audit log."""
+    secret = (os.getenv("WHATSAPP_APP_SECRET") or "").strip()
+    if not secret:
+        raise HTTPException(status_code=503, detail="WHATSAPP_APP_SECRET is not configured")
+    raw = await request.body()
+    expected_sig = "sha256=" + hmac.new(secret.encode(), raw, hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(expected_sig, request.headers.get("x-hub-signature-256", "")):
+        raise HTTPException(status_code=403, detail="Invalid webhook signature")
+
+    try:
+        body = await request.json()
+    except Exception:
+        return {"ok": True, "updated": 0}  # ack so Meta does not retry a malformed body forever
+
+    updated = 0
+    for entry in (body.get("entry") or []) if isinstance(body, dict) else []:
+        for change in entry.get("changes") or []:
+            for st in (change.get("value") or {}).get("statuses") or []:
+                err = (st.get("errors") or [{}])[0]
+                err_text = f"{err.get('code')}: {err.get('title') or err.get('message') or ''}" if err.get("code") else None
+                if st.get("status") == "failed":
+                    logger.warning("WhatsApp delivery failed wamid=%s error=%s", st.get("id"), err_text)
+                ts = st.get("timestamp")
+                iso = None
+                if ts and str(ts).isdigit():
+                    from datetime import datetime, timezone
+
+                    iso = datetime.fromtimestamp(int(ts), tz=timezone.utc).isoformat()
+                if ops_audit_store.update_delivery(
+                    str(st.get("id") or ""), str(st.get("status") or ""), timestamp=iso, error=err_text
+                ):
+                    updated += 1
+    return {"ok": True, "updated": updated}
 
 
 @router.get("/settlement/statement/{filename}")

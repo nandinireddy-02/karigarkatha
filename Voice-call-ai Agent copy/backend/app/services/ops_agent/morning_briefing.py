@@ -172,6 +172,7 @@ async def generate_and_send_morning_briefing(
         "dry_run": False,
         "sent": bool(res.get("ok")),
         "delivery_mode": delivery_mode,
+        "content_delivered": bool(res.get("ok")) and delivery_mode == "text",
         "message": message,
         "message_id": res.get("message_id"),
         "error": res.get("error"),

@@ -181,6 +181,28 @@ class OpsDailyScheduler:
         scheduler_jobs_store.record_run(summary, lead_days=effective_lead)
         return summary
 
+    async def _send_daily_briefing(self, today_key: str) -> None:
+        """Send the 9 AM briefing at most once per IST day, persisted so restarts never double-send."""
+        owner_phone = (os.getenv("OWNER_WHATSAPP_PHONE") or "").strip()
+        if not owner_phone:
+            self._last_briefing_date = today_key
+            logger.info("OWNER_WHATSAPP_PHONE not set; skipping scheduled morning briefing.")
+            return
+        if not scheduler_jobs_store.claim_briefing(today_key):
+            self._last_briefing_date = today_key
+            return
+        from app.services.ops_agent.morning_briefing import generate_and_send_morning_briefing
+
+        ok = False
+        try:
+            res = await generate_and_send_morning_briefing(owner_phone=owner_phone, dry_run=False)
+            ok = bool(res.get("ok"))
+        finally:
+            scheduler_jobs_store.finish_briefing(today_key, ok)
+        if ok:
+            self._last_briefing_date = today_key
+        # On failure the next 60s tick retries until the persisted attempt budget is spent.
+
     async def _loop(self) -> None:
         ist = timezone(timedelta(hours=5, minutes=30))
         while self._running:
@@ -192,10 +214,7 @@ class OpsDailyScheduler:
                 today_key = now_ist.date().isoformat()
                 # Daily 09:00 AM IST Morning Briefing trigger (once per calendar day)
                 if now_ist.hour == 9 and self._last_briefing_date != today_key:
-                    self._last_briefing_date = today_key
-                    from app.services.ops_agent.morning_briefing import generate_and_send_morning_briefing
-
-                    await generate_and_send_morning_briefing(dry_run=True)
+                    await self._send_daily_briefing(today_key)
                 if now_ist.minute == 0 and now_ist.hour % 6 == 0:
                     await self.run_now(send_real_sms=False)
             except asyncio.CancelledError:

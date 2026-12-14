@@ -26,5 +26,19 @@
     "consent_token": null,
     "consent_masked_phone": null,
     "updated_at": "2026-12-14T05:53:58.919573+00:00"
+  },
+  "k1": {
+    "karigar_id": "k1",
+    "karigar_name": "k1",
+    "jobs_done": 0,
+    "on_time_pct": 100.0,
+    "avg_wastage_pct": 0.0,
+    "flags": 0,
+    "notes": "",
+    "consent_granted": false,
+    "consent_verified_at": null,
+    "consent_token": null,
+    "consent_masked_phone": null,
+    "updated_at": "2026-12-14T06:59:46.371376+00:00"
   }
 }

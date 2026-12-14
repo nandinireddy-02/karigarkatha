@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import logging
 import os
 from pathlib import Path
@@ -13,6 +14,17 @@ from app.core.config import settings
 logger = logging.getLogger(__name__)
 
 _PLACEHOLDER_MARKERS = ("your_", "changeme", "placeholder", "<", ">", "xxx")
+
+# Retry policy for transient Meta failures (HTTP 5xx / timeouts / network errors).
+_MAX_ATTEMPTS = 3
+_BACKOFF_BASE_S = 1.0
+_BACKOFF_CAP_S = 4.0
+# 4xx errors are never retried. 131047/131026 mean the 24h window is closed (template needed).
+_WINDOW_CLOSED_CODES = (131047, 131026)
+
+
+def _backoff_delay(attempt: int) -> float:
+    return min(_BACKOFF_CAP_S, _BACKOFF_BASE_S * (2 ** (attempt - 1)))
 
 
 def normalize_whatsapp_phone(phone: str) -> str:
@@ -79,27 +91,49 @@ class MetaWhatsAppClient:
             "Content-Type": "application/json",
         }
 
-        try:
-            async with httpx.AsyncClient(timeout=15.0) as client:
-                resp = await client.post(self._endpoint(), json=payload, headers=headers)
-        except httpx.TimeoutException:
-            return {
-                "ok": False,
-                "provider": "meta_whatsapp_cloud",
-                "message_id": None,
-                "error_code": None,
-                "error": "WhatsApp Cloud API timed out. Please try again.",
-                "needs_24h_unlock": False,
-            }
-        except httpx.HTTPError as exc:
-            return {
-                "ok": False,
-                "provider": "meta_whatsapp_cloud",
-                "message_id": None,
-                "error_code": None,
-                "error": f"WhatsApp network error: {type(exc).__name__}",
-                "needs_24h_unlock": False,
-            }
+        resp = None
+        transport_error: Optional[Dict[str, Any]] = None
+        for attempt in range(1, _MAX_ATTEMPTS + 1):
+            transport_error = None
+            try:
+                async with httpx.AsyncClient(timeout=15.0) as client:
+                    resp = await client.post(self._endpoint(), json=payload, headers=headers)
+            except httpx.TimeoutException:
+                resp = None
+                transport_error = {
+                    "ok": False,
+                    "provider": "meta_whatsapp_cloud",
+                    "message_id": None,
+                    "error_code": None,
+                    "error": "WhatsApp Cloud API timed out. Please try again.",
+                    "needs_24h_unlock": False,
+                }
+            except httpx.HTTPError as exc:
+                resp = None
+                transport_error = {
+                    "ok": False,
+                    "provider": "meta_whatsapp_cloud",
+                    "message_id": None,
+                    "error_code": None,
+                    "error": f"WhatsApp network error: {type(exc).__name__}",
+                    "needs_24h_unlock": False,
+                }
+            retryable = transport_error is not None or (resp is not None and resp.status_code >= 500)
+            if not retryable or attempt == _MAX_ATTEMPTS:
+                break
+            delay = _backoff_delay(attempt)
+            logger.warning(
+                "Meta WhatsApp transient failure (attempt %s/%s, status=%s); retrying in %.1fs",
+                attempt,
+                _MAX_ATTEMPTS,
+                getattr(resp, "status_code", "transport"),
+                delay,
+            )
+            await asyncio.sleep(delay)
+
+        if transport_error is not None:
+            return {**transport_error, "attempts": attempt}
+        assert resp is not None
 
         data: Dict[str, Any] = {}
         try:
@@ -119,18 +153,30 @@ class MetaWhatsAppClient:
                 "error_code": None,
                 "error": None,
                 "needs_24h_unlock": False,
+                "attempts": attempt,
             }
 
         err_obj = data.get("error") if isinstance(data.get("error"), dict) else {}
         err_code: Optional[int] = err_obj.get("code")
+        fbtrace_id = err_obj.get("fbtrace_id")
+        err_details = (err_obj.get("error_data") or {}).get("details") if isinstance(err_obj.get("error_data"), dict) else None
         raw_msg = str(err_obj.get("message") or f"HTTP {resp.status_code}")
 
-        if err_code in (131047, 131000):
+        logger.warning(
+            "Meta WhatsApp API error code=%s status=%s fbtrace_id=%s details=%s",
+            err_code,
+            resp.status_code,
+            fbtrace_id,
+            err_details,
+        )
+
+        if err_code in _WINDOW_CLOSED_CODES:
             return {
                 "ok": False,
                 "provider": "meta_whatsapp_cloud",
                 "message_id": None,
                 "error_code": err_code,
+                "fbtrace_id": fbtrace_id,
                 "error": "24-hour WhatsApp window closed — reply 'Hi' once to your Meta test number or send the unlock template first.",
                 "needs_24h_unlock": True,
             }
@@ -141,18 +187,21 @@ class MetaWhatsAppClient:
                 "provider": "meta_whatsapp_cloud",
                 "message_id": None,
                 "error_code": 190,
+                "fbtrace_id": fbtrace_id,
                 "error": "WhatsApp access token expired — refresh WHATSAPP_ACCESS_TOKEN in backend/.env",
                 "needs_24h_unlock": False,
             }
 
-        logger.warning("Meta WhatsApp API error code=%s status=%s", err_code, resp.status_code)
         return {
             "ok": False,
             "provider": "meta_whatsapp_cloud",
             "message_id": None,
             "error_code": err_code,
-            "error": f"WhatsApp error ({err_code or resp.status_code}): {raw_msg[:180]}",
+            "fbtrace_id": fbtrace_id,
+            "error": f"WhatsApp error ({err_code or resp.status_code}): {raw_msg[:180]}"
+            + (" — generic Meta error; check the access token is valid/permanent." if err_code == 131000 else ""),
             "needs_24h_unlock": False,
+            "attempts": attempt,
         }
 
     async def send_text(self, to_phone: str, body: str) -> Dict[str, Any]:
@@ -240,21 +289,42 @@ class MetaWhatsAppClient:
 
                 pdf_bytes = decrypt_file_bytes(Path(pdf_path))
                 headers = {"Authorization": f"Bearer {self._token()}"}
-                async with httpx.AsyncClient(timeout=20.0) as client:
-                    upload_resp = await client.post(
-                        self._media_endpoint(),
-                        headers=headers,
-                        data={"messaging_product": "whatsapp", "type": "application/pdf"},
-                        files={"file": (filename, pdf_bytes, "application/pdf")},
-                    )
-                if 200 <= upload_resp.status_code < 300:
+                upload_resp = None
+                for attempt in range(1, _MAX_ATTEMPTS + 1):
+                    try:
+                        async with httpx.AsyncClient(timeout=20.0) as client:
+                            upload_resp = await client.post(
+                                self._media_endpoint(),
+                                headers=headers,
+                                data={"messaging_product": "whatsapp", "type": "application/pdf"},
+                                files={"file": (filename, pdf_bytes, "application/pdf")},
+                            )
+                    except httpx.HTTPError:
+                        upload_resp = None
+                    if upload_resp is not None and upload_resp.status_code < 500:
+                        break
+                    if attempt < _MAX_ATTEMPTS:
+                        await asyncio.sleep(_backoff_delay(attempt))
+                if upload_resp is None:
+                    upload_error = "Meta media upload failed (network error)"
+                elif 200 <= upload_resp.status_code < 300:
                     parsed = upload_resp.json()
                     if isinstance(parsed, dict) and parsed.get("id"):
                         media_id = str(parsed["id"])
                     else:
                         upload_error = "Meta media upload returned no media id"
                 else:
-                    upload_error = f"Meta media upload failed ({upload_resp.status_code})"
+                    try:
+                        err = (upload_resp.json() or {}).get("error") or {}
+                    except Exception:
+                        err = {}
+                    logger.warning(
+                        "Meta media upload failed status=%s code=%s fbtrace_id=%s",
+                        upload_resp.status_code,
+                        err.get("code"),
+                        err.get("fbtrace_id"),
+                    )
+                    upload_error = f"Meta media upload failed ({upload_resp.status_code}, code {err.get('code')})"
             except Exception as exc:
                 upload_error = f"Meta media upload error: {type(exc).__name__}"
 
