@@ -76,7 +76,7 @@ export function SettingsScreen() {
           </div>
         </div>
 
-        <div role="radiogroup" aria-label="App language" className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div role="radiogroup" aria-label="App language" data-no-translate="true" className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {appLanguages.map((l) => {
             const isSelected = l.code === selected
             return (

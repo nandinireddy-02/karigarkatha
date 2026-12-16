@@ -422,7 +422,7 @@ export function SaaSLayout({ children }: { children: ReactNode }) {
             </button>
 
             {/* App Language Switcher */}
-            <div ref={langPop.ref} className="relative">
+            <div ref={langPop.ref} data-no-translate="true" className="relative">
               <button
                 type="button"
                 aria-label="App language"
