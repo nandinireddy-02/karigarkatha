@@ -4,6 +4,9 @@ import { sendSmsOtp, verifySmsOtp } from '../services/otpApi'
 
 const RESEND_AFTER_S = 30
 
+/** Temporary toggle to bypass SMS OTP on sign-in / sign-up. Set to false to re-enable OTP. */
+export const BYPASS_AUTH_OTP = true
+
 /** Indian mobile: 10 digits starting 6–9. */
 export function mobileError(digits: string): string | null {
   if (digits.length === 0) return 'Enter your mobile number'

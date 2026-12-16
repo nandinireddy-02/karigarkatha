@@ -25,7 +25,7 @@
     "consent_verified_at": null,
     "consent_token": null,
     "consent_masked_phone": null,
-    "updated_at": "2026-12-14T09:43:41.680473+00:00"
+    "updated_at": "2026-12-16T14:21:53.329590+00:00"
   },
   "k1": {
     "karigar_id": "k1",
@@ -81,6 +81,6 @@
     "consent_verified_at": null,
     "consent_token": null,
     "consent_masked_phone": null,
-    "updated_at": "2026-12-14T09:44:09.420921+00:00"
+    "updated_at": "2026-12-16T14:24:07.445985+00:00"
   }
 }

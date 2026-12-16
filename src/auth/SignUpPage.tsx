@@ -11,7 +11,7 @@ import { timing } from '../theme/tokens'
 import { AuthLayout, OtpBlock, StepTag } from './AuthLayout'
 import { AuthTextField, FieldShell, MobileField } from './fields'
 import { validateShopLocation } from './indianStates'
-import { mobileError, useOtp } from './otp'
+import { BYPASS_AUTH_OTP, mobileError, useOtp } from './otp'
 import { StateCityFields } from './StateCityFields'
 
 /** Sign up — step 1: owner name + mobile, verified by OTP; step 2: shop profile → counter box setup. */
@@ -55,6 +55,11 @@ function OwnerStep({ onDone }: { onDone: () => void }) {
       className="flex flex-col gap-6"
       onSubmit={(e) => {
         e.preventDefault()
+        if (BYPASS_AUTH_OTP) {
+          setTouched(true)
+          if (!nameError && !mError) verified()
+          return
+        }
         if (!showOtp) {
           setTouched(true)
           if (!nameError && !mError) void otp.send(mobile, name.trim())
@@ -89,7 +94,7 @@ function OwnerStep({ onDone }: { onDone: () => void }) {
       <PrimaryButton
         type="submit"
         size="lg"
-        label={showOtp ? 'Verify & continue' : 'Send OTP'}
+        label={BYPASS_AUTH_OTP ? 'Continue' : showOtp ? 'Verify & continue' : 'Send OTP'}
         loading={otp.stage === 'sending' || otp.stage === 'verifying'}
         loadingLabel={otp.stage === 'sending' ? 'Sending code…' : 'Verifying…'}
       />

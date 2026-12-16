@@ -5,7 +5,7 @@ import { PrimaryButton } from '../components/PrimaryButton'
 import { useAppStore } from '../data/store'
 import { AuthLayout, OtpBlock } from './AuthLayout'
 import { MobileField } from './fields'
-import { mobileError, useOtp } from './otp'
+import { BYPASS_AUTH_OTP, mobileError, useOtp } from './otp'
 
 /** Sign in — mobile number + OTP → the app. */
 export function SignInPage() {
@@ -29,6 +29,11 @@ export function SignInPage() {
         className="flex flex-col gap-6"
         onSubmit={(e) => {
           e.preventDefault()
+          if (BYPASS_AUTH_OTP) {
+            setTouched(true)
+            if (!error) verified()
+            return
+          }
           if (!showOtp) {
             setTouched(true)
             if (!error) void otp.send(mobile)
@@ -49,7 +54,7 @@ export function SignInPage() {
         <PrimaryButton
           type="submit"
           size="lg"
-          label={showOtp ? 'Sign in' : 'Send OTP'}
+          label={BYPASS_AUTH_OTP || showOtp ? 'Sign in' : 'Send OTP'}
           loading={otp.stage === 'sending' || otp.stage === 'verifying'}
           loadingLabel={otp.stage === 'sending' ? 'Sending code…' : 'Signing in…'}
         />
