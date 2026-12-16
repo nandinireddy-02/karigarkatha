@@ -1,7 +1,7 @@
 /** Domain models for the owner app. Weights are grams; dates are JS Dates (local time). */
 
 export type Channel = 'whatsapp' | 'sms' | 'voice' | 'none'
-export type Purity = '24K' | '22K' | '18K' | '14K'
+export type Purity = '24K' | '22K' | '18K' | '14K' | '999' | '925'
 
 export type Owner = { name: string; /** 10 digits, no country code. */ mobile: string }
 
@@ -14,7 +14,7 @@ export type Shop = {
   owner: Owner | null
   signedIn: boolean
   /** Chosen during setup. */
-  plan: 'starter' | 'growth' | 'premium' | null
+  plan: 'free' | 'basic' | 'pro' | 'premium' | null
   /** The scale test passed during setup. */
   boxTested: boolean
   appLanguage: string

@@ -24,7 +24,7 @@ import { Actions, HandoverShell, Panel, Row } from './Shell'
 import { useAutoThumb } from './useAutoThumb'
 
 const STEPS = ['Scan thumb', 'Order & terms', 'Weigh & confirm', 'Done'] as const
-const PURITIES: Purity[] = ['24K', '22K', '18K', '14K']
+const PURITIES: Purity[] = ['24K', '22K', '18K', '14K', '999', '925']
 /** What the simulated scale settles on (SPEC: 50.000 g out for #A-121). */
 const SCALE_GRAMS = 50
 
@@ -257,7 +257,7 @@ function OrderTermsStep({
       <Panel className={cn('flex flex-col gap-7', !order && 'pointer-events-none opacity-50')}>
         <h2 className="font-heading text-[20px] font-bold">Terms{order ? ` · ${order.no}` : ''}</h2>
         <FieldShell label="Purity">
-          <div role="radiogroup" aria-label="Purity" className="grid grid-cols-4 gap-2">
+          <div role="radiogroup" aria-label="Purity" className="grid grid-cols-3 gap-2 sm:grid-cols-6">
             {PURITIES.map((p) => (
               <button
                 key={p}

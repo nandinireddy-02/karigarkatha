@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 
 import { paths } from '../app/paths'
 import { CheckGlyph } from '../components/icons'
-import { planFeatures as features, plans, SETUP_FEE } from '../data/plans'
+import { planFeatures as features, plans, PRICING_NOTE, PRICING_SUBLINE } from '../data/plans'
 import { cn } from '../lib/cn'
 import { Reveal } from './motion'
 
@@ -17,46 +17,37 @@ export function Pricing() {
           <h2 className="font-heading text-[clamp(32px,4.2vw,54px)] leading-[1.05] font-bold tracking-[-0.02em]">
             Simple monthly plans for every shop.
           </h2>
+          <p className="text-[17px] leading-[1.5] text-muted">{PRICING_SUBLINE}</p>
         </Reveal>
 
         <Reveal>
-          <p className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-[16px] border border-gold-border bg-gold-tint px-6 py-4 text-[15px] text-gold-deep">
-            <span>
-              <b>One-time setup {SETUP_FEE}</b> (counter box + installation)
-            </span>
-            <span aria-hidden="true" className="text-gold">
-              ·
-            </span>
-            <b>First month free</b>
-            <span aria-hidden="true" className="text-gold">
-              ·
-            </span>
-            <b>Always free for karigars</b>
+          <p className="inline-flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[16px] border border-gold-border bg-gold-tint px-6 py-4 text-[15px] font-semibold text-gold-deep">
+            {PRICING_NOTE}
           </p>
         </Reveal>
 
-        <div className="grid items-stretch gap-6 lg:grid-cols-3">
+        <div className="grid items-stretch gap-6 md:grid-cols-2 xl:grid-cols-4">
           {plans.map((p, i) => (
-            <Reveal key={p.name} delay={0.08 * i} className={cn('flex', p.popular && 'lg:-my-3')}>
+            <Reveal key={p.name} delay={0.08 * i} className={cn('flex', p.popular && 'xl:-my-3')}>
               <article
                 aria-label={`${p.name} plan`}
                 className={cn(
-                  'relative flex w-full flex-col gap-7 rounded-[24px] border bg-surface p-8',
-                  p.popular ? 'border-2 border-primary shadow-mock lg:py-11' : 'border-line',
+                  'relative flex w-full flex-col gap-7 rounded-[24px] border bg-surface p-7',
+                  p.popular ? 'border-2 border-primary shadow-mock xl:py-10' : 'border-line',
                 )}
               >
                 {p.popular && (
-                  <span className="absolute -top-3.5 left-8 rounded-full bg-primary px-3.5 py-1.5 text-[12px] font-bold tracking-[0.04em] text-gold-bright">
+                  <span className="absolute -top-3.5 left-7 rounded-full bg-primary px-3.5 py-1.5 text-[12px] font-bold tracking-[0.04em] text-gold-bright">
                     Most popular
                   </span>
                 )}
                 <div className="flex flex-col gap-3">
                   <h3 className="font-heading text-[22px] font-bold">{p.name}</h3>
                   <p className="flex items-baseline gap-1.5">
-                    <span className="font-heading text-[48px] leading-none font-bold tracking-[-0.02em] tabular-nums">{p.price}</span>
-                    <span className="text-[15px] text-muted">/month</span>
+                    <span className="font-heading text-[42px] leading-none font-bold tracking-[-0.02em] tabular-nums">{p.price}</span>
+                    <span className="text-[15px] text-muted">{p.period}</span>
                   </p>
-                  <p className="text-[15px] font-semibold text-primary">{p.karigars}</p>
+                  <p className="text-[15px] font-semibold text-primary">{p.summary}</p>
                 </div>
 
                 <Link
@@ -92,14 +83,6 @@ export function Pricing() {
                       </li>
                     )
                   })}
-                  {[p.staff, p.support].map((t) => (
-                    <li key={t} className="flex items-start gap-3">
-                      <span className="mt-px flex size-5 shrink-0 items-center justify-center rounded-full bg-success-tint text-success">
-                        <CheckGlyph size={13} />
-                      </span>
-                      {t}
-                    </li>
-                  ))}
                 </ul>
               </article>
             </Reveal>

@@ -17,7 +17,7 @@ import { cn } from '../lib/cn'
 import { grams, shortDate } from '../lib/format'
 import { timing } from '../theme/tokens'
 
-const PURITIES: Purity[] = ['24K', '22K', '18K', '14K']
+const PURITIES: Purity[] = ['24K', '22K', '18K', '14K', '999', '925']
 const QUICK_GRAMS = [5, 10, 25, 50]
 
 const iso = (d: Date) => format(d, 'yyyy-MM-dd')
@@ -268,7 +268,7 @@ export function AssignGoldPanel({
 
                 {/* Purity */}
                 <FieldShell label="Purity">
-                  <div role="radiogroup" aria-label="Purity" className="grid grid-cols-4 gap-2">
+                  <div role="radiogroup" aria-label="Purity" className="grid grid-cols-3 gap-2">
                     {PURITIES.map((p) => (
                       <button
                         key={p}

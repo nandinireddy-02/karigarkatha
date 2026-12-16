@@ -14,7 +14,7 @@ import { REMINDER_LEAD_DAYS } from '../../data/selectors'
 import { useAppStore } from '../../data/store'
 import { longDate, shortDate } from '../../lib/format'
 
-const PURITIES: Purity[] = ['24K', '22K', '18K', '14K']
+const PURITIES: Purity[] = ['24K', '22K', '18K', '14K', '999', '925']
 /** The agent starts reminding the karigar this many days before the due date. */
 
 /** Issue gold 2/3 — agree the terms up front (purity, wastage, labour, due date). */
@@ -44,7 +44,7 @@ export function Screen23IssueTerms() {
       <StepHeader flow="Issue gold" step={2} totalSteps={3} onBack={() => navigate(paths.issueWho)} />
       <ScreenBody>
         <FieldLabel>Purity</FieldLabel>
-        <div role="radiogroup" aria-label="Purity" className="grid grid-cols-4 gap-1.5">
+        <div role="radiogroup" aria-label="Purity" className="grid grid-cols-3 gap-1.5">
           {PURITIES.map((p) =>
             p === draft.purity ? (
               <PrimaryButton key={p} size="sm" label={p} role="radio" aria-checked onClick={() => updateIssue({ purity: p })} />

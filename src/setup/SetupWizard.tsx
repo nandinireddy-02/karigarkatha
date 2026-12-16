@@ -10,7 +10,7 @@ import { CheckGlyph } from '../components/icons'
 import { LiveScalePanel } from '../components/LiveScalePanel'
 import { Logo } from '../components/Logo'
 import { PrimaryButton } from '../components/PrimaryButton'
-import { plans, SETUP_FEE, type PlanId } from '../data/plans'
+import { plans, PRICING_NOTE, PRICING_SUBLINE, type PlanId } from '../data/plans'
 import { useSimulatedScale } from '../data/services/scale'
 import { useAppStore } from '../data/store'
 import { KarigarForm } from '../people/KarigarForm'
@@ -149,14 +149,15 @@ function Footer({
 function PlanStep({ onNext }: { onNext: () => void }) {
   const current = useAppStore((s) => s.shop.plan)
   const choosePlan = useAppStore((s) => s.choosePlan)
-  const [plan, setPlan] = useState<PlanId>(current ?? 'growth')
+  const initialPlan: PlanId = plans.some((p) => p.id === current) ? (current as PlanId) : 'pro'
+  const [plan, setPlan] = useState<PlanId>(initialPlan)
   return (
     <>
-      <StepHead title="Choose your plan" lead="Change it any time. Always free for your karigars." />
+      <StepHead title="Choose your plan" lead={PRICING_SUBLINE} />
       <p className="mb-6 inline-flex rounded-full bg-gold-tint px-4 py-2 text-[14px] font-semibold text-gold-text">
-        First month free · one-time setup {SETUP_FEE} (counter box + installation)
+        {PRICING_NOTE}
       </p>
-      <div role="radiogroup" aria-label="Plan" className="grid gap-4 md:grid-cols-3">
+      <div role="radiogroup" aria-label="Plan" className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         {plans.map((p) => {
           const on = p.id === plan
           return (
@@ -186,13 +187,11 @@ function PlanStep({ onNext }: { onNext: () => void }) {
                 </span>
               </span>
               <span className="flex items-baseline gap-1">
-                <span className="font-heading text-[32px] leading-none font-bold tabular-nums">{p.price}</span>
-                <span className="text-[14px] text-muted">/month</span>
+                <span className="font-heading text-[30px] leading-none font-bold tabular-nums">{p.price}</span>
+                <span className="text-[14px] text-muted">{p.period}</span>
               </span>
-              <span className="text-[14px] font-semibold text-primary">{p.karigars}</span>
-              <span className="text-[13px] text-muted">
-                {p.staff} · {p.support}
-              </span>
+              <span className="text-[14px] font-semibold text-primary">{p.summary}</span>
+              <span className="text-[13px] text-muted">{p.highlights.join(' · ')}</span>
             </button>
           )
         })}
