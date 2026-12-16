@@ -32,12 +32,17 @@ export function KarigarForm({
   const [phone, setPhone] = useState('')
   const [language, setLanguage] = useState<string>(karigarLanguages[0])
   const [channel, setChannel] = useState<Channel>('whatsapp')
+  const [aadhaar, setAadhaar] = useState('')
   const [touched, setTouched] = useState(false)
   const [otpOpen, setOtpOpen] = useState(false)
   const [phoneVerified, setPhoneVerified] = useState(false)
   const nameError = name.trim().length < 2 ? "Enter the karigar's name" : null
   const phoneError =
     channel !== 'none' && !/^[6-9]\d{9}$/.test(phone) ? 'Enter a 10-digit number (his own, or family / helper)' : null
+  const aadhaarDigits = aadhaar.replace(/\D+/g, '')
+  const aadhaarError = !/^[2-9]\d{11}$/.test(aadhaarDigits)
+    ? 'Enter a valid 12-digit Aadhaar number (cannot start with 0 or 1)'
+    : null
 
   return (
     <form
@@ -46,8 +51,23 @@ export function KarigarForm({
       onSubmit={(e) => {
         e.preventDefault()
         setTouched(true)
-        if (nameError || phoneError) return
-        onSaved(addKarigar({ name: name.trim(), phone: channel === 'none' ? null : phone, language, channel, thumbEnrolled: false }))
+        if (nameError || phoneError || aadhaarError) return
+        onSaved(
+          addKarigar({
+            name: name.trim(),
+            phone: channel === 'none' ? null : phone,
+            language,
+            channel,
+            thumbEnrolled: false,
+            ...(aadhaarDigits.length === 12
+              ? {
+                  aadhaarLast4: aadhaarDigits.slice(-4),
+                  aadhaarVerified: true,
+                  aadhaarVerifiedAt: new Date().toISOString(),
+                }
+              : {}),
+          }),
+        )
       }}
     >
       <div className="flex flex-col gap-6">
@@ -118,6 +138,18 @@ export function KarigarForm({
             </div>
           )}
         </div>
+        <AuthTextField
+          label="Aadhaar number (12 digits)"
+          placeholder="XXXX XXXX XXXX"
+          inputMode="numeric"
+          value={aadhaar}
+          onChange={(e) => {
+            const digits = e.target.value.replace(/\D+/g, '').slice(0, 12)
+            const formatted = digits.replace(/(\d{4})(?=\d)/g, '$1 ')
+            setAadhaar(formatted)
+          }}
+          error={touched ? aadhaarError : null}
+        />
         <p className="text-[14px] text-muted">
           His gold account opens at 0.000 g. He enrols his thumb at the counter box on his first visit.
         </p>

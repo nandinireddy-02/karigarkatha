@@ -53,6 +53,7 @@ type AppState = {
   finishSetup: () => void
   addKarigar: (k: Omit<Karigar, 'id'>) => Karigar
   updateKarigarPhone: (karigarId: string, phone: string | null, language?: string | null) => void
+  verifyKarigarAadhaar: (karigarId: string, aadhaarNumber: string) => boolean
   updateOrderCustomer: (orderNo: string, patch: { customerName?: string; customerPhone?: string }) => void
   addSavedContact: (c: { label: string; phone: string; role?: SavedContact['role'] }) => SavedContact
   markLedgerOtpVerified: (
@@ -228,6 +229,25 @@ export const useAppStore = create<AppState>()(
             : s.savedContacts,
       }
     }),
+
+  verifyKarigarAadhaar: (karigarId, aadhaarNumber) => {
+    const digits = aadhaarNumber.replace(/\D+/g, '')
+    if (!/^[2-9]\d{11}$/.test(digits)) return false
+    const verifiedAt = new Date().toISOString()
+    set((s) => ({
+      karigars: s.karigars.map((k) =>
+        k.id === karigarId
+          ? {
+              ...k,
+              aadhaarLast4: digits.slice(-4),
+              aadhaarVerified: true,
+              aadhaarVerifiedAt: verifiedAt,
+            }
+          : k,
+      ),
+    }))
+    return true
+  },
 
   updateOrderCustomer: (orderNo, patch) =>
     set((s) => {

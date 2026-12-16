@@ -45,6 +45,7 @@ export function KarigarProfile() {
   const allCalls = useCallHistoryStore((s) => s.calls)
   const syncFromBackend = useCallHistoryStore((s) => s.syncFromBackend)
   const updateKarigarPhone = useAppStore((s) => s.updateKarigarPhone)
+  const verifyKarigarAadhaar = useAppStore((s) => s.verifyKarigarAadhaar)
   const { hash } = useLocation()
 
   useEffect(() => {
@@ -56,6 +57,9 @@ export function KarigarProfile() {
   const [assignedMsg, setAssignedMsg] = useState<string | null>(null)
   const [editingPhone, setEditingPhone] = useState(false)
   const [phoneDraft, setPhoneDraft] = useState('')
+  const [editingAadhaar, setEditingAadhaar] = useState(false)
+  const [aadhaarDraft, setAadhaarDraft] = useState('')
+  const [aadhaarError, setAadhaarError] = useState<string | null>(null)
   const [msgChannel, setMsgChannel] = useState<OpsChannel>('whatsapp')
   const [msgText, setMsgText] = useState('')
   const [msgSending, setMsgSending] = useState(false)
@@ -234,6 +238,67 @@ export function KarigarProfile() {
                   >
                     <Smartphone className="size-3 text-[#71717A]" />
                     <span className="tabular-nums">{karigar.phone || 'Add +91 Mobile for SMS OTP'}</span>
+                  </button>
+                )}
+
+                {karigar.aadhaarVerified && karigar.aadhaarLast4 ? (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
+                    <ShieldCheck className="size-3 text-emerald-700" />
+                    Aadhaar KYC · XXXX XXXX {karigar.aadhaarLast4}
+                  </span>
+                ) : editingAadhaar ? (
+                  <form
+                    className="flex flex-wrap items-center gap-1.5"
+                    onSubmit={(e) => {
+                      e.preventDefault()
+                      const ok = verifyKarigarAadhaar(karigar.id, aadhaarDraft)
+                      if (!ok) {
+                        setAadhaarError('Enter valid 12-digit Aadhaar (cannot start with 0/1)')
+                        return
+                      }
+                      setAadhaarError(null)
+                      setAadhaarDraft('')
+                      setEditingAadhaar(false)
+                    }}
+                  >
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      value={aadhaarDraft}
+                      onChange={(e) => {
+                        const digits = e.target.value.replace(/\D+/g, '').slice(0, 12)
+                        setAadhaarDraft(digits.replace(/(\d{4})(?=\d)/g, '$1 '))
+                        setAadhaarError(null)
+                      }}
+                      placeholder="XXXX XXXX XXXX"
+                      className="w-36 rounded-lg border border-[#E4E4E7] bg-[#FAFAFA] px-2.5 py-1 text-[12px] text-[#18181B] tabular-nums focus:border-primary focus:outline-none"
+                    />
+                    <button
+                      type="submit"
+                      className="rounded-lg bg-primary px-2.5 py-1 text-[11px] font-semibold text-on-dark hover:bg-primary-dark"
+                    >
+                      Verify
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingAadhaar(false)
+                        setAadhaarError(null)
+                      }}
+                      className="rounded-lg border border-[#E4E4E7] px-2 py-1 text-[11px] text-[#71717A]"
+                    >
+                      Cancel
+                    </button>
+                    {aadhaarError && <span className="text-[11px] font-medium text-danger">{aadhaarError}</span>}
+                  </form>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setEditingAadhaar(true)}
+                    className="inline-flex items-center gap-1 rounded-full border border-[#E4E4E7] bg-[#FAFAFA] px-2.5 py-0.5 text-[11px] font-medium text-[#18181B] hover:bg-[#F4F4F5]"
+                  >
+                    <ShieldCheck className="size-3 text-[#71717A]" />
+                    <span>Verify Aadhaar KYC</span>
                   </button>
                 )}
               </div>

@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import {
+  ArrowLeft,
   AudioWaveform,
   Bell,
   Bot,
@@ -19,10 +20,8 @@ import {
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 
-import { orderPaths, paths } from '../app/paths'
+import { paths } from '../app/paths'
 import { appLanguages } from '../data/mock/demoData'
-import { homeAlerts, type Alert } from '../data/selectors'
-import { today } from '../data/services/clock'
 import { useAppStore } from '../data/store'
 import { useThemeStore } from '../data/themeStore'
 import { cn } from '../lib/cn'
@@ -110,14 +109,21 @@ function usePopover() {
   return { open, setOpen, ref }
 }
 
-const alertDot: Record<Alert['tone'], string> = { danger: 'bg-danger', warning: 'bg-gold', neutral: 'bg-muted' }
+type LiveAlert = {
+  id: string
+  tone: 'danger' | 'warning' | 'neutral'
+  title: string
+  cause: string
+  to: string
+  timestamp: string
+}
+
+const alertDot: Record<LiveAlert['tone'], string> = { danger: 'bg-danger', warning: 'bg-gold', neutral: 'bg-primary' }
 
 export function SaaSLayout({ children }: { children: ReactNode }) {
   const location = useLocation()
   const navigate = useNavigate()
   const shop = useAppStore((s) => s.shop)
-  const orders = useAppStore((s) => s.orders)
-  const settlements = useAppStore((s) => s.settlements)
   const setAppLanguage = useAppStore((s) => s.setAppLanguage)
   const signOut = useAppStore((s) => s.signOut)
   const theme = useThemeStore((s) => s.theme)
@@ -125,13 +131,18 @@ export function SaaSLayout({ children }: { children: ReactNode }) {
 
   const [mobileOpen, setMobileOpen] = useState(false)
   const [telemetry, setTelemetry] = useState<KarigarRtpStatsResponse | null>(null)
+  const [liveAlerts, setLiveAlerts] = useState<LiveAlert[]>([])
+  const [dismissedIds, setDismissedIds] = useState<string[]>([])
 
   const bell = usePopover()
   const langPop = usePopover()
   const profile = usePopover()
   const activeAppLang = appLanguages.find((l) => l.code === shop.appLanguage) ?? appLanguages[0]
 
-  const alerts = useMemo(() => homeAlerts(orders, settlements, today()), [orders, settlements])
+  const alerts = useMemo(
+    () => liveAlerts.filter((a) => !dismissedIds.includes(a.id)),
+    [liveAlerts, dismissedIds],
+  )
   const ownerName = shop.owner?.name || 'Shop owner'
   const header = getPageHeader(location.pathname)
 
@@ -139,10 +150,72 @@ export function SaaSLayout({ children }: { children: ReactNode }) {
     let cancelled = false
     const poll = async () => {
       try {
-        const res = await fetch('/api/karigar-voice/rtp-stats')
-        if (!res.ok) return
-        const json = (await res.json()) as KarigarRtpStatsResponse
-        if (!cancelled) setTelemetry(json)
+        const [rtpRes, auditRes, callsRes] = await Promise.allSettled([
+          fetch('/api/karigar-voice/rtp-stats'),
+          fetch('/api/ops-agent/audit?limit=8'),
+          fetch('/api/karigar-voice/call-logs?limit=5'),
+        ])
+
+        if (rtpRes.status === 'fulfilled' && rtpRes.value.ok) {
+          const json = (await rtpRes.value.json()) as KarigarRtpStatsResponse
+          if (!cancelled) setTelemetry(json)
+        }
+
+        const nextAlerts: LiveAlert[] = []
+
+        if (auditRes.status === 'fulfilled' && auditRes.value.ok) {
+          const auditJson = (await auditRes.value.json()) as {
+            entries?: Array<{
+              task_id?: string
+              task_type?: string
+              channel?: string
+              status?: string
+              summary?: string
+              wedding_risk?: boolean
+              timestamp?: string
+            }>
+          }
+          for (const e of auditJson.entries ?? []) {
+            if (!e.task_id || e.channel === 'consent_guard') continue
+            const failed = e.status === 'failed' || e.status === 'error'
+            nextAlerts.push({
+              id: `audit-${e.task_id}`,
+              tone: failed || e.wedding_risk ? 'danger' : e.status === 'skipped' ? 'warning' : 'neutral',
+              title: `${e.channel === 'whatsapp' ? 'WhatsApp' : e.channel === 'sms' ? 'SMS' : 'Ops'} · ${e.status ?? 'updated'}`,
+              cause: e.summary || e.task_type || 'Live dispatch update',
+              to: paths.opsAgent,
+              timestamp: e.timestamp ?? '',
+            })
+          }
+        }
+
+        if (callsRes.status === 'fulfilled' && callsRes.value.ok) {
+          const callsJson = (await callsRes.value.json()) as {
+            calls?: Array<{
+              call_id?: string
+              karigar_name?: string
+              order_id?: string
+              status?: string
+              duration_seconds?: number
+              timestamp?: string
+            }>
+          }
+          for (const c of callsJson.calls ?? []) {
+            if (!c.call_id) continue
+            const failed = c.status === 'failed' || c.status === 'no_answer'
+            nextAlerts.push({
+              id: `call-${c.call_id}`,
+              tone: failed ? 'warning' : 'neutral',
+              title: `Voice AI · ${c.karigar_name || 'Karigar'}${c.order_id ? ` (${c.order_id})` : ''}`,
+              cause: `${c.status ?? 'completed'}${c.duration_seconds ? ` · ${Math.round(c.duration_seconds)}s` : ''}`,
+              to: paths.voiceAi,
+              timestamp: c.timestamp ?? '',
+            })
+          }
+        }
+
+        nextAlerts.sort((a, b) => b.timestamp.localeCompare(a.timestamp))
+        if (!cancelled) setLiveAlerts(nextAlerts.slice(0, 10))
       } catch {
         // ignore transient errors
       }
@@ -155,12 +228,9 @@ export function SaaSLayout({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  const openAlert = (a: Alert) => {
+  const openAlert = (a: LiveAlert) => {
     bell.setOpen(false)
-    const t = a.target
-    navigate(
-      t.kind === 'settle' ? paths.accounts : t.kind === 'risk' ? orderPaths.risk(t.orderNo) : orderPaths.detail(t.orderNo),
-    )
+    navigate(a.to)
   }
 
   const sidebarContent = (
@@ -307,6 +377,20 @@ export function SaaSLayout({ children }: { children: ReactNode }) {
             >
               <Menu className="size-5" />
             </button>
+            {location.pathname !== paths.home && location.pathname !== '/app/' && (
+              <button
+                type="button"
+                aria-label="Go back"
+                onClick={() => {
+                  if (window.history.length > 1) navigate(-1)
+                  else navigate(paths.home)
+                }}
+                className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-line bg-surface px-3 text-[13px] font-semibold text-ink transition hover:bg-canvas"
+              >
+                <ArrowLeft className="size-4" aria-hidden="true" />
+                <span>Back</span>
+              </button>
+            )}
             <div className="min-w-0">
               <h1 className="truncate font-heading text-[16px] font-semibold leading-tight tracking-[-0.025em] text-ink">
                 {header.title}
@@ -413,23 +497,34 @@ export function SaaSLayout({ children }: { children: ReactNode }) {
                     exit={{ opacity: 0, y: -4 }}
                     className="absolute top-full right-0 z-40 mt-2 w-[min(340px,calc(100vw-32px))] rounded-2xl border border-[#E4E4E7] bg-white p-2 shadow-xl"
                   >
-                    <p className="px-3 pt-2 pb-1 text-[12px] font-bold uppercase tracking-wider text-[#71717A]">
-                      Needs attention
-                    </p>
+                    <div className="flex items-center justify-between px-3 pt-2 pb-1">
+                      <p className="text-[12px] font-bold uppercase tracking-wider text-[#71717A]">
+                        Live notifications
+                      </p>
+                      {alerts.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setDismissedIds((prev) => [...new Set([...prev, ...alerts.map((a) => a.id)])])}
+                          className="text-[11px] font-semibold text-primary hover:underline"
+                        >
+                          Clear all
+                        </button>
+                      )}
+                    </div>
                     {alerts.length === 0 && (
-                      <p className="px-3 py-3 text-[13px] text-[#71717A]">All clear. Nothing needs you right now.</p>
+                      <p className="px-3 py-3 text-[13px] text-[#71717A]">All clear. No live notifications right now.</p>
                     )}
                     {alerts.map((a) => (
                       <button
-                        key={`${a.title}-${a.cause}`}
+                        key={a.id}
                         type="button"
                         onClick={() => openAlert(a)}
                         className="flex w-full items-start gap-2.5 rounded-xl px-3 py-2 text-left hover:bg-[#F4F4F5]"
                       >
                         <span className={cn('mt-1.5 size-2 shrink-0 rounded-full', alertDot[a.tone])} />
-                        <span>
-                          <span className="block text-[13px] font-semibold text-[#18181B]">{a.title}</span>
-                          <span className="block text-[12px] text-[#71717A] tabular-nums">{a.cause}</span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-[13px] font-semibold text-[#18181B]">{a.title}</span>
+                          <span className="block line-clamp-2 text-[12px] text-[#71717A] tabular-nums">{a.cause}</span>
                         </span>
                       </button>
                     ))}

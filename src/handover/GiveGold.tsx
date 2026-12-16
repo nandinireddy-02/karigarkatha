@@ -195,6 +195,8 @@ function VerifyAndSelectStep({
   const [newName, setNewName] = useState('')
   const [newPhone, setNewPhone] = useState('')
   const [newLang, setNewLang] = useState('')
+  const [newAadhaar, setNewAadhaar] = useState('')
+  const [aadhaarError, setAadhaarError] = useState<string | null>(null)
   const [capturedPhoto, setCapturedPhoto] = useState<string | null>(null)
   const [cameraActive, setCameraActive] = useState(false)
   const [cameraError, setCameraError] = useState<string | null>(null)
@@ -456,17 +458,27 @@ function VerifyAndSelectStep({
                     e.preventDefault()
                     const trimmed = newName.trim()
                     if (!trimmed) return
+                    const digits = newAadhaar.replace(/\D+/g, '')
+                    if (!/^[2-9]\d{11}$/.test(digits)) {
+                      setAadhaarError('Enter a valid 12-digit Aadhaar number (cannot start with 0 or 1)')
+                      return
+                    }
                     const created = addKarigar({
                       name: trimmed,
                       phone: newPhone.trim() || null,
                       language: newLang.trim() || null,
                       channel: newPhone.trim() ? 'whatsapp' : 'none',
                       thumbEnrolled: false,
+                      aadhaarLast4: digits.slice(-4),
+                      aadhaarVerified: true,
+                      aadhaarVerifiedAt: new Date().toISOString(),
                     })
                     onSelectKarigar(created.id)
                     setNewName('')
                     setNewPhone('')
                     setNewLang('')
+                    setNewAadhaar('')
+                    setAadhaarError(null)
                     setAddingKarigar(false)
                   }}
                 >
@@ -491,7 +503,28 @@ function VerifyAndSelectStep({
                       onChange={(e) => setNewLang(e.target.value)}
                     />
                   </div>
-                  <PrimaryButton type="submit" size="sm" label="Add & Select Karigar" disabled={newName.trim().length < 2} />
+                  <AuthTextField
+                    label="Aadhaar number (12 digits)"
+                    placeholder="XXXX XXXX XXXX"
+                    inputMode="numeric"
+                    value={newAadhaar}
+                    onChange={(e) => {
+                      const d = e.target.value.replace(/\D+/g, '').slice(0, 12)
+                      setNewAadhaar(d.replace(/(\d{4})(?=\d)/g, '$1 '))
+                      setAadhaarError(null)
+                    }}
+                    error={
+                      newAadhaar.length > 0 && !/^[2-9]\d{11}$/.test(newAadhaar.replace(/\D+/g, ''))
+                        ? 'Enter a valid 12-digit Aadhaar number (cannot start with 0 or 1)'
+                        : aadhaarError
+                    }
+                  />
+                  <PrimaryButton
+                    type="submit"
+                    size="sm"
+                    label="Add & Select Karigar"
+                    disabled={newName.trim().length < 2 || !/^[2-9]\d{11}$/.test(newAadhaar.replace(/\D+/g, ''))}
+                  />
                 </form>
               ) : (
                 <div className="grid max-h-[168px] gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
@@ -901,6 +934,9 @@ function SuccessStep({
       <div className="w-full divide-y divide-line rounded-[16px] border border-line px-5 text-left">
         <Row label="New balance" value={grams(result.balanceAfter)} />
         <Row label="Signed by" value={`${verifyMethod === 'thumb' ? 'Thumbprint' : 'Camera'} · ${time24(result.at)}`} />
+        {karigar?.aadhaarVerified && karigar.aadhaarLast4 && (
+          <Row label="Aadhaar KYC" value={`Verified · XXXX XXXX ${karigar.aadhaarLast4}`} tone="success" />
+        )}
         <Row label="Slip" value="Printed" tone="success" />
         <Row label="Receipt" value={receiptLine(karigar)} tone="success" />
       </div>

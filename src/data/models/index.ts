@@ -33,6 +33,10 @@ export type Karigar = {
   thumbEnrolled: boolean
   /** Making charge in ₹ per gram of finished piece. */
   labourPerGram?: number
+  /** Last 4 digits of verified Aadhaar (never store full 12 digits). */
+  aadhaarLast4?: string | null
+  aadhaarVerified?: boolean
+  aadhaarVerifiedAt?: string | null
 }
 
 export type SavedContact = {
