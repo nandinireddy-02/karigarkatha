@@ -130,20 +130,57 @@ Implemented in [`call_memory_rag.py`](Voice-call-ai%20Agent%20copy/backend/app/s
 
 ## ⚡ Quick Start & Verification
 
-### 1. Start Frontend & Backend
+> [!IMPORTANT]
+> **Local Requirements (Must be installed before running):**  
+> The app will **only run** after installing these prerequisites and setting up both the frontend and backend environments below.
+
+### 0. Prerequisites (Download & Install Locally)
+
+1. **Node.js (v18+ or v20+) & npm** — required to run the React + Vite frontend (`node -v`, `npm -v`).
+2. **Python 3.11+** — required for the FastAPI backend, RAG engine, and Voice AI pipeline (`python3 --version`).
+3. **FFmpeg** — required for audio processing (`av` / `faster-whisper`):
+   - macOS: `brew install ffmpeg`
+   - Ubuntu/Debian: `sudo apt update && sudo apt install -y ffmpeg`
+   - Windows: `winget install Gyan.FFmpeg`
+4. **Git** — to clone the repository.
+5. **Optional (only if testing live SIP calls / local LLM fallback):**
+   - **Docker Desktop** (for running Asterisk 20 PBX via `Voice-call-ai Agent copy/docker-compose.yml`) + a **SIP Softphone** (e.g., Zoiper / Linphone on Ext. `1001` or `1002`).
+   - **Ollama** (optional local LLM fallback).
+   - *Note:* `faster-whisper` speech models download automatically on first voice-call run.
+
+### 1. Environment & Dependency Setup
+
+```bash
+# 1. Clone the repo
+git clone https://github.com/nandinireddy-02/karigarkatha.git
+cd karigarkatha
+
+# 2. Install Frontend dependencies
+npm install
+
+# 3. Create Backend virtual environment & install Python dependencies
+cd "Voice-call-ai Agent copy/backend"
+python3 -m venv .venv
+.venv/bin/pip install --upgrade pip
+.venv/bin/pip install -r requirements.txt
+
+# 4. Create Backend .env from example (add your API keys if using Lyzr / WhatsApp / SMS OTP)
+cp .env.example .env
+cd ../..
+```
+
+### 2. Start Frontend & Backend
 
 ```bash
 # Terminal 1 — Frontend (http://localhost:5173)
-npm install
 npm run dev -- --host 0.0.0.0 --port 5173
 
 # Terminal 2 — Backend (http://127.0.0.1:8000)
 cd "Voice-call-ai Agent copy/backend"
-.venv/bin/pip install -r requirements.txt
 .venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
 ```
 
-### 2. Run Automated Verification Suites
+### 3. Run Automated Verification Suites
 
 ```bash
 # Backend Tests (Pytest)
